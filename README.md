@@ -3,23 +3,23 @@
 > 一份内容真源（registry）+ 全局/项目两层视图（view）+ 一个统一场景（scene）。
 > 参考 pnpm 的 store + 解析视图范式：正文只存一份，视图用 symlink 重建。
 
-本手册覆盖**全部指令**与**所有边界行为**。如果你只想快速上手，直接看第 8 节「一个完整场景示例」。
+本手册覆盖全部指令与所有边界行为。若只想快速上手，可直接跳到第 8 节「一个完整场景示例」。
 
 ---
 
 ## 1. 三个概念如何分工
 
-本工具不是把「全局、项目、场景」设计成三个并列目录，而是分成两层 + 一个上下文：
+本工具并不把「全局、项目、场景」设计成三个并列目录，而是划分为两层视图 + 一个上下文：
 
-- **全局 / 项目**：技能的作用域和视图范围（视图存在哪里、扫描哪里）。
-- **场景（scene）**：当前工作上下文，决定两层视图分别暴露哪些技能（订阅什么）。
+- **全局 / 项目**：技能的作用域与视图范围，即视图存放在哪里、扫描范围如何界定。
+- **场景（scene）**：当前工作上下文，决定两层视图分别暴露哪些技能（即订阅什么）。
 
 ```text
 全局 registry（唯一真源，所有正文只存一份）
   └── 全局场景 work 订阅 ──► 全局视图 ~/.workbuddy/skills
   └── 全局场景 research 订阅 ─► 全局视图 ~/.workbuddy/skills（同一目录，按 active_scene 重建）
 
-项目 registry 复用同一份正文
+项目侧复用同一份正文（无独立 registry）
   └── 项目场景 work 订阅 ──► 项目视图 <project>/.workbuddy/skills
 ```
 
@@ -56,16 +56,32 @@
 
 ## 3. 安装与运行
 
+### 3.1 从 GitHub 获取并安装（首次 / 换机器）
+
 ```bash
-cd ~/dev/skill-registry-cli
+git clone https://github.com/<your-org>/skill-registry-cli.git
+cd skill-registry-cli
 npm install
 npm run build
 npm link            # 可选：注册全局 skills 命令
 ```
 
+### 3.2 在本地仓库内安装
+
+```bash
+cd ~/dev/skill-registry-cli   # 替换为你的本地仓库实际路径
+npm install
+npm run build
+npm link            # 可选：注册全局 skills 命令
+```
+
+### 3.3 使用方式
+
 - 未注册全局命令时，用 `npm run skills -- <命令>`。
 - 注册后，直接用 `skills <命令>`。
 - 注册后的全局命令位于 npm 全局 bin 目录，可用 `which skills` 查看实际路径。
+
+> 若后续发布到 npm，可省略 clone 与构建步骤，直接 `npm install -g skill-registry-cli` 全局安装（安装后即提供 `skills` 命令）。
 
 ---
 
@@ -109,7 +125,7 @@ skills init --project          # 预览当前项目视图可吸入的技能
 skills init --project --apply  # 执行吸入，并创建 <project>/.skills.toml
 ```
 
-该命令把当前项目视图中的技能正文吸入**同一个全局 registry**，并在需要时创建项目 `.skills.toml`（初始把项目技能登记进当前 active 场景的项目订阅）。
+该命令把当前项目视图中的技能正文吸入**同一个全局 registry**，并按需创建项目 `.skills.toml`（初始将项目技能登记进当前 active 场景的项目订阅）。
 
 > 注意：`init --project` 不是「注册一个项目」，而是「把项目自带的技能纳管进全局 registry + 生成项目订阅配置」。
 
@@ -141,7 +157,7 @@ global = ["docx-to-wiki-ingest", "web-to-wiki-ingest", "llm-wiki-init", "markdow
 | `link` | `symlink`（默认，省空间）或 `copy`（跨文件系统/Windows 兜底） |
 | `scenes.<name>.global` | 该全局场景的技能订阅列表（技能名，可带版本如 `foo@1.0.0`） |
 
-**lenient 模式的关键规则**：全局场景订阅为**空**时，解析结果 = **全部技能**（安全兜底）。一旦订阅非空，则只解析这些种子（及其 `depends_on` 闭包，当前技能普遍为空）。
+**lenient 模式的关键规则**：全局场景订阅为**空**时，解析结果 = **全部技能**（安全兜底）。一旦订阅非空，则只解析这些种子及其 `depends_on` 闭包（现有技能普遍未声明 `depends_on`，即闭包通常为空）。
 
 旧版字段 `active` 和 `scenes.<name>.enabled` 仍可读取，会自动映射为 `active_scene` 和 `global`。
 
@@ -159,7 +175,7 @@ project = ["test-fixture-helper"]
 ```
 
 - 项目**不单独维护 `active_scene`**。当全局 `active_scene = "work"` 时，项目读取自己的 `[scenes.work]`。
-- `inherit_global` 只影响项目解析是否把全局技能作为项目侧输入；它**不能屏蔽** WorkBuddy 已扫描的全局目录。当前加载器真实效果是「全局 view + 项目 view 的并集」。
+- `inherit_global` 只影响项目解析是否把全局技能作为项目侧输入；它**无法阻止** WorkBuddy 扫描全局视图目录。加载器的实际效果是「全局 view + 项目 view 的并集」。
 
 ---
 
@@ -199,7 +215,7 @@ skills use knowledge
 4. 备份并重建两层 view（**prune=false**，见第 7 节）；
 5. 写入全局 / 项目 lock。
 
-⚠️ **重要**：`use` 重建视图时**默认不删除**未订阅技能。也就是说，单纯 `use` 之后，视图里**仍然保留之前所有可见技能**，只是「追加」了新场景订阅的技能。要真正收窄，必须接着 `skills sync --prune`（见第 7、8 节）。
+⚠️ **重要**：`use` 重建视图时**默认不删除**未订阅技能。也就是说，单纯执行 `use` 之后，视图仍保留之前所有可见技能，只是「追加」了新场景订阅的技能。要真正收窄，必须随后执行 `skills sync --prune`（见第 7、8 节）。
 
 ### 6.3 `skills sync` —— 手动重建视图
 
@@ -267,7 +283,7 @@ skills why vue-debug-helper
 skills doctor
 ```
 
-best-effort 静态扫描，提示哪些技能可能缺少 `depends_on` 声明（动态调用可能漏检，需人工 review）。推荐在切到 strict 模式前跑一遍。
+best-effort 静态扫描，提示哪些技能可能缺少 `depends_on` 声明（动态调用可能漏检，需人工 review）。建议在切到 strict 模式前先跑一遍。
 
 ### 6.9 `skills store prune` —— 预览 registry 孤立版本
 
@@ -275,7 +291,7 @@ best-effort 静态扫描，提示哪些技能可能缺少 `depends_on` 声明（
 skills store prune --dry-run
 ```
 
-遍历所有场景订阅，找出 registry 中**未被任何当前配置引用**的版本。**当前实现只输出待清理项、不自动删除**，避免遗漏其他项目对技能的引用。确认清理应在所有项目 lock 核对后手动进行。
+遍历所有场景订阅，找出 registry 中**未被任何当前配置引用**的版本。**当前实现仅输出待清理项、不自动删除**，以免误伤其他项目仍在引用的技能。如需清理，请在核对所有项目的 lock 后手动执行。
 
 ---
 
@@ -286,10 +302,10 @@ skills store prune --dry-run
 **结论：`use` / `add` / `remove` 默认都带 `prune=false`。这意味着：**
 
 - 切换场景（`use`）**不会**自动把视图收窄到新场景的技能；
-- 添加/移除技能（`add`/`remove`）**只改订阅列表**，视图里旧技能依然在；
+- 添加/移除技能（`add`/`remove`）**只改订阅列表**，视图中的旧技能依然保留；
 - 视图目录是「**只增不减**」的，直到你显式执行 `sync --prune`。
 
-为什么这么设计？`--prune` 默认关闭是为了安全——避免误删仍在用的技能。但副作用是：**场景切换在文件系统层面「看不出效果」，除非你 prune**。
+为什么这么设计？`--prune` 默认关闭是为了安全——避免误删仍在使用的技能。但副作用是：**场景切换在文件系统层面「看不出效果」，除非 prune**。
 
 ### 正确收窄视图的标准流程
 
@@ -299,7 +315,7 @@ skills add ... --scene knowledge   # 2. 订阅技能（可选，若场景已建�
 skills sync --prune         # 3. 关键：真正把视图收窄到场景订阅的技能
 ```
 
-只要第 3 步没跑，视图就还是旧的（全量或上一场景）。
+只要第 3 步未执行，视图就仍停留在旧状态（全量或上一场景）。
 
 ### prune 到底删什么、不删什么
 
@@ -323,7 +339,7 @@ skills sync --restore ~/.workbuddy/skills.bak.2026-08-12T03-01-33-879Z
 
 ## 8. 一个完整场景示例（knowledge）
 
-下面是我们实际走过的端到端流程，可直接照抄。
+以下是实际走过的端到端流程，可直接照抄。
 
 目标：建一个「知识沉淀」场景，只暴露 4 个相关技能，并把全局视图收窄到它们。
 
@@ -347,7 +363,7 @@ skills sync --prune
 ls ~/.workbuddy/skills
 ```
 
-执行后 `~/.workbuddy/skills` 内容（共 8 项）：
+执行后 `~/.workbuddy/skills` 内容如下：
 
 ```text
 docx-to-wiki-ingest/        # 场景技能 ✓
@@ -361,7 +377,7 @@ llm-wiki-init.bak.*         # 受保护备份目录（不 prune）
 
 > 注：`knowledge-sedimentation` 不在 registry 中（从未吸入），所以本例未纳入。要加它，先 `skills init --apply` 把它搬进 registry，再 `add`。
 
-切换回全量：
+如需切回全量视图：
 
 ```bash
 skills use general && skills sync --prune
@@ -396,7 +412,7 @@ skills sync --project --restore /path/to/project/.workbuddy/skills.bak.2026-08-1
 - 缺少 `depends_on` 时只**警告**，不报错；
 - 项目空订阅不会误展开项目全量。
 
-依赖补齐后再改 `mode = "strict"`：strict 只物化场景订阅及其 `depends_on` 闭包。由于已有技能普遍没有 `depends_on`，**不能迁移后立刻切 strict**，否则会出现技能缺失。
+依赖补齐后再改 `mode = "strict"`：strict 只物化场景订阅及其 `depends_on` 闭包。由于现有技能普遍未声明 `depends_on`，**迁移后不能立刻切 strict**，否则会因缺少依赖声明而出现技能缺失。
 
 推荐路径：
 
@@ -428,7 +444,7 @@ WorkBuddy 实际可见技能 = ~/.workbuddy/skills + <project>/.workbuddy/skills
 - 多个项目共享同一份 registry 内容；
 - 切换场景时同时改变两层 view。
 
-但**当前 CLI 不能做到**：进入项目后让 WorkBuddy 完全看不到全局 view。若需完全隔离，应另做 agent 启动 wrapper，不放进本次三维管理核心。
+但**当前 CLI 不能做到**：进入项目后让 WorkBuddy 完全看不到全局 view。若需完全隔离，应另做 agent 启动 wrapper，不属于本工具「真源 / 视图 / 场景」管理核心。
 
 ---
 
@@ -447,7 +463,7 @@ A：① `skills use general && skills sync --prune` 恢复全量；或 ② `skil
 A：X 不在 registry 里。先 `skills init --apply`（或 `init --project --apply`）把它吸入 registry。
 
 **Q：strict 模式技能变少了？**
-A：strict 只物化订阅+依赖闭包，且当前技能普遍无 `depends_on`。先用 `doctor` 补全声明，或退回 lenient。
+A：strict 只物化订阅 + 依赖闭包，而当前技能普遍无 `depends_on`。先用 `doctor` 补全声明，或退回 lenient。
 
 **Q：项目技能怎么不影响别人？**
 A：项目技能正文也在全局 registry，但只在 `<project>/.workbuddy/skills` 视图暴露；其他项目不订阅就看不到。
@@ -515,6 +531,5 @@ skills --agent codebuddy add knowledge-sedimentation --scene knowledge
 视图目录（如 `~/.codebuddy/skills`）被接管为 symlink 后，**需在对应 agent 的桌面 UI 实测确认**技能列表仍正常加载、可正常调用：
 
 - 文件系统级 symlink 跟随已通过验证（标准 Node `fs` 扫描会跟随 symlink）；
-- 但应用层（agent 的技能加载器）是否跟随 symlink，需肉眼确认；
+- 但应用层（agent 的技能加载器）是否跟随 symlink，需实际验证确认；
 - 若不可用，用 `skills --agent codebuddy sync --restore <备份路径>` 回滚到自动备份（`~/.codebuddy/skills.bak.*`）。
-
