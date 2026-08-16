@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AGENT_NAME } from './agent.js';
+import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
 import {
   CONFIG_PATH,
   LOCK_PATH,
-  REGISTRY_DIR,
   VIEW_DIR,
   activeGlobalEnabled,
   activeProjectEnabled,
@@ -15,15 +14,18 @@ import {
   projectConfigPath,
   projectLockPath,
   projectViewDir,
+  resolveRegistryDir,
   saveConfig,
   saveProjectConfig,
 } from './config.js';
 import {
   ensureRegistry,
   listSkills,
+  migrateLegacyRegistries,
   planMigrate,
   runMigrate,
 } from './registry.js';
+import { allProfiles } from './profiles.js';
 import { resolveContext } from './resolver.js';
 import { backupView, materialize, restoreView } from './materialize.js';
 import { writeLock } from './lock.js';
@@ -70,7 +72,7 @@ function syncView(
     const backup = backupView(viewDir);
     if (backup) log(`已备份${label}视图 ->`, backup);
   }
-  for (const action of materialize(skills, link, prune, dryRun, viewDir)) {
+  for (const action of materialize(skills, link, prune, dryRun, viewDir, AGENT_PROFILE.skillMarker, AGENT_PROFILE.linkStyle)) {
     log(action);
   }
 }
@@ -163,8 +165,9 @@ function cmdInit(apply: boolean, projectOnly: boolean): void {
   }
   const source = projectOnly && root ? projectViewDir(root) : VIEW_DIR;
   const plans = planMigrate(source);
+  const reg = resolveRegistryDir();
   log(`扫描来源: ${source}`);
-  log(`注册表目标: ${REGISTRY_DIR}`);
+  log(`注册表目标: ${reg}`);
   log(`发现 ${plans.length} 个${projectOnly ? '项目' : '全局'}技能可迁入注册表：`);
   if (plans.length === 0) {
     log('未发现包含 SKILL.md 的技能目录。请确认扫描来源路径，或使用 --project 扫描当前项目视图。');
@@ -182,11 +185,14 @@ function cmdInit(apply: boolean, projectOnly: boolean): void {
       active_scene: 'general',
       mode: 'lenient',
       link: 'symlink',
+      share_registry: true,
       scenes: { general: { global: [] } },
     });
     log('已创建配置', CONFIG_PATH);
   }
   runMigrate(plans, false).forEach(log);
+  // 共享模式（默认）：把各 agent 专属 registry 存量并表到共享 registry
+  migrateLegacyRegistries(false).forEach(log);
   if (projectOnly && root && !existsSync(projectConfigPath(root))) {
     saveProjectConfig(root, {
       name: root.split('/').pop(),
@@ -195,7 +201,7 @@ function cmdInit(apply: boolean, projectOnly: boolean): void {
     });
     log('已创建项目 .skills.toml');
   }
-  log(`✓ 已吸入注册表 ${REGISTRY_DIR}`);
+  log(`✓ 已吸入注册表 ${reg}`);
 }
 
 function cmdUse(scene: string | undefined): void {
@@ -357,7 +363,7 @@ function cmdStorePrune(dryRun: boolean): void {
   }
   log(`发现 ${orphans.length} 个未被当前全局/项目配置引用的版本：`);
   for (const orphan of orphans) {
-    const path = join(REGISTRY_DIR, orphan.name, orphan.version);
+    const path = join(resolveRegistryDir(), orphan.name, orphan.version);
     if (dryRun) log(`[dry-run] 将移除 ${path}`);
     else log(`待移除（安全起见请使用明确清理流程） ${path}`);
   }
@@ -413,7 +419,9 @@ function main(): void {
       break;
     default:
       log('技能注册表 CLI (pnpm 范式 · 全局/项目/场景三维管理)');
-      log('全局选项: --agent <name>  指定目标 agent（workbuddy|codebuddy，默认 workbuddy）');
+      log(`全局选项: --agent <name>  指定目标 agent（默认 workbuddy）`);
+      log(`已内置 agent: ${allProfiles().map((x) => x.name).join(', ')}`);
+      log(`自定义 agent: 在 ~/.config/skills/agents.toml 注册（见 docs/RFC-multi-agent-extension.md）`);
       log('命令:');
       log('  init [--project]       预览/吸入技能到全局 registry');
       log('  use <scene>            统一切换 active_scene 并 sync');

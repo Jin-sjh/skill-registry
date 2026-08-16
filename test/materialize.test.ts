@@ -50,6 +50,17 @@ describe('materialize', () => {
     expect(lstatSync(join(VIEW, 'b')).isSymbolicLink()).toBe(true);
   });
 
+  it('contents 模式为真实目录 + 内部文件级 symlink（兼容不跟随目录 symlink 的工具）', () => {
+    setup();
+    materialize(resolved, 'symlink', false, false, VIEW, 'SKILL.md', 'contents');
+    // 顶层是真实目录（非 symlink），避免 Claude Code 等不扫描目录级 symlink
+    expect(lstatSync(join(VIEW, 'a')).isSymbolicLink()).toBe(false);
+    expect(lstatSync(join(VIEW, 'a')).isDirectory()).toBe(true);
+    // 内部 SKILL.md 是文件级 symlink，内容可达
+    expect(lstatSync(join(VIEW, 'a', 'SKILL.md')).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(VIEW, 'a', 'SKILL.md'), 'utf8')).toContain('# a');
+  });
+
   it('prune 移除解析集外的视图项', () => {
     setup();
     materialize(resolved, 'copy', true, false, VIEW);

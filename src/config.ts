@@ -7,7 +7,7 @@ import {
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
-import { AGENT_NAME } from './agent.js';
+import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
 import type { LinkMode, Mode } from './types.js';
 
 export interface Scene {
@@ -18,6 +18,7 @@ export interface SkillsConfig {
   active_scene: string;
   mode: Mode;
   link: LinkMode;
+  share_registry: boolean; // 默认 true：所有 agent 共享一个 registry
   scenes: Record<string, Scene>;
 }
 
@@ -32,19 +33,23 @@ export interface ProjectConfig {
 }
 
 const AGENT = AGENT_NAME;
-const CONFIG_BASE = AGENT === 'workbuddy' ? 'skills' : `skills-${AGENT}`;
-export const REGISTRY_DIR = join(homedir(), `.${AGENT}`, 'skills-registry');
-export const VIEW_DIR = join(homedir(), `.${AGENT}`, 'skills');
-export const CONFIG_DIR = join(homedir(), '.config', CONFIG_BASE);
+
+// ---- profile 驱动路径（AGENT_PROFILE 来自 agent.ts，先于本模块求值）----
+export const REGISTRY_DIR = AGENT_PROFILE.registryDir; // 专属 registry（share_registry=false 时使用）
+export const VIEW_DIR = AGENT_PROFILE.viewDir;
+export const CONFIG_DIR = AGENT_PROFILE.configDir;
 export const CONFIG_PATH = join(CONFIG_DIR, 'config.toml');
 export const LOCK_PATH = join(CONFIG_DIR, '.skills.lock');
+export const PROJECT_VIEW_NAME = AGENT_PROFILE.projectViewName;
+export const SKILL_MARKER = AGENT_PROFILE.skillMarker;
+export const SHARED_REGISTRY_DIR = join(homedir(), '.skills-registry');
 
 export function projectConfigPath(projectRoot: string): string {
   return join(projectRoot, '.skills.toml');
 }
 
 export function projectViewDir(projectRoot: string): string {
-  return join(projectRoot, `.${AGENT}`, 'skills');
+  return join(projectRoot, PROJECT_VIEW_NAME, 'skills');
 }
 
 export function projectLockPath(projectRoot: string): string {
@@ -70,8 +75,17 @@ export function defaultConfig(): SkillsConfig {
     active_scene: 'general',
     mode: 'lenient',
     link: 'symlink',
+    share_registry: true,
     scenes: { general: { global: [] } },
   };
+}
+
+// 解析当前生效的 registry 目录：
+// - share_registry 默认开启（true）→ 全部 agent 共用 SHARED_REGISTRY_DIR；
+// - 显式 share_registry = false → 退回当前 agent 的专属 REGISTRY_DIR。
+export function resolveRegistryDir(cfg?: SkillsConfig): string {
+  const c = cfg ?? loadConfig();
+  return c.share_registry === false ? REGISTRY_DIR : SHARED_REGISTRY_DIR;
 }
 
 function stringList(value: unknown): string[] {
@@ -95,6 +109,7 @@ export function loadConfig(): SkillsConfig {
     active_scene: String(parsed.active_scene ?? parsed.active ?? 'general'),
     mode: parsed.mode === 'strict' ? 'strict' : 'lenient',
     link: parsed.link === 'copy' ? 'copy' : 'symlink',
+    share_registry: parsed.share_registry !== false,
     scenes,
   };
 }
@@ -105,6 +120,7 @@ export function saveConfig(cfg: SkillsConfig): void {
     `active_scene = "${cfg.active_scene}"`,
     `mode = "${cfg.mode}"`,
     `link = "${cfg.link}"`,
+    `share_registry = ${cfg.share_registry}`,
     '',
   ];
   for (const [name, scene] of Object.entries(cfg.scenes)) {

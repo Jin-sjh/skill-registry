@@ -10,7 +10,7 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { VIEW_DIR } from './config.js';
+import { SKILL_MARKER, VIEW_DIR } from './config.js';
 import type { ResolvedSkill } from './types.js';
 
 function isSymlink(p: string): boolean {
@@ -31,15 +31,21 @@ export function backupView(viewDir: string = VIEW_DIR): string {
 }
 
 // 把解析集物化进视图目录（重建：先移除多余项，再建立链接）
+// marker：受管技能判定文件（默认来自 profile，如 SKILL.md；Cursor 类为 .mdc）。
+// linkStyle：
+//  - 'dir'：整个技能目录 symlink（pnpm 式，要求消费方跟随目录 symlink）
+//  - 'contents'：真实目录 + 内部分文件 symlink（兼容不跟随目录 symlink 的工具，如 Claude Code）
 export function materialize(
   skills: ResolvedSkill[],
   link: 'symlink' | 'copy',
   prune: boolean,
   dryRun: boolean,
   viewDir: string = VIEW_DIR,
+  marker: string = SKILL_MARKER,
+  linkStyle: 'dir' | 'contents' = 'dir',
 ): string[] {
   const actions: string[] = [];
-  // 仅把"含 SKILL.md 的目录"视为受管技能；隐藏文件 / .bak / 元数据(*.json) 永不 prune
+  // 仅把"含 marker 的目录"视为受管技能；隐藏文件 / .bak / 元数据(*.json) 永不 prune
   const isSkillEntry = (e: string): boolean => {
     if (e.startsWith('.')) return false;
     if (e.includes('.bak')) return false;
@@ -49,7 +55,7 @@ export function materialize(
     } catch {
       return false;
     }
-    return existsSync(join(p, 'SKILL.md'));
+    return existsSync(join(p, marker));
   };
   const current = existsSync(viewDir)
     ? readdirSync(viewDir).filter(isSkillEntry)
@@ -83,17 +89,31 @@ export function materialize(
     if (existsSync(target) || isSymlink(target)) {
       rmSync(target, { recursive: true, force: true });
     }
-    if (link === 'symlink') {
+    if (link === 'copy') {
+      cpSync(src, target, { recursive: true });
+      actions.push(`copy ${src} -> ${target}`);
+    } else if (linkStyle === 'contents') {
+      // 真实目录 + 内部分文件/目录 symlink：消费方扫描到一个真实目录，
+      // 里面的 SKILL.md 等是文件级 symlink（所有读取器都跟随），单一真源不丢。
+      mkdirSync(target, { recursive: true });
+      for (const entry of readdirSync(src)) {
+        const linkPath = join(target, entry);
+        const entrySrc = join(src, entry);
+        if (existsSync(linkPath) || isSymlink(linkPath)) {
+          rmSync(linkPath, { recursive: true, force: true });
+        }
+        symlinkSync(entrySrc, linkPath);
+      }
+      actions.push(`symlink(contents) ${src} -> ${target}/`);
+    } else {
       try {
         symlinkSync(src, target, 'dir');
       } catch {
         // 跨文件系统 / Windows 兜底：复制
         cpSync(src, target, { recursive: true });
       }
-    } else {
-      cpSync(src, target, { recursive: true });
+      actions.push(`symlink ${src} -> ${target}`);
     }
-    actions.push(`${link} ${src} -> ${target}`);
   }
   return actions;
 }

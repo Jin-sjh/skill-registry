@@ -8,20 +8,22 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { parseFrontmatter } from './yaml.js';
-import { REGISTRY_DIR } from './config.js';
+import { loadConfig, REGISTRY_DIR, resolveRegistryDir } from './config.js';
+import { allProfiles } from './profiles.js';
 import { satisfies } from './version.js';
 import type { SkillMeta } from './types.js';
 
 export function ensureRegistry(): void {
-  mkdirSync(REGISTRY_DIR, { recursive: true });
+  mkdirSync(resolveRegistryDir(), { recursive: true });
 }
 
 // 列出注册表中所有 (name, version) 技能
 export function listSkills(): SkillMeta[] {
-  if (!existsSync(REGISTRY_DIR)) return [];
+  const reg = resolveRegistryDir();
+  if (!existsSync(reg)) return [];
   const out: SkillMeta[] = [];
-  for (const name of readdirSync(REGISTRY_DIR)) {
-    const nameDir = join(REGISTRY_DIR, name);
+  for (const name of readdirSync(reg)) {
+    const nameDir = join(reg, name);
     if (!statSync(nameDir).isDirectory()) continue;
     for (const ver of readdirSync(nameDir)) {
       const verDir = join(nameDir, ver);
@@ -52,7 +54,7 @@ export function getSkill(
   return sat.sort((a, b) => (a.version < b.version ? 1 : -1))[0];
 }
 
-// ---- 迁移：把现有 ~/.workbuddy/skills/* 规划/复制进 registry ----
+// ---- 迁移：把现有 ~/.<agent>/skills/* 规划/复制进 registry ----
 export interface MigratePlan {
   name: string;
   version: string;
@@ -71,7 +73,7 @@ export function planMigrate(srcDir: string): MigratePlan[] {
     if (!existsSync(skillMd)) continue;
     const fm = parseFrontmatter(readFileSync(skillMd, 'utf8'));
     const ver = String(fm.version ?? '0.0.0');
-    const to = join(REGISTRY_DIR, name, ver);
+    const to = join(resolveRegistryDir(), name, ver);
     plans.push({
       name,
       version: ver,
@@ -94,9 +96,42 @@ export function runMigrate(plans: MigratePlan[], dryRun: boolean): string[] {
       log.push(`[dry-run] would copy ${p.from} -> ${p.to}`);
       continue;
     }
-    mkdirSync(join(REGISTRY_DIR, p.name), { recursive: true });
+    mkdirSync(join(resolveRegistryDir(), p.name), { recursive: true });
     cpSync(p.from, p.to, { recursive: true });
     log.push(`copied ${p.name}@${p.version}`);
+  }
+  return log;
+}
+
+// ---- 存量 registry 并表：共享模式（默认）下，把各 agent 专属 registry
+// （如 ~/.workbuddy/skills-registry）的内容并入共享 registry。幂等：已存在
+// 的技能不覆盖。用于 init --apply 阶段的一次性迁移。----
+export function migrateLegacyRegistries(dryRun: boolean): string[] {
+  const log: string[] = [];
+  const cfg = loadConfig();
+  if (cfg.share_registry === false) return log; // 非共享模式无需并表
+  const shared = resolveRegistryDir(cfg);
+  for (const profile of allProfiles()) {
+    const legacy = profile.registryDir;
+    if (legacy === shared) continue; // 跳过共享目录自身
+    if (!existsSync(legacy)) continue;
+    for (const name of readdirSync(legacy)) {
+      const nd = join(legacy, name);
+      if (!statSync(nd).isDirectory()) continue;
+      const skillMd = join(nd, 'SKILL.md');
+      if (!existsSync(skillMd)) continue;
+      const fm = parseFrontmatter(readFileSync(skillMd, 'utf8'));
+      const ver = String(fm.version ?? '0.0.0');
+      const target = join(shared, name, ver);
+      if (existsSync(target)) continue;
+      if (dryRun) {
+        log.push(`[dry-run] 并入 ${nd} -> ${target}`);
+        continue;
+      }
+      mkdirSync(join(shared, name), { recursive: true });
+      cpSync(nd, target, { recursive: true });
+      log.push(`并入 ${name}@${ver} (来自 ${legacy})`);
+    }
   }
   return log;
 }

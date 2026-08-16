@@ -1,8 +1,13 @@
-// 解析全局 --agent 标志，写入环境变量，供 config.ts 在模块求值阶段读取。
+// 解析全局 --agent 标志，写入环境变量，并解析出该 agent 的 profile。
 //
 // 之所以单独成模块并被 config.ts import：ESM 中依赖模块先于依赖方求值，
 // 因此 agent.ts 一定先于 config.ts 执行，确保 config.ts 顶部的路径常量
-// 在求值时已经读到正确的 agent 前缀，绕开 import 提升问题。
+// 在求值时已经读到正确的 agent profile，绕开 import 提升问题。
+//
+// profiles.ts 是本模块的依赖，同样先于 config.ts 求值。
+
+import { resolveProfile } from './profiles.js';
+import type { AgentProfile } from './profiles.js';
 
 function parseAgentArgv(): string | undefined {
   const argv = process.argv.slice(2);
@@ -20,3 +25,4 @@ const AGENT = fromArgv ?? process.env.SKILLS_AGENT ?? 'workbuddy';
 if (fromArgv) process.env.SKILLS_AGENT = AGENT;
 
 export const AGENT_NAME = AGENT;
+export const AGENT_PROFILE: AgentProfile = resolveProfile(AGENT);
