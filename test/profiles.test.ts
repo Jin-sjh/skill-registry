@@ -48,4 +48,41 @@ describe('profiles', () => {
     expect(VIEW_DIR).toBe(join(HOME, '.workbuddy', 'skills'));
   });
 
+  it('codebuddy 具备 MCP 与模型投影元数据', () => {
+    const codebuddy = resolveProfile('codebuddy');
+    expect(codebuddy.mcpConfigPaths).toEqual({
+      project: '.mcp.json',
+      user: join(HOME, '.codebuddy', '.mcp.json'),
+    });
+    expect(codebuddy.modelConfig?.kind).toBe('file');
+    expect(codebuddy.modelConfig?.shape).toBe('codebuddy-models');
+    expect(codebuddy.modelConfig?.path).toBe('.codebuddy/models.json');
+    expect(codebuddy.modelConfig?.filePath).toBe(join(HOME, '.codebuddy', 'models.json'));
+  });
+
+  it('workbuddy 同源具备 MCP 与模型投影元数据', () => {
+    const wb = resolveProfile('workbuddy');
+    expect(wb.mcpConfigPaths?.project).toBe('.mcp.json');
+    expect(wb.modelConfig?.shape).toBe('codebuddy-models');
+  });
+
+  it('claude-code 模型为 settings.json 单值字段', () => {
+    const claude = resolveProfile('claude-code');
+    expect(claude.modelConfig?.shape).toBe('claude-settings');
+    expect(claude.modelConfig?.field).toBe('model');
+    expect(claude.mcpConfigPaths?.user).toBe(join(HOME, '.claude.json'));
+  });
+
+  it('copilot 模型为 ui-only 降级', () => {
+    const copilot = resolveProfile('copilot');
+    expect(copilot.modelConfig?.kind).toBe('ui-only');
+    expect(copilot.mcpConfigPaths?.project).toBe('.mcp.json');
+  });
+
+  it('未配置 MCP/模型的 agent 元数据为 undefined', () => {
+    const codex = resolveProfile('codex');
+    expect(codex.mcpConfigPaths).toBeUndefined();
+    expect(codex.modelConfig).toBeUndefined();
+  });
+
 });

@@ -1,5 +1,40 @@
 export type Mode = 'lenient' | 'strict';
 export type LinkMode = 'symlink' | 'copy';
+export type MCPType = 'stdio' | 'remote';
+
+// MCP server 定义（集中注册，可被多个 harness 复用）
+export interface MCPDefinition {
+  name: string;
+  type: MCPType;
+  command?: string; // stdio 必填
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string; // remote 必填
+  headers?: Record<string, string>;
+  description?: string;
+}
+
+// harness 环境预设：引用 scene（技能订阅）+ 启用 MCP + 期望模型
+export interface HarnessConfig {
+  scene: string;
+  mcp: string[];
+  model?: string;
+}
+
+// harness 投影 lock：记录上次投影的目标/备份路径与受管 MCP server 名集合，
+// 用于「合并重建」（只移除本次 harness 管理过的 server）与「回滚」（restore 备份）。
+export interface HarnessLock {
+  schema: string;
+  harness: string;
+  scene?: string;
+  projectRoot?: string;
+  mcpFile?: string;
+  mcpBackup?: string;
+  managedMcp: string[]; // 上次由 harness 投影管理的 server 名
+  modelFile?: string;
+  modelBackup?: string;
+  model?: string;
+}
 
 export interface Frontmatter {
   name?: string;

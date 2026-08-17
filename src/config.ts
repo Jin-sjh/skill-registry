@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
-import type { LinkMode, Mode } from './types.js';
+import type { HarnessConfig, LinkMode, MCPDefinition, Mode } from './types.js';
 
 export interface Scene {
   global: string[];
@@ -20,6 +20,9 @@ export interface SkillsConfig {
   link: LinkMode;
   share_registry: boolean; // 默认 true：所有 agent 共享一个 registry
   scenes: Record<string, Scene>;
+  active_harness?: string; // 当前激活的 harness（可选，未设置=仅 scene 模式）
+  mcp?: Record<string, MCPDefinition>; // MCP 定义库（[[mcp]]，按 name 索引）
+  harnesses?: Record<string, HarnessConfig>; // harness 预设（[harness.<name>]）
 }
 
 export interface ProjectScene {
@@ -40,6 +43,7 @@ export const VIEW_DIR = AGENT_PROFILE.viewDir;
 export const CONFIG_DIR = AGENT_PROFILE.configDir;
 export const CONFIG_PATH = join(CONFIG_DIR, 'config.toml');
 export const LOCK_PATH = join(CONFIG_DIR, '.skills.lock');
+export const HARNESS_LOCK_PATH = join(CONFIG_DIR, 'harness.lock');
 export const PROJECT_VIEW_NAME = AGENT_PROFILE.projectViewName;
 export const SKILL_MARKER = AGENT_PROFILE.skillMarker;
 export const SHARED_REGISTRY_DIR = join(homedir(), '.skills-registry');
@@ -77,6 +81,8 @@ export function defaultConfig(): SkillsConfig {
     link: 'symlink',
     share_registry: true,
     scenes: { general: { global: [] } },
+    mcp: {},
+    harnesses: {},
   };
 }
 
@@ -92,9 +98,55 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];
 }
 
-export function loadConfig(): SkillsConfig {
-  if (!existsSync(CONFIG_PATH)) return defaultConfig();
-  const parsed = parse(readFileSync(CONFIG_PATH, 'utf8')) as Record<string, any>;
+function strMap(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) out[k] = String(v);
+  return out;
+}
+
+// 解析 [[mcp]] 数组为按 name 索引的定义库
+function parseMcp(parsed: Record<string, any>): Record<string, MCPDefinition> {
+  const mcp: Record<string, MCPDefinition> = {};
+  if (!Array.isArray(parsed.mcp)) return mcp;
+  for (const raw of parsed.mcp) {
+    const r = (raw ?? {}) as Record<string, any>;
+    const name = String(r.name ?? '').trim();
+    if (!name) continue;
+    mcp[name] = {
+      name,
+      type: r.type === 'remote' ? 'remote' : 'stdio',
+      command: r.command ? String(r.command) : undefined,
+      args: Array.isArray(r.args) ? r.args.map(String) : undefined,
+      env: strMap(r.env),
+      url: r.url ? String(r.url) : undefined,
+      headers: strMap(r.headers),
+      description: r.description ? String(r.description) : undefined,
+    };
+  }
+  return mcp;
+}
+
+// 解析 [harness.<name>] 环境预设
+function parseHarnesses(parsed: Record<string, any>): Record<string, HarnessConfig> {
+  const harnesses: Record<string, HarnessConfig> = {};
+  if (!parsed.harness || typeof parsed.harness !== 'object' || Array.isArray(parsed.harness)) {
+    return harnesses;
+  }
+  for (const [name, value] of Object.entries(parsed.harness)) {
+    const h = (value ?? {}) as Record<string, any>;
+    harnesses[name] = {
+      scene: String(h.scene ?? 'general'),
+      mcp: Array.isArray(h.mcp) ? h.mcp.map(String) : [],
+      model: h.model ? String(h.model) : undefined,
+    };
+  }
+  return harnesses;
+}
+
+export function loadConfig(path: string = CONFIG_PATH): SkillsConfig {
+  if (!existsSync(path)) return defaultConfig();
+  const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
   const rawScenes = parsed.scenes && typeof parsed.scenes === 'object'
     ? parsed.scenes
     : { general: {} };
@@ -111,24 +163,66 @@ export function loadConfig(): SkillsConfig {
     link: parsed.link === 'copy' ? 'copy' : 'symlink',
     share_registry: parsed.share_registry !== false,
     scenes,
+    active_harness: parsed.active_harness ? String(parsed.active_harness) : undefined,
+    mcp: parseMcp(parsed),
+    harnesses: parseHarnesses(parsed),
   };
 }
 
-export function saveConfig(cfg: SkillsConfig): void {
-  mkdirSync(CONFIG_DIR, { recursive: true });
+// TOML 基础字符串转义（用于手工拼写 inline 内容）
+function tomlStr(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t');
+}
+
+// TOML inline table（如 env = { A = "b" }）
+function inlineTable(map: Record<string, string>): string {
+  const parts = Object.entries(map).map(([k, v]) => `${k} = "${tomlStr(v)}"`);
+  return `{ ${parts.join(', ')} }`;
+}
+
+function quoteList(items: string[]): string {
+  return `[${items.map((s) => `"${tomlStr(s)}"`).join(', ')}]`;
+}
+
+export function saveConfig(cfg: SkillsConfig, path: string = CONFIG_PATH): void {
+  mkdirSync(dirname(path), { recursive: true });
   const lines: string[] = [
     `active_scene = "${cfg.active_scene}"`,
     `mode = "${cfg.mode}"`,
     `link = "${cfg.link}"`,
     `share_registry = ${cfg.share_registry}`,
-    '',
   ];
+  if (cfg.active_harness) lines.push(`active_harness = "${cfg.active_harness}"`);
+  lines.push('');
   for (const [name, scene] of Object.entries(cfg.scenes)) {
     lines.push(`[scenes.${name}]`);
-    lines.push(`global = [${scene.global.map((s) => `"${s}"`).join(', ')}]`);
+    lines.push(`global = [${scene.global.map((s) => `"${tomlStr(s)}"`).join(', ')}]`);
     lines.push('');
   }
-  writeFileSync(CONFIG_PATH, lines.join('\n'));
+  for (const def of Object.values(cfg.mcp ?? {})) {
+    lines.push('[[mcp]]');
+    lines.push(`name = "${def.name}"`);
+    lines.push(`type = "${def.type}"`);
+    if (def.command) lines.push(`command = "${tomlStr(def.command)}"`);
+    if (def.args?.length) lines.push(`args = ${quoteList(def.args)}`);
+    if (def.env && Object.keys(def.env).length) lines.push(`env = ${inlineTable(def.env)}`);
+    if (def.url) lines.push(`url = "${tomlStr(def.url)}"`);
+    if (def.headers && Object.keys(def.headers).length) lines.push(`headers = ${inlineTable(def.headers)}`);
+    if (def.description) lines.push(`description = "${tomlStr(def.description)}"`);
+    lines.push('');
+  }
+  for (const [name, h] of Object.entries(cfg.harnesses ?? {})) {
+    lines.push(`[harness.${name}]`);
+    lines.push(`scene = "${h.scene}"`);
+    lines.push(`mcp = ${quoteList(h.mcp)}`);
+    if (h.model) lines.push(`model = "${tomlStr(h.model)}"`);
+    lines.push('');
+  }
+  writeFileSync(path, lines.join('\n'));
 }
 
 export function defaultProjectConfig(): ProjectConfig {

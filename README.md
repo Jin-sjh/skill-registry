@@ -41,9 +41,11 @@
 <project>/.skills.toml              # 当前项目订阅配置
 <project>/.workbuddy/skills/         # 项目 view（只放 symlink）
 
-~/.config/skills/config.toml         # 全局场景与 active_scene（核心配置）
+~/.config/skills/config.toml         # 全局场景与 active_scene（核心配置，含 harness/MCP 定义）
 ~/.config/skills/.skills.lock        # 全局解析锁（记录已物化的技能+hash+场景）
+~/.config/skills/harness.lock        # harness 投影锁（记录 MCP/模型投影目标与备份，供 restore）
 <project>/.skills.lock               # 项目解析锁
+<project>/.mcp.json                  # harness 投影的项目级 MCP 配置（按 agent 约定路径）
 ```
 
 要点：
@@ -192,6 +194,8 @@ project = ["test-fixture-helper"]
 | `why <name>` | 解释某技能来源与依赖 | 否 | 否 | 排错用 |
 | `doctor` | 扫描未声明的 `depends_on` | 否 | 否 | best-effort |
 | `store prune [--dry-run]` | 预览 registry 中未被引用的版本 | 否 | 否（仅预览） | 不自动删 |
+| `harness ...` | 环境预设切换（`harness list` 查看子命令） | 是（use 重建视图） | 是（use 投影 MCP/模型） | 见第 15 节 |
+| `mcp ...` | MCP 定义库管理（`mcp list` 查看子命令） | 否 | 是 | 定义库增删 |
 
 下面逐个详细说明。
 
@@ -533,3 +537,94 @@ skills --agent codebuddy add knowledge-sedimentation --scene knowledge
 - 文件系统级 symlink 跟随已通过验证（标准 Node `fs` 扫描会跟随 symlink）；
 - 但应用层（agent 的技能加载器）是否跟随 symlink，需实际验证确认；
 - 若不可用，用 `skills --agent codebuddy sync --restore <备份路径>` 回滚到自动备份（`~/.codebuddy/skills.bak.*`）。
+
+---
+
+## 15. harness 快速切换（环境预设）
+
+scene 只管理「技能订阅」。但一次进入某个工作模式，还意味着启用哪套 MCP servers、当前会话用哪个 LLM 模型。**harness 是比 scene 更高一层的完整环境预设**：引用一个 scene（复用其技能订阅）+ 一组 MCP server 启用列表 + 一个 LLM 模型。`skills harness use <name>` 一键切换整套环境。
+
+设计要点：
+
+- **harness 引用 scene，不内嵌技能列表**：scene 职责不变，任意组合（同一技能集配不同 MCP/模型 = 多个 harness）。
+- **MCP 定义与启用分离**：`skills mcp add` 注册定义（command/args/env），harness 只持启用名单——与「registry 存正文、场景订阅名字」同构。
+- **投影是合并重建而非整体覆盖**：只移除「上次由 harness 管理的 server」（记录在 harness.lock），用户手写的 server 永远保留。
+- **模型按 agent 能力分档**：CodeBuddy / Claude Code 直接写入配置文件；Cursor / Copilot 等只能 UI 选择模型的工具，输出提示清单（明示降级）。
+- **`--dry-run` 全程可用**，投影前自动备份（`<file>.bak.<时间戳>`），`harness restore` 按 lock 回滚。
+
+### 15.1 配置示例（config.toml）
+
+```toml
+active_scene = "work"
+active_harness = "code"
+
+[[mcp]]
+name = "search"
+type = "stdio"
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-search"]
+env = { API_KEY = "${env:API_KEY}" }
+
+[[mcp]]
+name = "db"
+type = "remote"
+url = "https://mcp.example.com/db"
+
+[harness.code]
+scene = "work"              # 技能订阅来源
+mcp = ["search", "db"]      # 启用的 MCP server 名
+model = "gpt-5"             # 期望模型
+
+[harness.nocode]
+scene = "research"
+mcp = ["search"]
+model = "claude-sonnet-4"
+```
+
+### 15.2 常用命令
+
+```bash
+# 注册 MCP 定义（stdio / remote）
+skills mcp add search --type stdio --command npx --args "-y,@modelcontextprotocol/server-search" --env "API_KEY=${env:API_KEY}"
+skills mcp add db --type remote --url https://mcp.example.com/db
+skills mcp list
+skills mcp remove search
+
+# 创建并配置 harness
+skills harness add code --scene work
+skills harness set-model code gpt-5
+skills harness add-mcp code --mcp search
+skills harness remove-mcp code --mcp db
+skills harness list
+
+# 一键切换环境（先 dry-run 预览，再执行）
+skills harness use code --dry-run
+skills harness use code
+
+# 回滚投影配置
+skills harness restore code
+```
+
+`harness use <name>` 执行三个动作：
+
+1. 写 `active_scene = harness.scene` 并重建技能视图（沿用 `sync`，prune=false 语义不变）；
+2. **MCP 投影**：把启用的 server 合并重建到目标 `.mcp.json`（项目根存在 `.skills.toml` 时写项目级，否则写用户级 `~/.<agent>/.mcp.json`）；
+3. **模型投影**：CodeBuddy 写 `models.json`（`models` 数组保证模型存在 + `availableModels` 收窄到当前模型，约 1 秒热重载）；Claude Code 写 `settings.json` 的 `model` 字段；仅 UI 选模型的 agent 输出提示。
+
+### 15.3 投影目标（按 agent）
+
+| agent | MCP 项目级 | MCP 用户级 | 模型投影 |
+|---|---|---|---|
+| workbuddy / codebuddy | `<proj>/.mcp.json` | `~/.codebuddy/.mcp.json` | 写 `models.json`（file） |
+| claude-code | `<proj>/.mcp.json` | `~/.claude.json`（mcpServers 字段） | 写 `settings.json` 的 `model`（file） |
+| copilot | `<proj>/.mcp.json` | `~/.agents/mcp.json` | UI 提示（ui-only） |
+| codex / gemini / trae | 未配置（官方路径未确证） | - | 未配置 |
+
+### 15.4 安全与边界
+
+- **手工 server 受保护**：`.mcp.json` 中非 harness 管理的 server 合并保留，绝不删除；切换 harness 只移除「上一个 harness 管理过」的 server。
+- **备份与回滚**：每次真实投影前备份原文件；`harness restore <name>` 按 harness.lock 的备份路径恢复。
+- **dry-run 零副作用**：`--dry-run` 不写配置、不写 lock、不备份。
+- **缺失定义宽容**：harness 引用了未注册的 MCP 名时警告并跳过（对齐 lenient 语义）。
+- **不替代 UI**：Cursor / Copilot 等仅 UI 选模型的工具，模型投影只输出「请选择模型 X」提示。
+
