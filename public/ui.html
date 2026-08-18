@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'"
+    />
+    <title>Skill Registry 面板</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <h1>Skill Registry</h1>
+        <label class="field">
+          <span>项目目录</span>
+          <input id="projectRoot" placeholder="留空=自动检测当前项目" />
+        </label>
+        <nav id="nav"></nav>
+      </aside>
+      <main id="panel"></main>
+    </div>
+    <script src="ui.js"></script>
+  </body>
+</html>

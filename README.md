@@ -628,3 +628,57 @@ skills harness restore code
 - **缺失定义宽容**：harness 引用了未注册的 MCP 名时警告并跳过（对齐 lenient 语义）。
 - **不替代 UI**：Cursor / Copilot 等仅 UI 选模型的工具，模型投影只输出「请选择模型 X」提示。
 
+### 15.5 快速上手 SOP（四步，可直接照抄）
+
+目标：搭一个 `code` 环境——复用 `work` 场景的技能订阅 + 启用 `search`/`db` 两个 MCP server + 模型 `gpt-5`，然后一键切换。
+
+```bash
+# 第一步：注册 MCP 定义（只做一次，可跨 harness 复用）
+skills mcp add search --type stdio --command npx --args "-y,@modelcontextprotocol/server-search" --env "API_KEY=${env:API_KEY}"
+skills mcp add db --type remote --url https://mcp.example.com/db
+skills mcp list                                 # 确认已登记
+
+# 第二步：创建 harness 并绑定 scene + 配置
+skills harness add code --scene work
+skills harness set-model code gpt-5
+skills harness add-mcp code --mcp search
+skills harness add-mcp code --mcp db
+skills harness list                             # 查看全部 harness 及当前激活项
+
+# 第三步：先预览，再切换
+skills harness use code --dry-run               # 预览三个动作，零副作用
+skills harness use code                         # 正式切换
+
+# 第四步：回滚（随时可用，按 harness.lock 恢复切换前的配置）
+skills harness restore code
+```
+
+执行说明：
+
+- `harness use` 的三动作顺序为：**切 scene**（写 `active_scene` 并重建技能视图，沿用 `sync`，默认不 prune，要收窄视图再跑 `skills sync --prune`）→ **投影 MCP**（合并重建到目标 `.mcp.json`，项目根有 `.skills.toml` 时写项目级，否则写用户级 `~/.codebuddy/.mcp.json`）→ **投影模型**（CodeBuddy 写 `models.json`、Claude Code 写 `settings.json` 的 `model` 字段、Cursor/Copilot 仅输出提示）。
+- MCP 是**合并重建**而非整体覆盖：你手写的 server 永远保留，切换只移除「上一个 harness 管理过的」server。
+- `--dry-run` 全程不写配置、不写 lock、不备份；缺失的 MCP 名会警告并跳过（lenient 语义）。
+- 项目级优先于用户级（与各工具既有优先级一致），同名 MCP server 项目级覆盖。
+
+命令完整列表与按 agent 的投影目标表见 15.2、15.3；决策与设计细节见 `docs/RFC-harness-switching.md` 第 4 节。
+
+---
+
+## 16. 桌面应用（GUI）
+
+不想敲命令时，可启动一个 Electron 桌面面板，复用同一套底层逻辑（配置读写、场景解析、视图物化、harness 投影），提供可视化操作。
+
+启动：
+
+```bash
+npm run app      # 先 tsc 编译，再启动桌面窗口（首次需先 npm install electron）
+```
+
+界面分区：左侧导航（概览 / 初始化 / 技能 / Harness / MCP / 诊断），右侧为对应操作面板，覆盖全部 CLI 能力。
+
+使用须知：
+
+- **项目目录**：Electron 进程的当前目录是应用本身而非你的工程，因此在左侧「项目目录」输入框填写你的项目根路径（留空则自动向上探测 `.skills.toml` / `.git`）。所有涉及项目级视图与 harness 投影的操作都以此为准。
+- 后端实现在 `src/electron/api.ts`（纯函数 + JSON 接口），主进程 `src/electron/main.ts`、预加载 `src/electron/preload.ts`，前端为 `public/ui.html`、`public/ui.css`、`public/ui.js`。未引入额外运行时依赖，仅开发依赖 `electron`。
+- 桌面端的「切换场景 / 同步 / harness use」等操作与 CLI 行为完全一致，同样遵循合并重建、dry-run 零副作用、harness.lock 回滚等安全边界。
+
