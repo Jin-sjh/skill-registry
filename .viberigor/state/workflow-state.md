@@ -1,0 +1,105 @@
+# 工程工作流执行记录
+
+每次开始工作先读本文件。每步开始前把状态改为“进行中”，结束后立即写结果。新的执行段追加在后面，保留以前的记录。
+
+## 当前摘要
+
+- 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
+- 活跃执行段：段 1（接入）
+- 分支：main（接入前的安装产物提交 9267591）
+- 当前阶段与步骤：段 1 接入已完成，待用户决定是否提交
+- 当前需求及其目录：无
+- 本任务起点提交与最近一次提交：无任务
+- 阻塞与所需输入：无。待用户决定：是否把接入产物提交为一次本地提交
+- 下一动作：用户决定是否提交接入产物（CLAUDE.md、.viberigor/）
+- 最后更新时间：2026-12-05T13:11:15Z
+
+## 安装结果
+
+Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个 `vr-` Skill，`skills-lock.json` 已记录）。
+
+| Skill | 结果（已安装／缺失） | 是否已实测（Agent 在会话里按名称加载过并照它执行过） | 备注 |
+|---|---|---|---|
+| `vr-accessibility-engineering` | 已安装 | 否（待验证） | |
+| `vr-api-and-interface-design` | 已安装 | 否（待验证） | |
+| `vr-brainstorming` | 已安装 | 否（待验证） | |
+| `vr-browser-testing-with-devtools` | 已安装 | 否（待验证） | |
+| `vr-ci-cd-and-automation` | 已安装 | 否（待验证） | |
+| `vr-code-review-and-quality` | 已安装 | 否（待验证） | |
+| `vr-code-simplification` | 已安装 | 否（待验证） | |
+| `vr-codebase-design` | 已安装 | 否（待验证） | |
+| `vr-context-engineering` | 已安装 | 否（待验证） | |
+| `vr-deprecation-and-migration` | 已安装 | 否（待验证） | |
+| `vr-documentation-and-adrs` | 已安装 | 否（待验证） | |
+| `vr-domain-modeling` | 已安装 | 否（待验证） | |
+| `vr-doubt-driven-development` | 已安装 | 否（待验证） | |
+| `vr-frontend-ui-engineering` | 已安装 | 否（待验证） | |
+| `vr-git-workflow-and-versioning` | 已安装 | 否（待验证） | |
+| `vr-grilling` | 已安装 | 否（待验证） | |
+| `vr-idea-refine` | 已安装 | 否（待验证） | |
+| `vr-improve-codebase-architecture` | 已安装 | 否（待验证） | |
+| `vr-incremental-implementation` | 已安装 | 否（待验证） | |
+| `vr-issue-capture` | 已安装 | 否（待验证） | |
+| `vr-observability-and-instrumentation` | 已安装 | 否（待验证） | |
+| `vr-onboard` | 已安装 | 否（待验证） | |
+| `vr-performance-optimization` | 已安装 | 否（待验证） | |
+| `vr-planning-and-task-breakdown` | 已安装 | 否（待验证） | |
+| `vr-receiving-code-review` | 已安装 | 否（待验证） | |
+| `vr-requesting-code-review` | 已安装 | 否（待验证） | |
+| `vr-rule-system` | 已安装 | 否（待验证） | |
+| `vr-security-and-hardening` | 已安装 | 否（待验证） | |
+| `vr-shipping-and-launch` | 已安装 | 否（待验证） | |
+| `vr-source-driven-development` | 已安装 | 否（待验证） | |
+| `vr-spec-archive` | 已安装 | 否（待验证） | |
+| `vr-spec-explore` | 已安装 | 否（待验证） | |
+| `vr-spec-propose` | 已安装 | 否（待验证） | |
+| `vr-spec-sync` | 已安装 | 否（待验证） | |
+| `vr-spec-verify` | 已安装 | 否（待验证） | |
+| `vr-systematic-debugging` | 已安装 | 否（待验证） | |
+| `vr-test-driven-development` | 已安装 | 否（待验证） | |
+| `vr-verification-before-completion` | 已安装 | 否（待验证） | |
+| `vr-workflow-setup` | 已安装 | 否（待验证） | |
+
+环境：Git 已有；Node.js v24.21.0、npm 12.2.3。
+用户级技能目录 `~/.claude/skills/` 里有 39 个与项目版同名的 `vr-` Skill。另有 `grilling`，去掉 `vr-` 前缀后与 `vr-grilling` 同名，内容相近，可能让 Agent 选错。是否停用或卸载由用户决定，本次未处理。
+浏览器测试：本次会话中 Agent 有浏览器工具，但未在项目流程里实测，按“待验证”记录。
+
+## 执行段 1
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：接入
+- 目标与范围：完整接入（安装核对 → 配置工作流 → 建设规则 → 写入口）
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-05T13:11:15Z
+- 结束时间：
+
+### 步骤表
+
+一步等于一个阶段。状态用：待执行、进行中、已完成、阻塞、待确认、已跳过。重试沿用原步骤 ID。阶段 4 内部的任务进度看需求目录的 `tasks.md`。
+
+| 步骤 ID（`S<执行段>-<阶段号>`） | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S1-1 | 确定范围 | 目标项目、范围、目标 Agent、项目类型已明确 | vr-onboard | 已完成 | 目标 D:\Projects\skill-registry；完整接入；Claude Code；历史项目。用户在对话中确认 | 无 |
+| S1-2 | 读协议和现状 | 文件清单已列出，未提交改动已问清 | vr-onboard | 已完成 | 无 `.viberigor/`、无 `CLAUDE.md`；未提交改动为 `.claude/` 与 `skills-lock.json`，用户选“先单独提交” | 无 |
+| S1-3 | 安装核对 | 39 个 Skill 齐全，环境可用 | vr-onboard（安装核对） | 已完成 | 项目技能目录与 `skills-lock.json` 名称一致；提交 9267591 | 无 |
+| S1-4 | 配置工作流 | 工程流程、Engine、模板、索引已写入 | vr-workflow-setup | 已完成 | `.viberigor/workflow/engineering.md`、`engine.md`、`templates/` 六份、`.viberigor/README.md` | 无 |
+| S1-5 | 建设规则 | 全局规则写入，目录规则按证据判定为无 | vr-rule-system | 已完成 | `.viberigor/rules/project.md`；无 `scopes/`、无 `topics/`（专题只写 Skill 行） | 无 |
+| S1-6 | 写入口并验收 | 入口区块写入，manifest 与哈希一致，检查命令实际运行 | vr-onboard | 已完成 | `CLAUDE.md` 受管区块；manifest 11 个受管文件哈希一致（verify ok），version 0.5.0，step none；链接 8 个全部存在；`npm run build` 通过；`npm test` 失败 8 个（见事件历史） | 用户决定是否提交 |
+
+### 事件历史
+
+- `2026-12-05T13:11:15Z` S1-1：用户确认：完整接入、Claude Code、先单独提交安装产物
+- `2026-12-05T13:11:15Z` S1-2：`.viberigor/` 与 `CLAUDE.md` 均不存在，判定为历史项目未初始化
+- `2026-12-05T13:11:15Z` S1-3：核对 39 个 Skill，见安装结果
+- `2026-12-05T13:11:15Z` S1-3：提交 9267591 `chore: 提交 VibeRigor Skill 安装产物`，工作区干净后继续
+- `2026-12-05T13:11:15Z` S1-4：写入工程流程、Engine、模板与索引
+- `2026-12-05T13:11:15Z` S1-5：写入全局规则；依据 `package.json`、`tsconfig.json`、`.gitignore`、`README.md` 第 9 节、`src/` 导入风格
+- `2026-12-05T13:11:15Z` S1-6：写入 `CLAUDE.md` 受管区块，写 manifest 并登记哈希，stamp 0.5.0
+
+- `2026-12-05T13:13:43Z` S1-6：验收。`verify` 全部 ok；`npm ci` 因 package-lock.json 含内网镜像地址（mirrors.tencent.com 的 yauzl）被拒，改用 `npm install --no-package-lock --ignore-scripts` 装依赖（未改动 package-lock.json）；`npm run build` 退出 0；`npm test` 37 通过、8 失败，失败集中在 test/profiles.test.ts（5）、test/materialize.test.ts（2）、test/harness.test.ts（1），与本次改动无关（本次只新增 .viberigor/ 与 CLAUDE.md，未碰 src/test），根因未查，留给前置阶段的测试基线
+
+### 本次交付
+
+- 已交付范围与证据：完整接入完成，验收见事件历史；入口与规则文件均已登记哈希
+- 剩余事项：Skill 未在会话内实测；`npm test` 8 个既有失败未处理；package-lock.json 的镜像地址待用户决定；前置阶段未开始；接入产物未提交
+- 下次从哪里开始：接入产物提交后，用户提出前置阶段或业务任务时，从本文件的阶段 1 开始
