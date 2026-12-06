@@ -52,7 +52,8 @@ export interface AgentProfile {
 }
 
 const home = homedir();
-const p = (s: string): string => s.replace(/^~/, home);
+// 展开开头的 ~；用 join 规范分隔符，避免 Windows 上出现 C:\Users\x/.claude 这类混用路径。
+const p = (s: string): string => (s === '~' || s.startsWith('~/') || s.startsWith('~\\') ? join(home, s.slice(1)) : s);
 
 function b(
   name: string,
