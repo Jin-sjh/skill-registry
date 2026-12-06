@@ -10,6 +10,15 @@ import { parse } from 'smol-toml';
 import { HARNESS_LOCK_PATH, LOCK_PATH } from './config.js';
 import type { HarnessLock, LockEntry, Mode, Scope } from './types.js';
 
+// TOML 基本字符串转义：反斜杠、双引号与控制字符（Windows 路径含反斜杠）。
+function q(value: string): string {
+  const escapes: Record<string, string> = { '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
+  const body = value.replace(/[\\"\u0000-\u001f\u007f]/g, (c) =>
+    escapes[c] ?? '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
+  );
+  return '"' + body + '"';
+}
+
 export function writeLock(
   entries: LockEntry[],
   scene: string,
@@ -20,20 +29,20 @@ export function writeLock(
 ): void {
   const lines: string[] = [
     'schema = "2"',
-    `scene = "${scene}"`,
-    `mode = "${mode}"`,
+    `scene = ${q(scene)}`,
+    `mode = ${q(mode)}`,
   ];
-  if (scope) lines.push(`scope = "${scope}"`);
-  if (projectRoot) lines.push(`project_root = "${projectRoot}"`);
+  if (scope) lines.push(`scope = ${q(scope)}`);
+  if (projectRoot) lines.push(`project_root = ${q(projectRoot)}`);
   lines.push('');
   for (const entry of entries) {
     lines.push('[[skills]]');
-    lines.push(`name = "${entry.name}"`);
-    lines.push(`version = "${entry.version}"`);
-    lines.push(`hash = "${entry.hash}"`);
-    lines.push(`scene = "${entry.scene}"`);
-    if (entry.scope) lines.push(`scope = "${entry.scope}"`);
-    if (entry.sourceConfig) lines.push(`source_config = "${entry.sourceConfig}"`);
+    lines.push(`name = ${q(entry.name)}`);
+    lines.push(`version = ${q(entry.version)}`);
+    lines.push(`hash = ${q(entry.hash)}`);
+    lines.push(`scene = ${q(entry.scene)}`);
+    if (entry.scope) lines.push(`scope = ${q(entry.scope)}`);
+    if (entry.sourceConfig) lines.push(`source_config = ${q(entry.sourceConfig)}`);
     lines.push('');
   }
   mkdirSync(dirname(path), { recursive: true });
@@ -69,16 +78,16 @@ export function readHarnessLock(path: string = HARNESS_LOCK_PATH): HarnessLock |
 export function writeHarnessLock(lock: HarnessLock, path: string = HARNESS_LOCK_PATH): void {
   const lines: string[] = [
     'schema = "1"',
-    `harness = "${lock.harness}"`,
+    `harness = ${q(lock.harness)}`,
   ];
-  if (lock.scene) lines.push(`scene = "${lock.scene}"`);
-  if (lock.projectRoot) lines.push(`project_root = "${lock.projectRoot}"`);
-  if (lock.mcpFile) lines.push(`mcp_file = "${lock.mcpFile}"`);
-  if (lock.mcpBackup) lines.push(`mcp_backup = "${lock.mcpBackup}"`);
-  if (lock.managedMcp.length) lines.push(`managed_mcp = [${lock.managedMcp.map((s) => `"${s}"`).join(', ')}]`);
-  if (lock.modelFile) lines.push(`model_file = "${lock.modelFile}"`);
-  if (lock.modelBackup) lines.push(`model_backup = "${lock.modelBackup}"`);
-  if (lock.model) lines.push(`model = "${lock.model}"`);
+  if (lock.scene) lines.push(`scene = ${q(lock.scene)}`);
+  if (lock.projectRoot) lines.push(`project_root = ${q(lock.projectRoot)}`);
+  if (lock.mcpFile) lines.push(`mcp_file = ${q(lock.mcpFile)}`);
+  if (lock.mcpBackup) lines.push(`mcp_backup = ${q(lock.mcpBackup)}`);
+  if (lock.managedMcp.length) lines.push(`managed_mcp = [${lock.managedMcp.map(q).join(', ')}]`);
+  if (lock.modelFile) lines.push(`model_file = ${q(lock.modelFile)}`);
+  if (lock.modelBackup) lines.push(`model_backup = ${q(lock.modelBackup)}`);
+  if (lock.model) lines.push(`model = ${q(lock.model)}`);
   lines.push('');
   mkdirSync(dirname(path), { recursive: true });
   const tempPath = `${path}.tmp.${process.pid}`;
