@@ -96,23 +96,38 @@ export function materialize(
       // 真实目录 + 内部分文件/目录 symlink：消费方扫描到一个真实目录，
       // 里面的 SKILL.md 等是文件级 symlink（所有读取器都跟随），单一真源不丢。
       mkdirSync(target, { recursive: true });
+      let copied = false;
       for (const entry of readdirSync(src)) {
         const linkPath = join(target, entry);
         const entrySrc = join(src, entry);
         if (existsSync(linkPath) || isSymlink(linkPath)) {
           rmSync(linkPath, { recursive: true, force: true });
         }
-        symlinkSync(entrySrc, linkPath);
+        try {
+          symlinkSync(entrySrc, linkPath);
+        } catch {
+          // Windows 无创建 symlink 权限等：与 dir 模式一致，退化为复制，避免同步中途留下半成品
+          cpSync(entrySrc, linkPath, { recursive: true });
+          copied = true;
+        }
       }
-      actions.push(`symlink(contents) ${src} -> ${target}/`);
+      actions.push(
+        copied
+          ? `copy(contents，symlink 不可用，已复制) ${src} -> ${target}/`
+          : `symlink(contents) ${src} -> ${target}/`,
+      );
     } else {
+      let copied = false;
       try {
         symlinkSync(src, target, 'dir');
       } catch {
         // 跨文件系统 / Windows 兜底：复制
         cpSync(src, target, { recursive: true });
+        copied = true;
       }
-      actions.push(`symlink ${src} -> ${target}`);
+      actions.push(
+        copied ? `copy(symlink 不可用，已复制) ${src} -> ${target}` : `symlink ${src} -> ${target}`,
+      );
     }
   }
   return actions;
