@@ -98,8 +98,15 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 - `2026-12-05T13:13:43Z` S1-6：验收。`verify` 全部 ok；`npm ci` 因 package-lock.json 含内网镜像地址（mirrors.tencent.com 的 yauzl）被拒，改用 `npm install --no-package-lock --ignore-scripts` 装依赖（未改动 package-lock.json）；`npm run build` 退出 0；`npm test` 37 通过、8 失败，失败集中在 test/profiles.test.ts（5）、test/materialize.test.ts（2）、test/harness.test.ts（1），与本次改动无关（本次只新增 .viberigor/ 与 CLAUDE.md，未碰 src/test），根因未查，留给前置阶段的测试基线
 
+- `2026-12-06` 接入后分析与修复（不属于段 1 步骤，无需求目录）：
+  - 根因：`npm test` 8 个失败并非与本体无关。TOML lock 写入未转义 Windows 反斜杠（`src/lock.ts`），读回解析失败被静默吞掉；`src/profiles.ts` 的 `~` 展开混用 `/` 与 `\`。
+  - 提交 50387fd `fix(lock)`：新增 `q()` 转义，新增 `test/lock.test.ts`（先失败后通过）。
+  - 提交 5fe367d `fix(profiles)`：`p()` 改用 `join`。
+  - 未提交：`src/materialize.ts` contents 模式补 symlink 失败兜底（退化为复制，动作如实标注），dir 模式的复制兜底动作改为如实标注；`test/materialize.test.ts` 加 `CAN_SYMLINK` 探测，依赖真实 symlink 的 2 个用例在无权限环境跳过，另加 2 个兜底用例。
+  - 验证：`npm run build` 退出 0；`npm test` 47 通过、2 跳过、0 失败。2 个跳过用例在本机（无 symlink 权限）未实际验证。
+
 ### 本次交付
 
 - 已交付范围与证据：完整接入完成，验收见事件历史；入口与规则文件均已登记哈希
-- 剩余事项：Skill 未在会话内实测；`npm test` 8 个既有失败未处理；package-lock.json 的镜像地址待用户决定；前置阶段未开始；接入产物未提交
+- 剩余事项：Skill 未在会话内实测；package-lock.json 的镜像地址待用户决定；`readHarnessLock` 仍静默吞掉解析错误（待决定是否改为报错）；contents 模式复制兜底会让视图脱离单一真源（待用户确认该取舍）；2 个 symlink 用例需在有权限的环境验证；前置阶段未开始。`npm test` 既有失败已清零（见上方事件历史）
 - 下次从哪里开始：接入产物提交后，用户提出前置阶段或业务任务时，从本文件的阶段 1 开始
