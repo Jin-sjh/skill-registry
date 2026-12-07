@@ -53,6 +53,8 @@ export function writeLock(
 
 // ---- harness 投影 lock（记录投影目标/备份路径/受管 MCP server 名）----
 
+// lock 不存在返回 undefined；存在但无法读取或解析则抛错（带路径），
+// 避免把损坏的 lock 当成「没有记录」而误改用户配置或丢失受管 server 集合。
 export function readHarnessLock(path: string = HARNESS_LOCK_PATH): HarnessLock | undefined {
   if (!existsSync(path)) return undefined;
   try {
@@ -70,8 +72,9 @@ export function readHarnessLock(path: string = HARNESS_LOCK_PATH): HarnessLock |
       modelBackup: parsed.model_backup ? String(parsed.model_backup) : undefined,
       model: parsed.model ? String(parsed.model) : undefined,
     };
-  } catch {
-    return undefined;
+  } catch (e) {
+    const reason = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    throw new Error(`harness lock 无法读取或解析: ${path}（${reason}）。请修复或删除该文件后重试。`);
   }
 }
 

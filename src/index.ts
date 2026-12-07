@@ -595,7 +595,13 @@ function cmdHarnessRestore(name: string | undefined): void {
     err('用法: skills harness restore <name>');
     return;
   }
-  const lock = readHarnessLock();
+  let lock: ReturnType<typeof readHarnessLock>;
+  try {
+    lock = readHarnessLock();
+  } catch (e) {
+    err('❌', e instanceof Error ? e.message : String(e));
+    return;
+  }
   if (!lock || lock.harness !== name) {
     err(`未找到 harness ${name} 的投影记录。`);
     return;

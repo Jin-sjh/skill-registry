@@ -121,6 +121,15 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
     return result;
   }
 
+  // 先读 lock：损坏则在改动任何文件之前报错返回
+  let prevLock: HarnessLock | undefined;
+  try {
+    prevLock = readHarnessLock(lockPath);
+  } catch (e) {
+    result.errors.push(e instanceof Error ? e.message : String(e));
+    return result;
+  }
+
   const existing = readJson(target) ?? { mcpServers: {} };
   const rawServers = existing.mcpServers;
   const servers: Record<string, unknown> =
@@ -130,7 +139,6 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
           result.warnings.push(`目标 ${target} 缺少 mcpServers 字段，按空对象重建`);
           return {};
         })();
-  const prevLock = readHarnessLock(lockPath);
   const managed = new Set(prevLock?.managedMcp ?? []);
 
   // 解析启用的定义：缺失的定义警告并跳过（对齐 resolver 的 lenient 语义）
@@ -206,6 +214,15 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
     return result;
   }
 
+  // 先读 lock：损坏则在备份和写入之前报错返回
+  let prevLock: HarnessLock | undefined;
+  try {
+    prevLock = readHarnessLock(lockPath);
+  } catch (e) {
+    result.errors.push(e instanceof Error ? e.message : String(e));
+    return result;
+  }
+
   const existing = readJson(target) ?? {};
   const bak = backupFile(target, dryRun);
   if (bak) {
@@ -236,7 +253,6 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
   }
 
   if (!dryRun) {
-    const prevLock = readHarnessLock(lockPath);
     const nextLock = mergeLock(prevLock, {
       harness: name,
       modelFile: target,

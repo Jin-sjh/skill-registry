@@ -522,7 +522,12 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         return { ok: true };
       }
       case 'harnessRestore': {
-        const lock = readHarnessLock();
+        let lock: ReturnType<typeof readHarnessLock>;
+        try {
+          lock = readHarnessLock();
+        } catch (e) {
+          return { ok: false, error: e instanceof Error ? e.message : String(e) };
+        }
         if (!lock || lock.harness !== params.name) return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
         const logs: string[] = [];
         let restored = false;
