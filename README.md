@@ -61,8 +61,8 @@
 ### 3.1 从 GitHub 获取并安装（首次 / 换机器）
 
 ```bash
-git clone https://github.com/<your-org>/skill-registry-cli.git
-cd skill-registry-cli
+git clone https://github.com/Jin-sjh/skill-registry.git
+cd skill-registry
 npm install
 npm run build
 npm link            # 可选：注册全局 skills 命令
