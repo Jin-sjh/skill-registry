@@ -108,5 +108,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 ### 本次交付
 
 - 已交付范围与证据：完整接入完成，验收见事件历史；入口与规则文件均已登记哈希
-- 剩余事项：Skill 未在会话内实测；package-lock.json 的 190 处镜像地址已改为 registry.npmjs.org（未提交，已用 `npm ci` 在临时副本验证）；`readHarnessLock` 仍静默吞掉解析错误（待决定是否改为报错）；contents 模式复制兜底会让视图脱离单一真源（待用户确认该取舍）；2 个 symlink 用例需在有权限的环境验证；前置阶段未开始。`npm test` 既有失败已清零（见上方事件历史）
+- 剩余事项：Skill 未在会话内实测；package-lock.json 的 190 处镜像地址已改为 registry.npmjs.org（未提交，已用 `npm ci` 在临时副本验证）；`readHarnessLock` 已改为解析失败时抛错（未提交）：projectMcp/projectModel 在改动任何文件前读 lock，损坏则返回 errors；两个 restore 入口接住并提示（`npm test` 50 通过、2 跳过）；contents 模式复制兜底会让视图脱离单一真源（待用户确认该取舍）；2 个 symlink 用例需在有权限的环境验证；前置阶段未开始。`npm test` 既有失败已清零（见上方事件历史）
 - 下次从哪里开始：接入产物提交后，用户提出前置阶段或业务任务时，从本文件的阶段 1 开始
