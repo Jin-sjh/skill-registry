@@ -28,7 +28,8 @@ import { resolveContext } from './resolver.js';
 import { readHarnessLock } from './lock.js';
 import { doctor } from './doctor.js';
 import { syncScene } from './service/sync.js';
-import type { SyncOptions } from './service/sync.js';
+import type { SyncOptions, SyncResult } from './service/sync.js';
+import { addGlobal, addProject, removeGlobal, removeProject, useScene } from './service/subscriptions.js';
 import { hasProjectConfig } from './service/context.js';
 import { harnessRestore, projectMcp, projectModel } from './harness.js';
 import type { ProjectResult } from './harness.js';
@@ -49,7 +50,10 @@ function firstPositional(flags: string[]): string | undefined {
 
 // 视图同步：业务逻辑在 service/sync.ts，这里只负责输出。
 function runSync(opts: SyncOptions): void {
-  const result = syncScene(opts, { root: findProjectRoot() });
+  renderSync(syncScene(opts, { root: findProjectRoot() }));
+}
+
+function renderSync(result: SyncResult): void {
   if (result.restore) {
     // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
     result.restore.lines.forEach(log);
@@ -131,12 +135,8 @@ function cmdUse(scene: string | undefined): void {
     err('用法: skills use <scene>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  cfg.active_scene = scene;
-  saveConfig(cfg);
-  log('已切换到统一场景', scene);
-  runSync({ prune: false, dryRun: false });
+  const result = useScene(scene, { root: findProjectRoot() }, { afterSave: () => log('已切换到统一场景', scene) });
+  renderSync(result);
 }
 
 function cmdAdd(name: string | undefined, flags: string[]): void {
@@ -154,20 +154,14 @@ function cmdAdd(name: string | undefined, flags: string[]): void {
   }
 
   if (project && root) {
-    const cfg = loadProjectConfig(root);
-    if (!cfg.scenes[scene]) cfg.scenes[scene] = { project: [] };
-    if (!cfg.scenes[scene].project.includes(name)) cfg.scenes[scene].project.push(name);
-    saveProjectConfig(root, cfg);
-    log(`已添加 ${name} 到项目场景 ${scene}`);
+    addProject(root, name, scene);
+    log('已添加 ' + name + ' 到项目场景 ' + scene);
     runSync({ prune: false, dryRun: false, projectOnly: true });
     return;
   }
 
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  if (!cfg.scenes[scene].global.includes(name)) cfg.scenes[scene].global.push(name);
-  saveConfig(cfg);
-  log(`已添加 ${name} 到全局场景 ${scene}`);
+  addGlobal(name, scene);
+  log('已添加 ' + name + ' 到全局场景 ' + scene);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
 
@@ -186,22 +180,14 @@ function cmdRemove(name: string | undefined, flags: string[]): void {
   }
 
   if (project && root) {
-    const cfg = loadProjectConfig(root);
-    if (cfg.scenes[scene]) {
-      cfg.scenes[scene].project = cfg.scenes[scene].project.filter((item) => item !== name);
-      saveProjectConfig(root, cfg);
-    }
-    log(`已从项目场景 ${scene} 移除 ${name}`);
+    removeProject(root, name, scene);
+    log('已从项目场景 ' + scene + ' 移除 ' + name);
     runSync({ prune: false, dryRun: false, projectOnly: true });
     return;
   }
 
-  const cfg = loadConfig();
-  if (cfg.scenes[scene]) {
-    cfg.scenes[scene].global = cfg.scenes[scene].global.filter((item) => item !== name);
-    saveConfig(cfg);
-  }
-  log(`已从全局场景 ${scene} 移除 ${name}`);
+  removeGlobal(name, scene);
+  log('已从全局场景 ' + scene + ' 移除 ' + name);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
 

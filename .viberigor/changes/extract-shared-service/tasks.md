@@ -32,11 +32,11 @@
 
 ## 2. 订阅增删（检查点 C2）
 
-- [ ] 2.1 新增 `src/service/subscriptions.ts`：`setActiveScene`（只写配置）、`useScene`（写配置 + 同步）、`addGlobal`、`removeGlobal`、`addProject`、`removeProject`。
+- [x] 2.1 新增 `src/service/subscriptions.ts`：`setActiveScene`（只写配置）、`useScene`（写配置 + 同步）、`addGlobal`、`removeGlobal`、`addProject`、`removeProject`。
   - Files: `src/service/subscriptions.ts`
   - Verify: `npm run build` 通过。
   - Depends on: 1.2
-- [ ] 2.2 CLI 的 `cmdUse`、`cmdAdd`、`cmdRemove` 与桌面端的 `setScene`、`addSkillApi`、`removeSkillApi` 改为调用服务层。保持 D3 的差异（`setScene` 不同步）与 D7/第 8 条的输出顺序。
+- [x] 2.2 CLI 的 `cmdUse`、`cmdAdd`、`cmdRemove` 与桌面端的 `setScene`、`addSkillApi`、`removeSkillApi` 改为调用服务层。保持 D3 的差异（`setScene` 不同步）与 D7/第 8 条的输出顺序。
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Verify: `npm test`；基线 `capture.sh` 与 `out/` 逐个文件比对无差异。
   - Depends on: 2.1

@@ -29,6 +29,7 @@ import { resolveContext } from '../resolver.js';
 import { readHarnessLock } from '../lock.js';
 import { syncScene } from '../service/sync.js';
 import { computeContext, hasProjectConfig } from '../service/context.js';
+import { addGlobal, addProject, removeGlobal, removeProject, setActiveScene } from '../service/subscriptions.js';
 import { doctor } from '../doctor.js';
 import { harnessRestore, projectMcp, projectModel } from '../harness.js';
 import type { AgentProfile } from '../profiles.js';
@@ -145,32 +146,22 @@ function addSkillApi(name: string, project: boolean, scene: string, root?: strin
   if (project) {
     const r = resolveRoot(root);
     if (!r) return { error: '当前目录未识别到项目根目录。' };
-    const cfg = loadProjectConfig(r);
-    if (!cfg.scenes[scene]) cfg.scenes[scene] = { project: [] };
-    if (!cfg.scenes[scene].project.includes(name)) cfg.scenes[scene].project.push(name);
-    saveProjectConfig(r, cfg);
-    return { logs: [`已添加 ${name} 到项目场景 ${scene}`], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
+    addProject(r, name, scene);
+    return { logs: ['已添加 ' + name + ' 到项目场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
   }
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  if (!cfg.scenes[scene].global.includes(name)) cfg.scenes[scene].global.push(name);
-  saveConfig(cfg);
-  return { logs: [`已添加 ${name} 到全局场景 ${scene}`], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
+  addGlobal(name, scene);
+  return { logs: ['已添加 ' + name + ' 到全局场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
 }
 
 function removeSkillApi(name: string, project: boolean, scene: string, root?: string) {
   if (project) {
     const r = resolveRoot(root);
     if (!r) return { error: '当前目录未识别到项目根目录。' };
-    const cfg = loadProjectConfig(r);
-    if (cfg.scenes[scene]) cfg.scenes[scene].project = cfg.scenes[scene].project.filter((i) => i !== name);
-    saveProjectConfig(r, cfg);
-    return { logs: [`已从项目场景 ${scene} 移除 ${name}`], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
+    removeProject(r, name, scene, { alwaysSave: true });
+    return { logs: ['已从项目场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
   }
-  const cfg = loadConfig();
-  if (cfg.scenes[scene]) cfg.scenes[scene].global = cfg.scenes[scene].global.filter((i) => i !== name);
-  saveConfig(cfg);
-  return { logs: [`已从全局场景 ${scene} 移除 ${name}`], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
+  removeGlobal(name, scene, { alwaysSave: true });
+  return { logs: ['已从全局场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
 }
 
 function whyApi(name: string, root?: string) {
@@ -289,13 +280,8 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         return { ok: true, data: getState(root) };
       case 'getAgents':
         return { ok: true, data: { current: AGENT_NAME, profiles: allProfiles().map((p) => p.name) } };
-      case 'setScene': {
-        const cfg = loadConfig();
-        if (!cfg.scenes[params.scene]) cfg.scenes[params.scene] = { global: [] };
-        cfg.active_scene = params.scene;
-        saveConfig(cfg);
-        return { ok: true, data: { activeScene: cfg.active_scene } };
-      }
+      case 'setScene':
+        return { ok: true, data: { activeScene: setActiveScene(params.scene) } };
       case 'addScene': {
         const cfg = loadConfig();
         if (cfg.scenes[params.name]) return { ok: false, error: `场景 ${params.name} 已存在。` };
