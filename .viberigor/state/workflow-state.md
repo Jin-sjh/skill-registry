@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 1（接入）
-- 分支：main（接入前的安装产物提交 9267591）
-- 当前阶段与步骤：段 1 接入已完成，待用户决定是否提交
+- 活跃执行段：段 2（前置阶段）
+- 分支：main（接入前的安装产物提交 9267591；接入产物提交 89f01f9；最新提交 56bd24a）
+- 当前阶段与步骤：段 2 前置阶段的阶段 1（代码库扫描）S2-1 待确认：概况已写入 `.viberigor/artifacts/project/context/overview.md`，等用户确认后提交；段 1 接入已完成并已提交（89f01f9）；接入后的测试修复与加固已提交（50387fd 至 56bd24a）
 - 当前需求及其目录：无
-- 本任务起点提交与最近一次提交：无任务
-- 阻塞与所需输入：无。待用户决定：是否把接入产物提交为一次本地提交
-- 下一动作：用户决定是否提交接入产物（CLAUDE.md、.viberigor/）
-- 最后更新时间：2026-12-05T13:11:15Z
+- 本任务起点提交与最近一次提交：无任务；最近一次提交 56bd24a
+- 阻塞与所需输入：无阻塞。待用户决定：(1) contents 模式复制兜底的取舍（会让视图脱离单一真源）是否接受；(2) `~/.claude/skills/grilling` 与项目版 `vr-grilling` 是否停用；(3) 2 个 symlink 用例需在有权限环境验证
+- 下一动作：用户确认 overview.md 后提交阶段 1 产物，再进入阶段 2 架构还原；另请用户决定上述取舍
+- 最后更新时间：2026-12-08T02:20:00Z
 
 ## 安装结果
 
@@ -84,7 +84,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | S1-3 | 安装核对 | 39 个 Skill 齐全，环境可用 | vr-onboard（安装核对） | 已完成 | 项目技能目录与 `skills-lock.json` 名称一致；提交 9267591 | 无 |
 | S1-4 | 配置工作流 | 工程流程、Engine、模板、索引已写入 | vr-workflow-setup | 已完成 | `.viberigor/workflow/engineering.md`、`engine.md`、`templates/` 六份、`.viberigor/README.md` | 无 |
 | S1-5 | 建设规则 | 全局规则写入，目录规则按证据判定为无 | vr-rule-system | 已完成 | `.viberigor/rules/project.md`；无 `scopes/`、无 `topics/`（专题只写 Skill 行） | 无 |
-| S1-6 | 写入口并验收 | 入口区块写入，manifest 与哈希一致，检查命令实际运行 | vr-onboard | 已完成 | `CLAUDE.md` 受管区块；manifest 11 个受管文件哈希一致（verify ok），version 0.5.0，step none；链接 8 个全部存在；`npm run build` 通过；`npm test` 失败 8 个（见事件历史） | 用户决定是否提交 |
+| S1-6 | 写入口并验收 | 入口区块写入，manifest 与哈希一致，检查命令实际运行 | vr-onboard | 已完成 | `CLAUDE.md` 受管区块；manifest 11 个受管文件哈希一致（verify ok），version 0.5.0，step none；链接 8 个全部存在；`npm run build` 通过；`npm test` 失败 8 个（见事件历史）；接入产物已提交 89f01f9 | 无 |
 
 ### 事件历史
 
@@ -110,3 +110,31 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 已交付范围与证据：完整接入完成，验收见事件历史；入口与规则文件均已登记哈希
 - 剩余事项：Skill 未在会话内实测；package-lock.json 的 190 处镜像地址已改为 registry.npmjs.org（未提交，已用 `npm ci` 在临时副本验证）；`readHarnessLock` 已改为解析失败时抛错（未提交）：projectMcp/projectModel 在改动任何文件前读 lock，损坏则返回 errors；两个 restore 入口接住并提示（`npm test` 50 通过、2 跳过）；contents 模式复制兜底会让视图脱离单一真源（待用户确认该取舍）；2 个 symlink 用例需在有权限的环境验证；前置阶段未开始。`npm test` 既有失败已清零（见上方事件历史）
 - 下次从哪里开始：接入产物提交后，用户提出前置阶段或业务任务时，从本文件的阶段 1 开始
+
+## 执行段 2
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：前置阶段
+- 目标与范围：代码库扫描、架构还原、测试基线三阶段，不改业务代码；收尾更新接入文件
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-08T02:02:16Z
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S2-1 | 代码库扫描 | 沿代码还原行为与调用链，固定产物 overview.md，门禁：核心功能、主链路、构建与测试命令已给出，已验证与未知分开 | 主执行者 | 已完成（用户确认，随本次提交） | `.viberigor/artifacts/project/context/overview.md`；`npm run build` 无错误；`npm test` 8 个文件通过、50 通过、2 跳过（2026-12-08） | 用户确认后提交 |
+| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | vr-codebase-design、vr-domain-modeling、vr-documentation-and-adrs | 待执行 | | |
+| S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | vr-ci-cd-and-automation（无 CI，可跳过）、vr-test-driven-development | 待执行 | | |
+| S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 待执行 | | |
+
+### 事件历史
+
+- `2026-12-08T02:02:16Z` S2-1 开始：用户说“继续”，按执行记录的下一动作启动前置阶段（取舍问题仍待用户决定，不影响扫描）
+- `2026-12-08T02:20:00Z` S2-1：overview.md 写成，等待用户确认后提交
+- `2026-12-08T02:30:00Z` S2-1：用户确认，提交阶段 1 产物（overview.md 与本执行记录），提交号见下一次提交的执行记录
+
+### 未解决
+
+- 待用户决定：contents 模式复制兜底的取舍；`~/.claude/skills/grilling` 是否停用；2 个 symlink 用例的验证环境
