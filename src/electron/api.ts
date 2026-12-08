@@ -7,15 +7,11 @@ import { join } from 'node:path';
 import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
 import {
   CONFIG_PATH,
-  LOCK_PATH,
   VIEW_DIR,
-  activeGlobalEnabled,
-  activeProjectEnabled,
   findProjectRoot,
   loadConfig,
   loadProjectConfig,
   projectConfigPath,
-  projectLockPath,
   projectViewDir,
   resolveRegistryDir,
   saveConfig,
@@ -30,15 +26,13 @@ import {
 } from '../registry.js';
 import { allProfiles } from '../profiles.js';
 import { resolveContext } from '../resolver.js';
-import { backupView, materialize, restoreView } from '../materialize.js';
-import { writeLock, readHarnessLock } from '../lock.js';
-import { hashSkillDir } from '../crypto.js';
+import { readHarnessLock } from '../lock.js';
+import { syncScene } from '../service/sync.js';
+import { computeContext, hasProjectConfig } from '../service/context.js';
 import { doctor } from '../doctor.js';
 import { harnessRestore, projectMcp, projectModel } from '../harness.js';
-import type { SkillsConfig } from '../config.js';
 import type { AgentProfile } from '../profiles.js';
-import type { MCPDefinition, ResolvedSkill } from '../types.js';
-import type { ProjectResult } from '../harness.js';
+import type { MCPDefinition } from '../types.js';
 
 export interface ApiResult {
   ok: boolean;
@@ -51,32 +45,6 @@ export interface ApiResult {
 function resolveRoot(p?: string): string | undefined {
   if (p && existsSync(p)) return p;
   return findProjectRoot();
-}
-
-function hasProjectConfig(root?: string): root is string {
-  return Boolean(root && existsSync(projectConfigPath(root)));
-}
-
-function lockEntries(skills: ResolvedSkill[], scene: string) {
-  return skills.map((s) => ({
-    name: s.name,
-    version: s.version,
-    hash: hashSkillDir(s.dir),
-    scene,
-    scope: s.scope,
-    sourceConfig: s.sourceConfig,
-  }));
-}
-
-function computeContext(cfg: SkillsConfig, root?: string) {
-  const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
-  return resolveContext(
-    activeGlobalEnabled(cfg),
-    root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
-    cfg.mode,
-    undefined,
-    { global: CONFIG_PATH, project: root ? projectConfigPath(root) : undefined },
-  );
 }
 
 function harnessTargets(profile: AgentProfile, root?: string) {
@@ -95,25 +63,6 @@ function harnessTargets(profile: AgentProfile, root?: string) {
   return { mcpTarget, modelTarget };
 }
 
-function syncViewApi(
-  skills: ResolvedSkill[],
-  viewDir: string,
-  link: 'symlink' | 'copy',
-  prune: boolean,
-  dryRun: boolean,
-  label: string,
-): string[] {
-  const logs: string[] = [];
-  if (!dryRun) {
-    const backup = backupView(viewDir);
-    if (backup) logs.push(`已备份${label}视图 -> ${backup}`);
-  }
-  materialize(skills, link, prune, dryRun, viewDir, AGENT_PROFILE.skillMarker, AGENT_PROFILE.linkStyle).forEach(
-    (a) => logs.push(a),
-  );
-  return logs;
-}
-
 interface SyncOutput {
   logs: string[];
   warnings: string[];
@@ -121,56 +70,33 @@ interface SyncOutput {
   summary: string;
 }
 
+// 视图同步：业务逻辑在 service/sync.ts，这里只把结果映射为 IPC 返回结构。
 function runSyncApi(
   opts: { prune: boolean; dryRun: boolean; globalOnly?: boolean; projectOnly?: boolean; restore?: string },
   root?: string,
 ): SyncOutput {
-  const out: SyncOutput = { logs: [], warnings: [], errors: [], summary: '' };
-  if (opts.restore) {
-    const target = opts.projectOnly && root ? projectViewDir(root) : VIEW_DIR;
-    restoreView(opts.restore, target).forEach((l) => out.logs.push(l));
-    out.summary = `已从 ${opts.restore} 恢复视图`;
+  const r = syncScene(opts, { root });
+  const out: SyncOutput = { logs: [], warnings: r.warnings, errors: [], summary: '' };
+  if (r.restore) {
+    out.logs = [...r.restore.lines];
+    out.summary = `已从 ${r.restore.from} 恢复视图`;
     return out;
   }
-  const cfg = loadConfig();
-  const shouldGlobal = !opts.projectOnly;
-  const shouldProject = !opts.globalOnly && hasProjectConfig(root);
-  if (opts.projectOnly && !hasProjectConfig(root)) {
+  if (r.missingProjectConfig) {
     out.errors.push('当前目录未找到 .skills.toml，无法同步项目视图。');
     return out;
   }
-  const ctx = computeContext(cfg, root);
-  ctx.warnings.forEach((w) => out.warnings.push(w));
-  if (ctx.errors.length) {
-    ctx.errors.forEach((e) => out.errors.push(e));
-    out.errors.push('存在错误，未物化任何视图。');
+  if (r.blocked) {
+    out.errors.push(...r.errors, '存在错误，未物化任何视图。');
     return out;
   }
-  if (shouldGlobal) {
-    out.logs.push(...syncViewApi(ctx.globalSkills, VIEW_DIR, cfg.link, opts.prune, opts.dryRun, '全局'));
-    if (!opts.dryRun) {
-      writeLock(lockEntries(ctx.globalSkills, cfg.active_scene), cfg.active_scene, cfg.mode, LOCK_PATH, 'global');
-    }
-  }
-  if (shouldProject && root) {
-    const view = projectViewDir(root);
-    out.logs.push(...syncViewApi(ctx.projectSkills, view, cfg.link, opts.prune, opts.dryRun, '项目'));
-    if (!opts.dryRun) {
-      writeLock(
-        lockEntries(ctx.projectSkills, cfg.active_scene),
-        cfg.active_scene,
-        cfg.mode,
-        projectLockPath(root),
-        'project',
-        root,
-      );
-    }
-  }
+  out.logs = r.logs.map((entry) => (Array.isArray(entry) ? `${entry[0]} ${entry[1]}` : entry));
+  const sm = r.summary!;
   out.summary =
-    `已同步场景 ${cfg.active_scene}` +
-    (shouldGlobal ? `：全局 ${ctx.globalSkills.length} 个` : '') +
-    (shouldProject ? `，项目 ${ctx.projectSkills.length} 个` : '') +
-    (opts.dryRun ? '（dry-run）' : '');
+    `已同步场景 ${sm.scene}` +
+    (sm.globalCount !== undefined ? `：全局 ${sm.globalCount} 个` : '') +
+    (sm.projectCount !== undefined ? `，项目 ${sm.projectCount} 个` : '') +
+    (sm.dryRun ? '（dry-run）' : '');
   return out;
 }
 

@@ -166,4 +166,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-08T05:00:00Z` S3-2：用户同意设计中的四个待决问题（I-001 保留现状；配置增删不纳入；验收条件 4 的 grep 范围扩大并修订 proposal；C5 走查由用户在本机完成）。同时修正 proposal 验收条件 3 的 `use --dry-run` 错误。design.md 确认，可提交。
 - `2026-12-08T05:00:00Z` S3-3：tasks.md 写成（任务组 0–5，对应检查点 C0–C5）。等待用户确认后进入阶段 4。
 - `2026-12-08T12:40:00Z` 任务段 3 阶段 4 检查点 C0：任务 0.1 提交 200ee42（harness、MCP、项目订阅、sync summary 的桌面端特征测试，22 个用例）；任务 0.2、0.3 提交 d01d5da（CLI 基线扩到 29 条，重复采集一致；baseline.md 更新；登记 I-003）。`npm run build` 通过，`npm test` 为 84 通过、2 跳过。等待用户确认后进入 C1。
+- `2026-12-08T04:55:23Z` 任务段 3 阶段 4 检查点 C1：任务 1.1 新增 `src/service/sync.ts`（syncScene，显式项目根，tuple 日志保留 CLI 输出）与 `src/service/context.ts`（hasProjectConfig、lockEntries、computeContext）；任务 1.2 `src/index.ts` 的 runSync 与 `src/electron/api.ts` 的 runSyncApi 改为调用 syncScene。未使用导入已清理，新文件为 CRLF。`npm run build` 通过，`npm test` 为 84 通过、2 跳过，CLI 基线 29 条与 `out/` 逐字节一致。`--noUnusedLocals` 下新增文件无告警（config.ts、materialize.ts、registry.ts 的既有告警未动）。等待用户确认后进入 C2。
 - 过程记录：第一次运行 `api-harness-characterization` 时，一个依赖“当前目录项目根”的用例把 `.skills.toml`、`.skills.lock`、`.workbuddy/` 写进了仓库根目录。已删除这些文件，并移除该用例。以后特征测试不得依赖 `findProjectRoot()` 的回退。

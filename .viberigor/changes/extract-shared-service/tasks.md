@@ -20,11 +20,11 @@
 
 ## 1. 视图同步服务（检查点 C1）
 
-- [ ] 1.1 新增 `src/service/sync.ts`：`syncScene(opts, ctx)`，按 design 的 D5–D8 实现（显式项目根、写入顺序、summary 数据）。同时把 `lockEntries`、`hasProjectConfig`、`computeContext` 移入 `src/service/`。
+- [x] 1.1 新增 `src/service/sync.ts`：`syncScene(opts, ctx)`，按 design 的 D5–D8 实现（显式项目根、写入顺序、summary 数据）。同时把 `lockEntries`、`hasProjectConfig`、`computeContext` 移入 `src/service/`。
   - Files: `src/service/sync.ts`、`src/service/context.ts`
   - Steps: 先写服务函数，再改调用方（1.2）。服务层不得 import `src/index.ts` 或 `src/electron/api.ts`。
   - Verify: `npm run build` 通过。
-- [ ] 1.2 `src/index.ts` 的 `runSync` 与 `src/electron/api.ts` 的 `runSyncApi` 改为调用 `syncScene`，并由各自渲染输出（D6 的映射规则）。
+- [x] 1.2 `src/index.ts` 的 `runSync` 与 `src/electron/api.ts` 的 `runSyncApi` 改为调用 `syncScene`，并由各自渲染输出（D6 的映射规则）。
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Steps: 保持 `use`、`sync`、`harness use` 中同步部分的输出与顺序。
   - Verify: `npm run build`；`npm test`；基线 `capture.sh` 输出与 `out/` 逐个文件 `diff` 无差异。
