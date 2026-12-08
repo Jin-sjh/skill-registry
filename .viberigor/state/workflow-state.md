@@ -5,15 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 2（前置阶段）
-- 分支：main（接入前的安装产物提交 9267591；接入产物提交 89f01f9；最新提交 56bd24a）
-- 当前阶段与步骤：段 2 前置阶段。阶段 1（S2-1）已确认并提交（679f28b）。阶段 2（S2-2）架构还原产物已写入，待用户确认；段 1 接入已完成并已提交（89f01f9）；接入后的测试修复与加固已提交（50387fd 至 56bd24a）
-- 当前需求及其目录：无
-- 本任务起点提交与最近一次提交：无任务；最近一次提交 56bd24a
-- 阻塞与所需输入：无阻塞。待用户决定：(1) contents 模式复制兜底的取舍（会让视图脱离单一真源）是否接受；(2) `~/.claude/skills/grilling` 与项目版 `vr-grilling` 是否停用；(3) 2 个 symlink 用例需在有权限环境验证
-- 阻塞与所需输入补充：待用户决定阶段 2 的两处待确认（订阅跨 Agent 统一是否仍是目标；CLI 与桌面端业务流程重复是否抽服务层）
-- 下一动作：用户确认阶段 2 产物后提交（含本执行记录，并补记 S2-1 提交号 679f28b），再进入阶段 3 测试基线
-- 最后更新时间：2026-12-08T02:45:00Z
+- 活跃执行段：段 3（任务：抽取共享服务层，需求目录 `.viberigor/changes/extract-shared-service/`）。段 2（前置阶段）收尾完成后关闭
+- 分支：main（接入前的安装产物提交 9267591；接入产物提交 89f01f9；最新提交 见 `git log`，前置阶段收尾提交号待补记）
+- 当前阶段与步骤：前置阶段已完成（S2-1 679f28b、S2-2 a94834b、S2-3 e6057c0、S2-收尾 待提交）。任务段 3 的 S3-1（提案）已确认，提交 516dc6b；S3-2（设计）未开始，依赖前置阶段基线（已完成）
+- 当前需求及其目录：`.viberigor/changes/extract-shared-service/`（proposal.md、change.yaml）
+- 本任务起点提交与最近一次提交：任务尚未开始编码，起点待阶段 4 第一个任务提交前记录；最近一次提交 516dc6b
+- 阻塞与所需输入：(1) 提案验收条件 3 的 `use <scene> --dry-run` 不存在，需修正提案（待用户确认）；(2) contents 模式复制兜底的取舍是否接受；(3) `~/.claude/skills/grilling` 与项目版 `vr-grilling` 是否停用；(4) 2 个 symlink 用例需在有权限环境验证；(5) 桌面端 setScene 不同步与 CLI use 同步的差异是否统一；(6) 范围外问题 I-001、I-002 是否提交到问题跟踪系统
+- 下一动作：用户确认收尾产物后提交，然后补记收尾提交号；之后进入任务段 3 的阶段 2（设计）
+- 最后更新时间：2026-12-08T03:30:00Z
 
 ## 安装结果
 
@@ -72,7 +71,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 关联需求或任务编号、需求目录：无
 - 任务等级（L0–L4）：不适用
 - 开始时间：2026-12-05T13:11:15Z
-- 结束时间：
+- 结束时间：2026-12-08T03:30:00Z
 
 ### 步骤表
 
@@ -119,7 +118,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 关联需求或任务编号、需求目录：无
 - 任务等级（L0–L4）：不适用
 - 开始时间：2026-12-08T02:02:16Z
-- 结束时间：
+- 结束时间：2026-12-08T03:30:00Z
 
 ### 步骤表
 
@@ -127,8 +126,8 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 |---|---|---|---|---|---|---|
 | S2-1 | 代码库扫描 | 沿代码还原行为与调用链，固定产物 overview.md，门禁：核心功能、主链路、构建与测试命令已给出，已验证与未知分开 | 主执行者 | 已完成（用户确认，随本次提交） | `.viberigor/artifacts/project/context/overview.md`；`npm run build` 无错误；`npm test` 8 个文件通过、50 通过、2 跳过（2026-12-08） | 用户确认后提交 |
 | S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | 主执行者（无专门 Skill）；ADR 格式依 vr-documentation-and-adrs；术语依 vr-domain-modeling | 已完成（用户确认，提交 a94834b） | `architecture/architecture.md`；`architecture/domain-model.md`；`architecture/decisions/` 下 ADR-0001 至 ADR-0005（依据 docs/ 两份 RFC 的已定决策与代码）；待确认项两处：订阅跨 Agent 统一未实现，CLI 与桌面端业务流程重复 | 用户确认后提交 |
-| S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | 主执行者；特征测试依 vr-test-driven-development 的“先确认在现有代码上通过”；CI 不适用 | 待确认 | `.viberigor/artifacts/project/context/baseline.md`；`test/api-characterization.test.ts`（12 个用例）；`baseline-cli/capture.sh` 与 `baseline-cli/out/`（20 条命令）；`npm run build` 通过；`npm test` 9 个文件 62 通过、2 跳过；范围外问题 I-001、I-002 记入 `.viberigor/issues.md` | 用户确认后提交 |
-| S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 待执行 | | |
+| S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | 主执行者；特征测试依 vr-test-driven-development 的“先确认在现有代码上通过”；CI 不适用 | 已完成（用户确认，提交 e6057c0） | `.viberigor/artifacts/project/context/baseline.md`；`test/api-characterization.test.ts`（12 个用例）；`baseline-cli/capture.sh` 与 `baseline-cli/out/`（20 条命令）；`npm run build` 通过；`npm test` 9 个文件 62 通过、2 跳过；范围外问题 I-001、I-002 记入 `.viberigor/issues.md` | 用户确认后提交 |
+| S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 已完成（待提交） | 项目规则新增“架构约束”一节与基线比对验证项；工程流程命令表补齐前置阶段产物与 CI、基线比对；README 索引补齐产物、changes 与 issues；manifest 三个受管文件哈希已重登记（README、engineering、rules）；`CLAUDE.md` 受管区块未改动；代码未改动，最近一次 `npm test`（62 通过、2 跳过）与 `npm run build` 结果有效 | 提交后前置阶段关闭 |
 
 ### 事件历史
 
@@ -148,7 +147,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 关联需求或任务编号、需求目录：`.viberigor/changes/extract-shared-service/`
 - 任务等级（L0–L4）：L3（proposal.md 中给出依据）
 - 开始时间：2026-12-08T02:50:00Z
-- 结束时间：
+- 结束时间：2026-12-08T03:30:00Z
 
 ### 步骤表
 
@@ -161,3 +160,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 - `2026-12-08T02:50:00Z` S3-1：proposal.md 与 change.yaml 写成，等待用户确认。前置阶段（段 2）的阶段 3 测试基线尚未完成，本任务的验收条件 2、3 依赖它，因此 S3-2 之前必须先完成阶段 3。
 - `2026-12-08T11:05:00Z` S2-3：测试基线写成。新增 api-characterization 特征测试（12 个用例，通过）与 CLI 基线脚本（20 条命令）；发现两处范围外问题 I-001、I-002；发现提案验收条件 3 中 `use --dry-run` 不存在，基线改用沙箱中的 `use work`，待用户确认修改提案。等待用户确认后提交。
+- `2026-12-08T03:30:00Z` S2-收尾：用户同意开始收尾。更新项目规则（架构约束、基线比对验证项）、工程流程命令表、README 索引；按 manifest 重登记 README、engineering、rules 三个哈希；CLAUDE.md 受管区块未改动。代码未改动。提交后段 2 关闭。

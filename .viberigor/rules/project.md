@@ -44,6 +44,17 @@
 - 依赖：运行时依赖只有 `smol-toml`（`package.json`）。
 - 视图安全（`README.md` 第 9 节）：非 dry-run 的 `sync` 前必须备份对应视图；删除视图 symlink 不得删除 registry 内容；只把含 `SKILL.md` 的目录当作受管技能，非技能文件不 prune；lock 用临时文件写入后 rename。
 
+## 架构约束
+
+依据 `.viberigor/artifacts/project/architecture/architecture.md`，详细的模块与接口见该文件。
+
+- **对外契约不随意改**：命令名、参数、输出文本、退出码，桌面端的 IPC 方法名与 `{ ok, data }` 结构，以及 `config.toml`、`.skills.lock`、`harness.lock`、`agents.toml`、`SKILL.md` 的字段名，都已被用户或其他 Agent 读取。改动前先在 architecture.md 的接口契约里核对。
+- **视图写入先备份**：非 dry-run 的视图重建前必须调用 `backupView`；`sync` 默认不 prune，只有 `--prune` 才删除受管技能条目。
+- **harness 投影只动自己管理的条目**：`.mcp.json` 只移除 `harness.lock` 记录的 `managed_mcp`，保留手写条目。读取损坏的 lock 时必须报错，不能当作“没有记录”。
+- **Agent 差异只在 profile 里维护**：路径、链接方式、MCP 与模型投影形状写在 `src/profiles.ts`，`harness.ts` 与 `materialize.ts` 不写死任何 Agent 的路径。
+- **同步、场景、harness 流程目前在两处各有一份**：`src/index.ts` 与 `src/electron/api.ts`。在 `extract-shared-service` 任务完成前，改其中一处时要核对另一处，并运行 `test/api-characterization.test.ts`。
+- **已知的现状，改动时注意**：CLI 业务错误只写标准错误，退出码仍为 0；`saveConfig` 与 `saveProjectConfig` 对部分字符串字段没有转义（范围外问题 I-002）；`forEach(log)` 会多打印下标（I-001）。这些是现状，修复要走单独的任务。
+
 ## 工程流程与恢复入口
 
 已接入工程流程：正文 `.viberigor/workflow/engineering.md`，项目版 Engine `.viberigor/workflow/engine.md`，执行记录 `.viberigor/state/workflow-state.md`。开始工作前先读执行记录，核对未完成步骤的实际状态，再从那里继续。
@@ -80,6 +91,11 @@
 | `src/` 下的任何 TypeScript | `npm run build`（tsc 严格模式类型检查） | 只能手工运行 |
 | 行为变化或新增逻辑 | `npm test`（vitest，测试在 `test/`） | 只能手工运行 |
 | `src/electron/` 或 `public/` | `npm run app:dev` 启动桌面端后，手工走一遍相关路径 | 只能手工运行 |
+| `src/index.ts`、`src/electron/api.ts` 的行为（任何改动） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>`，再与 `baseline-cli/out/` 逐个文件比对；`npm test` 中的 `api-characterization.test.ts` | 只能手工运行 |
+
+- 基线脚本的 `HOME_DIR` 写死在脚本里（本机的临时目录）。换机器运行前要改成本机的临时目录，否则输出路径不一致。
+- 比对前先把备份时间戳归一化，脚本已经在采集时做了；比对的是 `out/` 里的归一化结果。
+- 基线的运行环境没有 symlink 权限，视图全部为复制模式（见 baseline.md 的“环境差异”）。在有权限的环境里比对前，要先重新采集基线。
 
 - 说「做完」前报实际跑过的命令和结果；没跑或跑不了要说明原因。
 
