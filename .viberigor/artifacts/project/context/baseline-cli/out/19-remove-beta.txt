@@ -1,0 +1,6 @@
+已从全局场景 work 移除 demo-beta
+已备份全局视图 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills.bak.<ts>
+(未 prune，保留) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-beta
+copy(symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.2.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-alpha
+✓ 已同步场景 work：全局 1 个
+exit=0

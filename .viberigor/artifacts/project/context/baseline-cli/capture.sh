@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# 采集 CLI 基线输出，供“抽取共享服务层”重构前后逐字节比对。
+# 用法：在仓库根目录执行 bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>
+# 所有读写都落在固定的临时 HOME 下，不触碰真实用户目录。
+set -u
+OUT="${1:?用法: capture.sh <输出目录>}"
+HOME_DIR="C:/Users/018720/AppData/Local/Temp/skill-registry-baseline-home"
+rm -rf "$HOME_DIR" "$OUT"
+mkdir -p "$HOME_DIR" "$OUT"
+export USERPROFILE="$HOME_DIR" HOME="$HOME_DIR"
+unset SKILLS_AGENT
+CLI="node dist/index.js"
+
+# 夹具：两个技能，demo-alpha 有两个版本
+mk() { mkdir -p "$HOME_DIR/.skills-registry/$1/$2"; printf -- "---\nname: %s\nversion: %s\ndescription: fixture\n---\n\n# %s\n" "$1" "$2" "$1" > "$HOME_DIR/.skills-registry/$1/$2/SKILL.md"; }
+mk demo-alpha 1.0.0; mk demo-alpha 1.2.0; mk demo-beta 0.1.0
+
+n=0
+run() {
+  n=$((n+1))
+  local name="$1"; shift
+  local file
+  file=$(printf "%s/%02d-%s.txt" "$OUT" "$n" "$name")
+  { $CLI "$@" 2>&1; echo "exit=$?"; } > "$file"
+  # 备份文件名含时间戳，归一化后才能逐字节比对
+  sed -i -E 's/\.bak\.[0-9T:.-]+Z/.bak.<ts>/g' "$file"
+}
+
+run list-empty list
+run store-prune-preview store prune
+run add-alpha-work add demo-alpha --scene work
+run add-beta-work add demo-beta --scene work
+run list list
+run sync-dry-run sync --dry-run
+run use-work use work
+run why-alpha why demo-alpha
+run doctor doctor
+run mcp-add mcp add demo-search --type stdio --command npx --args -y,mcp-search
+run mcp-list mcp list
+run harness-add harness add dev --scene work
+run harness-add-mcp harness add-mcp dev --mcp demo-search
+run harness-use-dry harness use dev --dry-run
+run harness-use harness use dev
+run harness-use-again harness use dev
+run harness-restore harness restore dev
+run harness-list harness list
+run remove-beta remove demo-beta --scene work
+run list-final list
+echo "captured $n commands into $OUT"
