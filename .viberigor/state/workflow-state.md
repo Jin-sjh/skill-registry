@@ -126,7 +126,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S2-1 | 代码库扫描 | 沿代码还原行为与调用链，固定产物 overview.md，门禁：核心功能、主链路、构建与测试命令已给出，已验证与未知分开 | 主执行者 | 已完成（用户确认，随本次提交） | `.viberigor/artifacts/project/context/overview.md`；`npm run build` 无错误；`npm test` 8 个文件通过、50 通过、2 跳过（2026-12-08） | 用户确认后提交 |
-| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | 主执行者（无专门 Skill）；ADR 格式依 vr-documentation-and-adrs；术语依 vr-domain-modeling | 待确认 | `architecture/architecture.md`；`architecture/domain-model.md`；`architecture/decisions/` 下 ADR-0001 至 ADR-0005（依据 docs/ 两份 RFC 的已定决策与代码）；待确认项两处：订阅跨 Agent 统一未实现，CLI 与桌面端业务流程重复 | 用户确认后提交 |
+| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | 主执行者（无专门 Skill）；ADR 格式依 vr-documentation-and-adrs；术语依 vr-domain-modeling | 已完成（用户确认，提交 a94834b） | `architecture/architecture.md`；`architecture/domain-model.md`；`architecture/decisions/` 下 ADR-0001 至 ADR-0005（依据 docs/ 两份 RFC 的已定决策与代码）；待确认项两处：订阅跨 Agent 统一未实现，CLI 与桌面端业务流程重复 | 用户确认后提交 |
 | S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | vr-ci-cd-and-automation（无 CI，可跳过）、vr-test-driven-development | 待执行 | | |
 | S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 待执行 | | |
 
@@ -140,3 +140,23 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 ### 未解决
 
 - 待用户决定：contents 模式复制兜底的取舍；`~/.claude/skills/grilling` 是否停用；2 个 symlink 用例的验证环境
+
+## 执行段 3
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：抽取 CLI 与桌面端重复的业务流程为共享服务层，行为不变（见需求目录 proposal.md）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/extract-shared-service/`
+- 任务等级（L0–L4）：L3（proposal.md 中给出依据）
+- 开始时间：2026-12-08T02:50:00Z
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S3-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/extract-shared-service/proposal.md`、`change.yaml`（skip_specs: true） | 无 |
+| S3-2 | 2. 方案 | design.md：服务层模块边界、接口、迁移顺序、回退 | vr-codebase-design、vr-api-and-interface-design | 待执行 | | 依赖阶段 3 测试基线先完成 |
+
+### 事件历史
+
+- `2026-12-08T02:50:00Z` S3-1：proposal.md 与 change.yaml 写成，等待用户确认。前置阶段（段 2）的阶段 3 测试基线尚未完成，本任务的验收条件 2、3 依赖它，因此 S3-2 之前必须先完成阶段 3。
