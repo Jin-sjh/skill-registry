@@ -165,3 +165,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-08T04:30:00Z` S3-2：design.md 写成，等待用户确认。独立评审（子 agent，只提问题）给出 4 项必须解决、6 项建议解决，已在设计中处理：syncScene 显式接收项目根（D6）；恢复提示条件与 CLI 一致（D3）；harness 切换顺序与损坏锁报错时机保留（D7）；mcpAdd 重复名的返回结构固定为现状（C0）；另补充 summary、错误形态、辅助函数归属（D8）。未决问题：I-001 处理方式、harness 与场景配置增删是否纳入、验收条件 4 的 grep 范围、C5 桌面端走查方式。
 - `2026-12-08T05:00:00Z` S3-2：用户同意设计中的四个待决问题（I-001 保留现状；配置增删不纳入；验收条件 4 的 grep 范围扩大并修订 proposal；C5 走查由用户在本机完成）。同时修正 proposal 验收条件 3 的 `use --dry-run` 错误。design.md 确认，可提交。
 - `2026-12-08T05:00:00Z` S3-3：tasks.md 写成（任务组 0–5，对应检查点 C0–C5）。等待用户确认后进入阶段 4。
+- `2026-12-08T12:40:00Z` 任务段 3 阶段 4 检查点 C0：任务 0.1 提交 200ee42（harness、MCP、项目订阅、sync summary 的桌面端特征测试，22 个用例）；任务 0.2、0.3 提交 d01d5da（CLI 基线扩到 29 条，重复采集一致；baseline.md 更新；登记 I-003）。`npm run build` 通过，`npm test` 为 84 通过、2 跳过。等待用户确认后进入 C1。
+- 过程记录：第一次运行 `api-harness-characterization` 时，一个依赖“当前目录项目根”的用例把 `.skills.toml`、`.skills.lock`、`.workbuddy/` 写进了仓库根目录。已删除这些文件，并移除该用例。以后特征测试不得依赖 `findProjectRoot()` 的回退。
