@@ -154,10 +154,14 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S3-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/extract-shared-service/proposal.md`、`change.yaml`（skip_specs: true） | 无 |
-| S3-2 | 2. 方案 | design.md：服务层模块边界、接口、迁移顺序、回退 | vr-codebase-design、vr-api-and-interface-design | 待执行 | | 依赖阶段 3 测试基线先完成 |
+| S3-2 | 2. 方案 | design.md：服务层模块边界、接口、迁移顺序、回退 | 主执行者；模块边界依 vr-codebase-design，接口依 vr-api-and-interface-design；工程评审（L3）用独立子 agent | 已完成（用户确认，随本次提交） | `.viberigor/changes/extract-shared-service/design.md`、`tasks.md`（待确认）；评审与决策见 design.md 的 Open Questions | 用户确认 tasks 后进入阶段 4 |
+| S3-3 | 3. 规格与任务 | tasks.md：检查点 C0–C5 对应的任务组，每个任务有 Files、Steps、Verify，依赖关系无环 | 主执行者（skip_specs，无 delta 规格） | 待确认 | `.viberigor/changes/extract-shared-service/tasks.md` | 用户确认后提交，进入阶段 4 |
 
 ### 事件历史
 
 - `2026-12-08T02:50:00Z` S3-1：proposal.md 与 change.yaml 写成，等待用户确认。前置阶段（段 2）的阶段 3 测试基线尚未完成，本任务的验收条件 2、3 依赖它，因此 S3-2 之前必须先完成阶段 3。
 - `2026-12-08T11:05:00Z` S2-3：测试基线写成。新增 api-characterization 特征测试（12 个用例，通过）与 CLI 基线脚本（20 条命令）；发现两处范围外问题 I-001、I-002；发现提案验收条件 3 中 `use --dry-run` 不存在，基线改用沙箱中的 `use work`，待用户确认修改提案。等待用户确认后提交。
 - `2026-12-08T03:30:00Z` S2-收尾：用户同意开始收尾。更新项目规则（架构约束、基线比对验证项）、工程流程命令表、README 索引；按 manifest 重登记 README、engineering、rules 三个哈希；CLAUDE.md 受管区块未改动。代码未改动。提交后段 2 关闭。
+- `2026-12-08T04:30:00Z` S3-2：design.md 写成，等待用户确认。独立评审（子 agent，只提问题）给出 4 项必须解决、6 项建议解决，已在设计中处理：syncScene 显式接收项目根（D6）；恢复提示条件与 CLI 一致（D3）；harness 切换顺序与损坏锁报错时机保留（D7）；mcpAdd 重复名的返回结构固定为现状（C0）；另补充 summary、错误形态、辅助函数归属（D8）。未决问题：I-001 处理方式、harness 与场景配置增删是否纳入、验收条件 4 的 grep 范围、C5 桌面端走查方式。
+- `2026-12-08T05:00:00Z` S3-2：用户同意设计中的四个待决问题（I-001 保留现状；配置增删不纳入；验收条件 4 的 grep 范围扩大并修订 proposal；C5 走查由用户在本机完成）。同时修正 proposal 验收条件 3 的 `use --dry-run` 错误。design.md 确认，可提交。
+- `2026-12-08T05:00:00Z` S3-3：tasks.md 写成（任务组 0–5，对应检查点 C0–C5）。等待用户确认后进入阶段 4。

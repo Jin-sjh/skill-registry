@@ -30,8 +30,8 @@
 
 1. `npm run build` 通过，无新增类型错误。
 2. `npm test` 的结果与阶段 3 测试基线一致（基线记录在 `.viberigor/artifacts/project/context/baseline.md`），不新增失败，跳过数不增加。
-3. 对基线中记录的 CLI 命令（至少 `list`、`sync --dry-run`、`use <scene> --dry-run`、`harness use <name> --dry-run`、`harness restore`），重构前后的标准输出与退出码逐字节一致。
-4. `src/index.ts` 与 `src/electron/api.ts` 的业务流程不再直接拼装 `materialize`、`writeLock`、`writeHarnessLock` 调用，改为调用共享服务层。可用 `grep` 核对。
+3. 对基线中记录的 CLI 命令（至少 `list`、`sync --dry-run`、`use <scene>`（在临时 HOME 中执行，因为它没有 `--dry-run`）、`harness use <name> --dry-run`、`harness restore`），重构前后的标准输出与退出码逐字节一致。
+4. `src/index.ts` 与 `src/electron/api.ts` 的业务流程不再直接调用 `materialize`、`writeLock`、`writeHarnessLock`、`backupView`、`restoreView`、`readHarnessLock`，改为调用共享服务层。可用 `grep` 核对。
 5. 桌面端 `npm run app:dev` 启动后，场景切换、订阅增删和 harness 切换各走一遍，结果与重构前一致（手工验证，记入 verification.md）。
 
 ## Capabilities
