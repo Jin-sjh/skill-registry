@@ -7,12 +7,13 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 2（前置阶段）
 - 分支：main（接入前的安装产物提交 9267591；接入产物提交 89f01f9；最新提交 56bd24a）
-- 当前阶段与步骤：段 2 前置阶段的阶段 1（代码库扫描）S2-1 待确认：概况已写入 `.viberigor/artifacts/project/context/overview.md`，等用户确认后提交；段 1 接入已完成并已提交（89f01f9）；接入后的测试修复与加固已提交（50387fd 至 56bd24a）
+- 当前阶段与步骤：段 2 前置阶段。阶段 1（S2-1）已确认并提交（679f28b）。阶段 2（S2-2）架构还原产物已写入，待用户确认；段 1 接入已完成并已提交（89f01f9）；接入后的测试修复与加固已提交（50387fd 至 56bd24a）
 - 当前需求及其目录：无
 - 本任务起点提交与最近一次提交：无任务；最近一次提交 56bd24a
 - 阻塞与所需输入：无阻塞。待用户决定：(1) contents 模式复制兜底的取舍（会让视图脱离单一真源）是否接受；(2) `~/.claude/skills/grilling` 与项目版 `vr-grilling` 是否停用；(3) 2 个 symlink 用例需在有权限环境验证
-- 下一动作：用户确认 overview.md 后提交阶段 1 产物，再进入阶段 2 架构还原；另请用户决定上述取舍
-- 最后更新时间：2026-12-08T02:20:00Z
+- 阻塞与所需输入补充：待用户决定阶段 2 的两处待确认（订阅跨 Agent 统一是否仍是目标；CLI 与桌面端业务流程重复是否抽服务层）
+- 下一动作：用户确认阶段 2 产物后提交（含本执行记录，并补记 S2-1 提交号 679f28b），再进入阶段 3 测试基线
+- 最后更新时间：2026-12-08T02:45:00Z
 
 ## 安装结果
 
@@ -125,7 +126,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S2-1 | 代码库扫描 | 沿代码还原行为与调用链，固定产物 overview.md，门禁：核心功能、主链路、构建与测试命令已给出，已验证与未知分开 | 主执行者 | 已完成（用户确认，随本次提交） | `.viberigor/artifacts/project/context/overview.md`；`npm run build` 无错误；`npm test` 8 个文件通过、50 通过、2 跳过（2026-12-08） | 用户确认后提交 |
-| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | vr-codebase-design、vr-domain-modeling、vr-documentation-and-adrs | 待执行 | | |
+| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | 主执行者（无专门 Skill）；ADR 格式依 vr-documentation-and-adrs；术语依 vr-domain-modeling | 待确认 | `architecture/architecture.md`；`architecture/domain-model.md`；`architecture/decisions/` 下 ADR-0001 至 ADR-0005（依据 docs/ 两份 RFC 的已定决策与代码）；待确认项两处：订阅跨 Agent 统一未实现，CLI 与桌面端业务流程重复 | 用户确认后提交 |
 | S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | vr-ci-cd-and-automation（无 CI，可跳过）、vr-test-driven-development | 待执行 | | |
 | S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 待执行 | | |
 
@@ -133,7 +134,8 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 - `2026-12-08T02:02:16Z` S2-1 开始：用户说“继续”，按执行记录的下一动作启动前置阶段（取舍问题仍待用户决定，不影响扫描）
 - `2026-12-08T02:20:00Z` S2-1：overview.md 写成，等待用户确认后提交
-- `2026-12-08T02:30:00Z` S2-1：用户确认，提交阶段 1 产物（overview.md 与本执行记录），提交号见下一次提交的执行记录
+- `2026-12-08T02:30:00Z` S2-1：用户确认，提交阶段 1 产物（overview.md 与本执行记录），提交 679f28b
+- `2026-12-08T02:45:00Z` S2-2：架构还原产物写入（architecture.md、domain-model.md、ADR-0001 至 ADR-0005），链接检查通过，等待用户确认。依据 docs/RFC-multi-agent-extension.md 与 docs/RFC-harness-switching.md 的已定决策，并对照代码核实。未做工程评审（历史项目不做）；反方检查由主执行者自查两处不一致（grep 确认 `--agents` 不存在、订阅按 Agent 配置目录隔离）
 
 ### 未解决
 
