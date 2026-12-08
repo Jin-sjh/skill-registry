@@ -28,3 +28,16 @@
 - 影响：名字里含特殊字符的用户，配置文件会损坏，所有命令都会失败，直到手工修复。触发条件少见。
 - 范围外的原因：与当前前置阶段的任务无关，修复需要单独的任务和测试。
 - 补充：无。
+
+## I-003 harness 锁合并时，旧的备份路径被保留，可能恢复到过时的内容
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 任务 0.2（补充 CLI 基线），提交 4c45224
+- 位置：`src/harness.ts:99-112`（`mergeLock` 中 `mcpFile`、`mcpBackup`、`modelFile`、`modelBackup` 使用 `prev?.x ?? patch.x`，优先保留旧值）
+- 现象：第一次投影时目标文件存在，产生备份并写入 `harness.lock`。之后删除目标文件，再次投影（这次没有备份），锁里仍然是第一次的备份路径。随后执行 `harness restore`，会用过时的备份覆盖当前文件。基线第 24 条 `harness-restore-no-backup` 复现了这一点：恢复输出的是旧备份，而不是“没有可恢复的备份”。
+- 预期：每次投影后，锁里的备份路径应反映最近一次投影的结果；本次没有备份时，锁里的备份路径应为空。
+- 复现：见 `.viberigor/artifacts/project/context/baseline-cli/out/23-harness-use-no-backup.txt` 与 `24-harness-restore-no-backup.txt`（采集脚本的命令顺序：先删除 `.mcp.json` 与 `models.json`，再 `harness use dev`，再 `harness restore dev`）。
+- 影响：删除过目标文件后再投影并恢复，会用旧内容覆盖用户的当前配置。触发条件是“目标文件被删除且投影记录未清理”，不常见，但后果是覆盖配置。
+- 范围外的原因：修复会改变 `harness restore` 的输出与行为，属于 harness 投影的修复，不属于“行为不变”的重构。
+- 补充：无。

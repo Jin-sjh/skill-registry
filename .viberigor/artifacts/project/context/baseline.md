@@ -11,16 +11,19 @@
 | Lint | 不适用 | 不适用 | `package.json` 未配置 lint 脚本 |
 | 单元测试 | `npm test` 中的 `config`、`yaml`、`version`、`profiles`、`resolver`、`lock` | 通过 | 见下方汇总 |
 | 集成测试 | `npm test` 中的 `harness`、`materialize`、`api-characterization` | 通过 | 使用临时目录，不触碰真实用户目录；`materialize` 中 2 个 symlink 用例跳过（本机无 symlink 权限） |
-| 端到端测试（CLI） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <目录>` | 20 条命令全部退出码 0 | 在固定的临时 HOME 下运行，输出保存在 `baseline-cli/out/`（输出中已把备份时间戳归一化为 `<ts>`） |
+| 端到端测试（CLI） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <目录>` | 29 条命令全部退出码 0 | 在固定的临时 HOME 下运行，输出保存在 `baseline-cli/out/`（输出中已把备份时间戳归一化为 `<ts>`） |
 | 端到端测试（桌面端） | 未运行 | 未运行 | 需要 `npm run app:dev` 并手工走查，未做 |
 | CI | 不适用 | 不适用 | 仓库内没有 CI 配置 |
 
-`npm test` 汇总：9 个文件，62 个用例通过，2 个跳过。
+`npm test` 汇总（2026-12-08，C0 之后）：10 个文件，84 个用例通过，2 个跳过。
+
+> 注：本节原先的汇总为 9 个文件、62 个用例，是在新增 `api-harness-characterization.test.ts`（22 个用例）之前记录的。
 
 ## 本次新增的测试与基线产物
 
 - `test/api-characterization.test.ts`（12 个用例）：固定桌面端 API 当前的可观察行为，供“抽取共享服务层”重构前后比对。覆盖 `getAgents`、`setScene`（只写配置，不同步）、`addScene`、`setMode`、`setLink`、`addSkill`（全局订阅会立即同步）、`sync`（dry-run 不写文件和锁；实际运行建立链接并写锁；同名多版本取最高版本）、`listSkills`、`storePrune`（只预览，不删除）。
-- `baseline-cli/capture.sh` 与 `baseline-cli/out/`：20 条 CLI 命令的标准输出与退出码。包括 `list`、`add`、`use`、`sync --dry-run`、`why`、`doctor`、`mcp`、`harness use`（dry-run 与实际运行）、`harness restore`、`store prune`。
+- `baseline-cli/capture.sh` 与 `baseline-cli/out/`：29 条 CLI 命令的标准输出与退出码。包括 `list`、`add`、`use`、`sync --dry-run`、`why`、`doctor`、`mcp`、`harness use`（dry-run、实际运行、缺场景、无备份）、`harness restore`（有备份、无备份、未找到）、`store prune`、`add --project`、`remove --project`。脚本在沙箱的 `proj/` 目录中运行（带 `.git` 作为项目根标记），不会把文件写进仓库。同一台机器上重复采集两次，结果完全一致。
+- `test/api-harness-characterization.test.ts`（22 个用例）：固定桌面端 harness、MCP 定义、项目订阅与 sync 的 summary 与恢复分支的当前行为。其中 `mcpAdd` 重复名的返回结构是 `{ ok: true, data: { error } }`，这是现状。
 
 ## 已知失败
 
@@ -30,7 +33,8 @@
 
 | 用例或检查 | 现象 | 原因（已知的话） | 处理计划 |
 |---|---|---|---|
-| `harness restore dev`（基线第 17 条） | 行首多出 `0 [ … ]` | `forEach(log)` 把下标与数组传给了 `log`，见 I-001 | 范围外问题，不在本基线修复；重构时保持输出一致 |
+| `harness restore dev`（基线第 17 条，及第 24 条） | 行首多出 `0 [ … ]` | `forEach(log)` 把下标与数组传给了 `log`，见 I-001 | 范围外问题，不在本基线修复；重构时保持输出一致 |
+| `harness restore dev`（基线第 24 条，删除目标文件并重新投影之后） | 恢复的是第一次投影留下的旧备份，而不是“没有可恢复的备份” | `mergeLock` 保留了旧的备份路径，见 I-003 | 范围外问题，不在本基线修复；基线按现状固定 |
 
 ## 环境差异（影响基线解读）
 

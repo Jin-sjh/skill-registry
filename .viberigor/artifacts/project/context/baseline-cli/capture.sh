@@ -9,7 +9,12 @@ rm -rf "$HOME_DIR" "$OUT"
 mkdir -p "$HOME_DIR" "$OUT"
 export USERPROFILE="$HOME_DIR" HOME="$HOME_DIR"
 unset SKILLS_AGENT
-CLI="node dist/index.js"
+REPO="$(cd "$(dirname "$0")/../../../../.." && pwd)"
+CLI="node $REPO/dist/index.js"
+# 项目根：在沙箱的 proj 目录中运行，目录内放 .git 作为项目根标记，避免误用仓库自身作为项目根
+PROJ="$HOME_DIR/proj"
+mkdir -p "$PROJ/.git"
+cd "$PROJ"
 
 # 夹具：两个技能，demo-alpha 有两个版本
 mk() { mkdir -p "$HOME_DIR/.skills-registry/$1/$2"; printf -- "---\nname: %s\nversion: %s\ndescription: fixture\n---\n\n# %s\n" "$1" "$2" "$1" > "$HOME_DIR/.skills-registry/$1/$2/SKILL.md"; }
@@ -45,5 +50,15 @@ run harness-use-again harness use dev
 run harness-restore harness restore dev
 run harness-list harness list
 run remove-beta remove demo-beta --scene work
+run harness-use-missing-scene-add harness add orphan --scene no-such-scene
+run harness-use-missing-scene harness use orphan
+run harness-restore-not-found harness restore orphan
+rm -f "$HOME_DIR/.workbuddy/.mcp.json" "$HOME_DIR/.workbuddy/models.json"
+run harness-use-no-backup harness use dev
+run harness-restore-no-backup harness restore dev
+run add-project add demo-alpha --project --scene work
+run list-project list
+run remove-project remove demo-alpha --project --scene work
+run mcp-remove mcp remove demo-search
 run list-final list
 echo "captured $n commands into $OUT"

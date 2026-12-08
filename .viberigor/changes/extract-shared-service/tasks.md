@@ -4,16 +4,16 @@
 
 ## 0. 特征测试与基线补齐（检查点 C0）
 
-- [ ] 0.1 补充桌面端特征测试：`harnessUse` 的 dry-run 与实际运行、缺场景；`harnessRestore` 的三种分支（有备份、无备份、无投影记录）；`mcpAdd` 重复名（固定 `{ ok: true, data: { error } }`）；`mcpRemove`；项目订阅的增删（需要 `.skills.toml`）；`sync` dry-run 的 summary 行为。
+- [x] 0.1 补充桌面端特征测试：`harnessUse` 的 dry-run 与实际运行、缺场景；`harnessRestore` 的三种分支（有备份、无备份、无投影记录）；`mcpAdd` 重复名（固定 `{ ok: true, data: { error } }`）；`mcpRemove`；项目订阅的增删（需要 `.skills.toml`）；`sync` dry-run 的 summary 行为。
   - Files: `test/api-characterization.test.ts`（或同目录新增文件）
   - Steps: 针对当前代码写断言，逐个运行确认通过（先确认在现有代码上通过，再作为基线）。
   - Verify: `npx vitest run test/api-characterization.test.ts` 全部通过。
-- [ ] 0.2 补充 CLI 基线条目：`harness use` 缺场景、`harness restore` 无备份、`add --project`、`remove --project`、`mcp remove`。
+- [x] 0.2 补充 CLI 基线条目：`harness use` 缺场景、`harness restore` 无备份、`add --project`、`remove --project`、`mcp remove`。
   - Files: `.viberigor/artifacts/project/context/baseline-cli/capture.sh`，`baseline-cli/out/`
   - Steps: 增加条目；在同一台机器上重新采集两次，确认输出一致。
   - Verify: 两次采集结果 `diff -r` 无差异。
   - Depends on: 0.1
-- [ ] 0.3 更新 `baseline.md`：记录新增条目与采集结果。
+- [x] 0.3 更新 `baseline.md`：记录新增条目与采集结果。
   - Files: `.viberigor/artifacts/project/context/baseline.md`
   - Verify: `npm run build` 与 `npm test` 结果与之前一致（无新增失败）。
   - Depends on: 0.2
