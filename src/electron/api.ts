@@ -29,6 +29,7 @@ import { resolveContext } from '../resolver.js';
 import { syncScene } from '../service/sync.js';
 import type { SyncResult } from '../service/sync.js';
 import { restoreHarness, useHarness } from '../service/harness.js';
+import { addDefinition, removeDefinition } from '../service/mcp.js';
 import type { HarnessStep } from '../service/harness.js';
 import { computeContext, hasProjectConfig } from '../service/context.js';
 import { addGlobal, addProject, removeGlobal, removeProject, setActiveScene } from '../service/subscriptions.js';
@@ -237,9 +238,6 @@ function harnessUseApi(name: string, dryRun: boolean, root?: string) {
 }
 
 function mcpAddApi(def: any) {
-  const cfg = loadConfig();
-  cfg.mcp = cfg.mcp ?? {};
-  if (cfg.mcp[def.name]) return { error: `MCP 定义 ${def.name} 已存在。` };
   const out: MCPDefinition = {
     name: def.name,
     type: def.type === 'remote' ? 'remote' : 'stdio',
@@ -250,9 +248,9 @@ function mcpAddApi(def: any) {
     headers: def.headers,
     description: def.description,
   };
-  cfg.mcp[def.name] = out;
-  saveConfig(cfg);
-  return { ok: true, def: out };
+  const result = addDefinition(out);
+  if (result.status === 'duplicate') return { error: `MCP 定义 ${def.name} 已存在。` };
+  return { ok: true, def: result.def };
 }
 
 export function dispatch(method: string, params: Record<string, any> = {}): ApiResult {
@@ -438,10 +436,7 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
       case 'mcpAdd':
         return { ok: true, data: mcpAddApi(params) };
       case 'mcpRemove': {
-        const cfg = loadConfig();
-        if (!cfg.mcp?.[params.name]) return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
-        delete cfg.mcp[params.name];
-        saveConfig(cfg);
+        if (removeDefinition(params.name).status === 'missing') return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
         return { ok: true };
       }
       default:

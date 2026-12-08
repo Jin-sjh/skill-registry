@@ -31,6 +31,7 @@ import type { SyncOptions, SyncResult } from './service/sync.js';
 import { addGlobal, addProject, removeGlobal, removeProject, useScene } from './service/subscriptions.js';
 import { hasProjectConfig } from './service/context.js';
 import { restoreHarness, useHarness } from './service/harness.js';
+import { addDefinition, hasDefinition, removeDefinition } from './service/mcp.js';
 import type { HarnessStep } from './service/harness.js';
 import type { ProjectResult } from './harness.js';
 import type { MCPDefinition } from './types.js';
@@ -537,9 +538,8 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
     err('       skills mcp add <name> --type remote --url <url>');
     return;
   }
-  const cfg = loadConfig();
-  cfg.mcp = cfg.mcp ?? {};
-  if (cfg.mcp[name]) {
+  // 先查重名，再校验参数（与原实现的错误优先级一致）
+  if (hasDefinition(name)) {
     err(`MCP 定义 ${name} 已存在。`);
     return;
   }
@@ -571,8 +571,11 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
   }
   const desc = flagVal(args, '--description');
   if (desc) def.description = desc;
-  cfg.mcp[name] = def;
-  saveConfig(cfg);
+  const result = addDefinition(def);
+  if (result.status === 'duplicate') {
+    err(`MCP 定义 ${name} 已存在。`);
+    return;
+  }
   log(`已注册 MCP 定义 ${name}（type=${type}）`);
 }
 
@@ -596,13 +599,10 @@ function cmdMcpRemove(name: string | undefined): void {
     err('用法: skills mcp remove <name>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.mcp?.[name]) {
+  if (removeDefinition(name).status === 'missing') {
     err(`MCP 定义 ${name} 不存在。`);
     return;
   }
-  delete cfg.mcp[name];
-  saveConfig(cfg);
   log(`已删除 MCP 定义 ${name}（引用它的 harness 需同步调整）`);
 }
 

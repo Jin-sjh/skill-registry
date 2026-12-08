@@ -54,11 +54,11 @@
 
 ## 4. MCP 定义增删（检查点 C4）
 
-- [ ] 4.1 新增 `src/service/mcp.ts`：`addDefinition(def)`、`removeDefinition(name)`。
+- [x] 4.1 新增 `src/service/mcp.ts`：`addDefinition(def)`、`removeDefinition(name)`。
   - Files: `src/service/mcp.ts`
   - Verify: `npm run build` 通过。
   - Depends on: 3.2
-- [ ] 4.2 CLI 的 `cmdMcpAdd`、`cmdMcpRemove` 与桌面端的 `mcpAddApi`、`mcpRemove` 改为调用服务层；`mcpAdd` 重复名保持 `{ ok: true, data: { error } }`。
+- [x] 4.2 CLI 的 `cmdMcpAdd`、`cmdMcpRemove` 与桌面端的 `mcpAddApi`、`mcpRemove` 改为调用服务层；`mcpAdd` 重复名保持 `{ ok: true, data: { error } }`。
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Verify: `npm test`；基线 `capture.sh` 与 `out/` 逐个文件比对无差异。
   - Depends on: 4.1
