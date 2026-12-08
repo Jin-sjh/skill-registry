@@ -43,11 +43,11 @@
 
 ## 3. harness 切换与恢复（检查点 C3）
 
-- [ ] 3.1 新增 `src/service/harness.ts`：`useHarness(name, { dryRun, root })` 返回步骤结果（含 `sceneMissing`）；`restoreHarness(name)` 返回 `restoredFiles`、`restored`、`projectionFiles`。保持 D7 的顺序与锁损坏的报错时机。
+- [x] 3.1 新增 `src/service/harness.ts`：`useHarness(name, { dryRun, root })` 返回步骤结果（含 `sceneMissing`）；`restoreHarness(name)` 返回 `restoredFiles`、`restored`、`projectionFiles`。保持 D7 的顺序与锁损坏的报错时机。
   - Files: `src/service/harness.ts`
   - Verify: `npm run build` 通过。
   - Depends on: 2.2
-- [ ] 3.2 CLI 的 `cmdHarnessUse`、`cmdHarnessRestore` 与桌面端的 `harnessUseApi`、`harnessRestore` 改为调用服务层，按 D3 渲染（缺场景提示只在 CLI；恢复提示只在 CLI 且 `restored` 为假时；I-001 的 `0 [ … ]` 形式按 D4 显式复现并注释标明来源）。
+- [x] 3.2 CLI 的 `cmdHarnessUse`、`cmdHarnessRestore` 与桌面端的 `harnessUseApi`、`harnessRestore` 改为调用服务层，按 D3 渲染（缺场景提示只在 CLI；恢复提示只在 CLI 且 `restored` 为假时；I-001 的 `0 [ … ]` 形式按 D4 显式复现并注释标明来源）。
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Verify: `npm test`；基线 `capture.sh` 与 `out/` 逐个文件比对无差异；`grep -rn "I-001" src/` 能找到复现处。
   - Depends on: 3.1

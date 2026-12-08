@@ -4,7 +4,7 @@
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
+import { AGENT_NAME } from '../agent.js';
 import {
   CONFIG_PATH,
   VIEW_DIR,
@@ -26,13 +26,13 @@ import {
 } from '../registry.js';
 import { allProfiles } from '../profiles.js';
 import { resolveContext } from '../resolver.js';
-import { readHarnessLock } from '../lock.js';
 import { syncScene } from '../service/sync.js';
+import type { SyncResult } from '../service/sync.js';
+import { restoreHarness, useHarness } from '../service/harness.js';
+import type { HarnessStep } from '../service/harness.js';
 import { computeContext, hasProjectConfig } from '../service/context.js';
 import { addGlobal, addProject, removeGlobal, removeProject, setActiveScene } from '../service/subscriptions.js';
 import { doctor } from '../doctor.js';
-import { harnessRestore, projectMcp, projectModel } from '../harness.js';
-import type { AgentProfile } from '../profiles.js';
 import type { MCPDefinition } from '../types.js';
 
 export interface ApiResult {
@@ -48,22 +48,6 @@ function resolveRoot(p?: string): string | undefined {
   return findProjectRoot();
 }
 
-function harnessTargets(profile: AgentProfile, root?: string) {
-  const project = Boolean(root && hasProjectConfig(root));
-  const mcpTarget = profile.mcpConfigPaths
-    ? project
-      ? join(root!, profile.mcpConfigPaths.project)
-      : profile.mcpConfigPaths.user
-    : undefined;
-  const mc = profile.modelConfig;
-  const modelTarget = mc && mc.kind === 'file'
-    ? project && mc.path
-      ? join(root!, mc.path)
-      : mc.filePath
-    : undefined;
-  return { mcpTarget, modelTarget };
-}
-
 interface SyncOutput {
   logs: string[];
   warnings: string[];
@@ -76,7 +60,10 @@ function runSyncApi(
   opts: { prune: boolean; dryRun: boolean; globalOnly?: boolean; projectOnly?: boolean; restore?: string },
   root?: string,
 ): SyncOutput {
-  const r = syncScene(opts, { root });
+  return syncOutputApi(syncScene(opts, { root }));
+}
+
+function syncOutputApi(r: SyncResult): SyncOutput {
   const out: SyncOutput = { logs: [], warnings: r.warnings, errors: [], summary: '' };
   if (r.restore) {
     out.logs = [...r.restore.lines];
@@ -217,39 +204,35 @@ function initApi(apply: boolean, projectOnly: boolean, root?: string) {
   return { logs };
 }
 
+type ApiHarnessStep = { label: string; actions?: string[]; warnings?: string[]; errors?: string[]; logs?: string[] };
+
+function toHarnessApiStep(step: HarnessStep, name: string): ApiHarnessStep {
+  switch (step.kind) {
+    case 'scene':
+      return {
+        label: '切换场景',
+        actions: [step.dryRun ? `[dry-run] 将切换到场景 ${step.scene}` : `已切换到场景 ${step.scene}（harness ${name}）`],
+      };
+    case 'sync': {
+      const out = syncOutputApi(step.result);
+      return { label: '技能视图同步', logs: out.logs, warnings: out.warnings, errors: out.errors };
+    }
+    case 'mcp-skipped':
+      return { label: 'MCP 投影', warnings: [`agent ${step.agent} 未配置 MCP 投影路径，跳过`], actions: [] };
+    case 'mcp':
+      return { label: 'MCP 投影', ...step.result };
+    case 'model':
+      return { label: '模型投影', ...step.result };
+  }
+}
+
 function harnessUseApi(name: string, dryRun: boolean, root?: string) {
-  const cfg = loadConfig();
-  const harness = cfg.harnesses?.[name];
-  if (!harness) return { error: `harness ${name} 不存在。` };
-  const steps: Array<{ label: string; actions?: string[]; warnings?: string[]; errors?: string[]; logs?: string[] }> = [];
-
-  if (dryRun) {
-    steps.push({ label: '切换场景', actions: [`[dry-run] 将切换到场景 ${harness.scene}`] });
-  } else {
-    if (cfg.scenes[harness.scene]) {
-      cfg.active_scene = harness.scene;
-      cfg.active_harness = name;
-    } else {
-      cfg.active_harness = name;
-    }
-    saveConfig(cfg);
-    steps.push({ label: '切换场景', actions: [`已切换到场景 ${harness.scene}（harness ${name}）`] });
-  }
-  const sync = runSyncApi({ prune: false, dryRun }, root);
-  steps.push({ label: '技能视图同步', logs: sync.logs, warnings: sync.warnings, errors: sync.errors });
-
-  const profile = AGENT_PROFILE;
-  const { mcpTarget, modelTarget } = harnessTargets(profile, root);
-  if (harness.mcp.length) {
-    if (mcpTarget) {
-      steps.push({ label: 'MCP 投影', ...projectMcp({ name, definitions: cfg.mcp ?? {}, enabled: harness.mcp, profile, target: mcpTarget, dryRun }) });
-    } else {
-      steps.push({ label: 'MCP 投影', warnings: [`agent ${profile.name} 未配置 MCP 投影路径，跳过`], actions: [] });
-    }
-  }
-  if (harness.model) {
-    steps.push({ label: '模型投影', ...projectModel({ name, model: harness.model, profile, target: modelTarget, dryRun }) });
-  }
+  const steps: ApiHarnessStep[] = [];
+  const result = useHarness(name, { root }, {
+    dryRun,
+    onStep: (step) => steps.push(toHarnessApiStep(step, name)),
+  });
+  if (result.status === 'missing') return { error: `harness ${name} 不存在。` };
   return { steps };
 }
 
@@ -434,24 +417,11 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         return { ok: true };
       }
       case 'harnessRestore': {
-        let lock: ReturnType<typeof readHarnessLock>;
-        try {
-          lock = readHarnessLock();
-        } catch (e) {
-          return { ok: false, error: e instanceof Error ? e.message : String(e) };
-        }
-        if (!lock || lock.harness !== params.name) return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
-        const logs: string[] = [];
-        let restored = false;
-        if (lock.mcpBackup && lock.mcpFile) {
-          harnessRestore(lock.mcpBackup, lock.mcpFile).forEach((l) => logs.push(l));
-          restored = true;
-        }
-        if (lock.modelBackup && lock.modelFile) {
-          harnessRestore(lock.modelBackup, lock.modelFile).forEach((l) => logs.push(l));
-          restored = true;
-        }
-        if (!restored) logs.push(`harness ${params.name} 没有可恢复的投影备份。`);
+        const r = restoreHarness(params.name);
+        if (r.status === 'lock-error') return { ok: false, error: r.message };
+        if (r.status === 'not-found') return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
+        const logs = r.restoredFiles.flat();
+        if (!r.restored) logs.push(`harness ${params.name} 没有可恢复的投影备份。`);
         return { ok: true, data: { logs } };
       }
       case 'mcpList': {

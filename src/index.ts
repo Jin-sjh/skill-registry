@@ -25,15 +25,14 @@ import {
 } from './registry.js';
 import { allProfiles } from './profiles.js';
 import { resolveContext } from './resolver.js';
-import { readHarnessLock } from './lock.js';
 import { doctor } from './doctor.js';
 import { syncScene } from './service/sync.js';
 import type { SyncOptions, SyncResult } from './service/sync.js';
 import { addGlobal, addProject, removeGlobal, removeProject, useScene } from './service/subscriptions.js';
 import { hasProjectConfig } from './service/context.js';
-import { harnessRestore, projectMcp, projectModel } from './harness.js';
+import { restoreHarness, useHarness } from './service/harness.js';
+import type { HarnessStep } from './service/harness.js';
 import type { ProjectResult } from './harness.js';
-import type { AgentProfile } from './profiles.js';
 import type { MCPDefinition } from './types.js';
 
 function log(...args: unknown[]): void {
@@ -290,21 +289,28 @@ function flagVal(args: string[], flag: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-// 计算 harness 投影目标路径：项目级（有 .skills.toml 的项目根）优先，否则用户级。
-function harnessTargets(profile: AgentProfile, root?: string): { mcpTarget?: string; modelTarget?: string } {
-  const project = Boolean(root && hasProjectConfig(root));
-  const mcpTarget = profile.mcpConfigPaths
-    ? project
-      ? join(root!, profile.mcpConfigPaths.project)
-      : profile.mcpConfigPaths.user
-    : undefined;
-  const mc = profile.modelConfig;
-  const modelTarget = mc && mc.kind === 'file'
-    ? project && mc.path
-      ? join(root!, mc.path)
-      : mc.filePath
-    : undefined;
-  return { mcpTarget, modelTarget };
+function renderHarnessStep(step: HarnessStep): void {
+  switch (step.kind) {
+    case 'scene':
+      if (step.dryRun) {
+        log(`[dry-run] 将切换到场景 ${step.scene}（harness ${step.harness}）`);
+      } else if (step.sceneMissing) {
+        log(`⚠️  harness ${step.harness} 引用的场景 ${step.scene} 不存在，技能视图保持现状`);
+      } else {
+        log(`已切换到统一场景 ${step.scene}（harness ${step.harness}）`);
+      }
+      return;
+    case 'sync':
+      renderSync(step.result);
+      return;
+    case 'mcp-skipped':
+      log(`⚠️  agent ${step.agent} 未配置 MCP 投影路径，跳过 MCP 投影`);
+      return;
+    case 'mcp':
+    case 'model':
+      outputResult(step.result);
+      return;
+  }
 }
 
 function cmdHarnessUse(name: string | undefined, args: string[]): void {
@@ -313,56 +319,17 @@ function cmdHarnessUse(name: string | undefined, args: string[]): void {
     return;
   }
   const dryRun = args.includes('--dry-run');
-  const cfg = loadConfig();
-  const harness = cfg.harnesses?.[name];
-  if (!harness) {
+  const result = useHarness(name, { root: findProjectRoot() }, { dryRun, onStep: renderHarnessStep });
+  if (result.status === 'missing') {
     err(`harness ${name} 不存在。可用 skills harness list 查看，skills harness add <name> 创建。`);
     return;
   }
 
-  // 1) 切 scene（技能视图沿用现有 sync，prune=false 语义不变）
-  if (dryRun) {
-    log(`[dry-run] 将切换到场景 ${harness.scene}（harness ${name}）`);
-  } else if (cfg.scenes[harness.scene]) {
-    cfg.active_scene = harness.scene;
-    cfg.active_harness = name;
-    saveConfig(cfg);
-    log(`已切换到统一场景 ${harness.scene}（harness ${name}）`);
-  } else {
-    cfg.active_harness = name;
-    saveConfig(cfg);
-    log(`⚠️  harness ${name} 引用的场景 ${harness.scene} 不存在，技能视图保持现状`);
-  }
-  runSync({ prune: false, dryRun });
-
-  // 2) MCP 投影
-  const profile = AGENT_PROFILE;
-  const { mcpTarget, modelTarget } = harnessTargets(profile, findProjectRoot());
-  if (harness.mcp.length) {
-    if (mcpTarget) {
-      outputResult(projectMcp({
-        name,
-        definitions: cfg.mcp ?? {},
-        enabled: harness.mcp,
-        profile,
-        target: mcpTarget,
-        dryRun,
-      }));
-    } else {
-      log(`⚠️  agent ${profile.name} 未配置 MCP 投影路径，跳过 MCP 投影`);
-    }
-  }
-
-  // 3) 模型投影
-  if (harness.model) {
-    outputResult(projectModel({ name, model: harness.model, profile, target: modelTarget, dryRun }));
-  }
-
-  // 4) 生效提示
+  // 生效提示
   if (!dryRun) {
-    if (profile.name === 'codebuddy' || profile.name === 'workbuddy') {
+    if (AGENT_PROFILE.name === 'codebuddy' || AGENT_PROFILE.name === 'workbuddy') {
       log('提示：CodeBuddy models.json 变更约 1 秒后热重载；.mcp.json 变更后建议重启会话确认生效。');
-    } else if (profile.name === 'claude-code') {
+    } else if (AGENT_PROFILE.name === 'claude-code') {
       log('提示：Claude Code settings.json 变更后需重启会话或运行 /doctor 确认。');
     }
   }
@@ -500,30 +467,21 @@ function cmdHarnessRestore(name: string | undefined): void {
     err('用法: skills harness restore <name>');
     return;
   }
-  let lock: ReturnType<typeof readHarnessLock>;
-  try {
-    lock = readHarnessLock();
-  } catch (e) {
-    err('❌', e instanceof Error ? e.message : String(e));
+  const result = restoreHarness(name);
+  if (result.status === 'lock-error') {
+    err('❌', result.message);
     return;
   }
-  if (!lock || lock.harness !== name) {
+  if (result.status === 'not-found') {
     err(`未找到 harness ${name} 的投影记录。`);
     return;
   }
-  let restored = false;
-  if (lock.mcpBackup && lock.mcpFile) {
-    harnessRestore(lock.mcpBackup, lock.mcpFile).forEach(log);
-    restored = true;
-  }
-  if (lock.modelBackup && lock.modelFile) {
-    harnessRestore(lock.modelBackup, lock.modelFile).forEach(log);
-    restored = true;
-  }
-  if (!restored) {
-    if (lock.mcpFile || lock.modelFile) {
+  // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
+  for (const lines of result.restoredFiles) lines.forEach(log);
+  if (!result.restored) {
+    if (result.projectionFiles.length > 0) {
       log(`harness ${name} 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。`);
-      log(`如需清理，请手动处理: ${[lock.mcpFile, lock.modelFile].filter(Boolean).join(', ')}`);
+      log(`如需清理，请手动处理: ${result.projectionFiles.join(', ')}`);
     } else {
       log(`harness ${name} 没有可恢复的投影备份。`);
     }
