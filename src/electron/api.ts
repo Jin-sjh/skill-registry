@@ -7,15 +7,11 @@ import { join } from 'node:path';
 import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
 import {
   CONFIG_PATH,
-  LOCK_PATH,
   VIEW_DIR,
-  activeGlobalEnabled,
-  activeProjectEnabled,
   findProjectRoot,
   loadConfig,
   loadProjectConfig,
   projectConfigPath,
-  projectLockPath,
   projectViewDir,
   resolveRegistryDir,
   saveConfig,
@@ -28,17 +24,26 @@ import {
   planMigrate,
   runMigrate,
 } from '../registry.js';
-import { allProfiles } from '../profiles.js';
+import { allProfiles, builtinAgentNames } from '../profiles.js';
 import { resolveContext } from '../resolver.js';
-import { backupView, materialize, restoreView } from '../materialize.js';
-import { writeLock, readHarnessLock } from '../lock.js';
-import { hashSkillDir } from '../crypto.js';
+import {
+  explicitAgent,
+  getChoiceFile,
+  getStartupResolution,
+  listAgents,
+  orderedProfiles,
+  writeChoice,
+} from '../service/agents.js';
+import type { AgentSource } from '../service/agents.js';
+import { syncScene } from '../service/sync.js';
+import type { SyncResult } from '../service/sync.js';
+import { restoreHarness, useHarness } from '../service/harness.js';
+import { addDefinition, removeDefinition } from '../service/mcp.js';
+import type { HarnessStep } from '../service/harness.js';
+import { computeContext, hasProjectConfig } from '../service/context.js';
+import { addGlobal, addProject, removeGlobal, removeProject, setActiveScene } from '../service/subscriptions.js';
 import { doctor } from '../doctor.js';
-import { harnessRestore, projectMcp, projectModel } from '../harness.js';
-import type { SkillsConfig } from '../config.js';
-import type { AgentProfile } from '../profiles.js';
-import type { MCPDefinition, ResolvedSkill } from '../types.js';
-import type { ProjectResult } from '../harness.js';
+import type { MCPDefinition } from '../types.js';
 
 export interface ApiResult {
   ok: boolean;
@@ -53,67 +58,6 @@ function resolveRoot(p?: string): string | undefined {
   return findProjectRoot();
 }
 
-function hasProjectConfig(root?: string): root is string {
-  return Boolean(root && existsSync(projectConfigPath(root)));
-}
-
-function lockEntries(skills: ResolvedSkill[], scene: string) {
-  return skills.map((s) => ({
-    name: s.name,
-    version: s.version,
-    hash: hashSkillDir(s.dir),
-    scene,
-    scope: s.scope,
-    sourceConfig: s.sourceConfig,
-  }));
-}
-
-function computeContext(cfg: SkillsConfig, root?: string) {
-  const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
-  return resolveContext(
-    activeGlobalEnabled(cfg),
-    root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
-    cfg.mode,
-    undefined,
-    { global: CONFIG_PATH, project: root ? projectConfigPath(root) : undefined },
-  );
-}
-
-function harnessTargets(profile: AgentProfile, root?: string) {
-  const project = Boolean(root && hasProjectConfig(root));
-  const mcpTarget = profile.mcpConfigPaths
-    ? project
-      ? join(root!, profile.mcpConfigPaths.project)
-      : profile.mcpConfigPaths.user
-    : undefined;
-  const mc = profile.modelConfig;
-  const modelTarget = mc && mc.kind === 'file'
-    ? project && mc.path
-      ? join(root!, mc.path)
-      : mc.filePath
-    : undefined;
-  return { mcpTarget, modelTarget };
-}
-
-function syncViewApi(
-  skills: ResolvedSkill[],
-  viewDir: string,
-  link: 'symlink' | 'copy',
-  prune: boolean,
-  dryRun: boolean,
-  label: string,
-): string[] {
-  const logs: string[] = [];
-  if (!dryRun) {
-    const backup = backupView(viewDir);
-    if (backup) logs.push(`已备份${label}视图 -> ${backup}`);
-  }
-  materialize(skills, link, prune, dryRun, viewDir, AGENT_PROFILE.skillMarker, AGENT_PROFILE.linkStyle).forEach(
-    (a) => logs.push(a),
-  );
-  return logs;
-}
-
 interface SyncOutput {
   logs: string[];
   warnings: string[];
@@ -121,56 +65,36 @@ interface SyncOutput {
   summary: string;
 }
 
+// 视图同步：业务逻辑在 service/sync.ts，这里只把结果映射为 IPC 返回结构。
 function runSyncApi(
   opts: { prune: boolean; dryRun: boolean; globalOnly?: boolean; projectOnly?: boolean; restore?: string },
   root?: string,
 ): SyncOutput {
-  const out: SyncOutput = { logs: [], warnings: [], errors: [], summary: '' };
-  if (opts.restore) {
-    const target = opts.projectOnly && root ? projectViewDir(root) : VIEW_DIR;
-    restoreView(opts.restore, target).forEach((l) => out.logs.push(l));
-    out.summary = `已从 ${opts.restore} 恢复视图`;
+  return syncOutputApi(syncScene(opts, { root }));
+}
+
+function syncOutputApi(r: SyncResult): SyncOutput {
+  const out: SyncOutput = { logs: [], warnings: r.warnings, errors: [], summary: '' };
+  if (r.restore) {
+    out.logs = [...r.restore.lines];
+    out.summary = `已从 ${r.restore.from} 恢复视图`;
     return out;
   }
-  const cfg = loadConfig();
-  const shouldGlobal = !opts.projectOnly;
-  const shouldProject = !opts.globalOnly && hasProjectConfig(root);
-  if (opts.projectOnly && !hasProjectConfig(root)) {
+  if (r.missingProjectConfig) {
     out.errors.push('当前目录未找到 .skills.toml，无法同步项目视图。');
     return out;
   }
-  const ctx = computeContext(cfg, root);
-  ctx.warnings.forEach((w) => out.warnings.push(w));
-  if (ctx.errors.length) {
-    ctx.errors.forEach((e) => out.errors.push(e));
-    out.errors.push('存在错误，未物化任何视图。');
+  if (r.blocked) {
+    out.errors.push(...r.errors, '存在错误，未物化任何视图。');
     return out;
   }
-  if (shouldGlobal) {
-    out.logs.push(...syncViewApi(ctx.globalSkills, VIEW_DIR, cfg.link, opts.prune, opts.dryRun, '全局'));
-    if (!opts.dryRun) {
-      writeLock(lockEntries(ctx.globalSkills, cfg.active_scene), cfg.active_scene, cfg.mode, LOCK_PATH, 'global');
-    }
-  }
-  if (shouldProject && root) {
-    const view = projectViewDir(root);
-    out.logs.push(...syncViewApi(ctx.projectSkills, view, cfg.link, opts.prune, opts.dryRun, '项目'));
-    if (!opts.dryRun) {
-      writeLock(
-        lockEntries(ctx.projectSkills, cfg.active_scene),
-        cfg.active_scene,
-        cfg.mode,
-        projectLockPath(root),
-        'project',
-        root,
-      );
-    }
-  }
+  out.logs = r.logs.map((entry) => (Array.isArray(entry) ? `${entry[0]} ${entry[1]}` : entry));
+  const sm = r.summary!;
   out.summary =
-    `已同步场景 ${cfg.active_scene}` +
-    (shouldGlobal ? `：全局 ${ctx.globalSkills.length} 个` : '') +
-    (shouldProject ? `，项目 ${ctx.projectSkills.length} 个` : '') +
-    (opts.dryRun ? '（dry-run）' : '');
+    `已同步场景 ${sm.scene}` +
+    (sm.globalCount !== undefined ? `：全局 ${sm.globalCount} 个` : '') +
+    (sm.projectCount !== undefined ? `，项目 ${sm.projectCount} 个` : '') +
+    (sm.dryRun ? '（dry-run）' : '');
   return out;
 }
 
@@ -219,32 +143,22 @@ function addSkillApi(name: string, project: boolean, scene: string, root?: strin
   if (project) {
     const r = resolveRoot(root);
     if (!r) return { error: '当前目录未识别到项目根目录。' };
-    const cfg = loadProjectConfig(r);
-    if (!cfg.scenes[scene]) cfg.scenes[scene] = { project: [] };
-    if (!cfg.scenes[scene].project.includes(name)) cfg.scenes[scene].project.push(name);
-    saveProjectConfig(r, cfg);
-    return { logs: [`已添加 ${name} 到项目场景 ${scene}`], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
+    addProject(r, name, scene);
+    return { logs: ['已添加 ' + name + ' 到项目场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
   }
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  if (!cfg.scenes[scene].global.includes(name)) cfg.scenes[scene].global.push(name);
-  saveConfig(cfg);
-  return { logs: [`已添加 ${name} 到全局场景 ${scene}`], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
+  addGlobal(name, scene);
+  return { logs: ['已添加 ' + name + ' 到全局场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
 }
 
 function removeSkillApi(name: string, project: boolean, scene: string, root?: string) {
   if (project) {
     const r = resolveRoot(root);
     if (!r) return { error: '当前目录未识别到项目根目录。' };
-    const cfg = loadProjectConfig(r);
-    if (cfg.scenes[scene]) cfg.scenes[scene].project = cfg.scenes[scene].project.filter((i) => i !== name);
-    saveProjectConfig(r, cfg);
-    return { logs: [`已从项目场景 ${scene} 移除 ${name}`], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
+    removeProject(r, name, scene, { alwaysSave: true });
+    return { logs: ['已从项目场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
   }
-  const cfg = loadConfig();
-  if (cfg.scenes[scene]) cfg.scenes[scene].global = cfg.scenes[scene].global.filter((i) => i !== name);
-  saveConfig(cfg);
-  return { logs: [`已从全局场景 ${scene} 移除 ${name}`], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
+  removeGlobal(name, scene, { alwaysSave: true });
+  return { logs: ['已从全局场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
 }
 
 function whyApi(name: string, root?: string) {
@@ -300,46 +214,39 @@ function initApi(apply: boolean, projectOnly: boolean, root?: string) {
   return { logs };
 }
 
+type ApiHarnessStep = { label: string; actions?: string[]; warnings?: string[]; errors?: string[]; logs?: string[] };
+
+function toHarnessApiStep(step: HarnessStep, name: string): ApiHarnessStep {
+  switch (step.kind) {
+    case 'scene':
+      return {
+        label: '切换场景',
+        actions: [step.dryRun ? `[dry-run] 将切换到场景 ${step.scene}` : `已切换到场景 ${step.scene}（harness ${name}）`],
+      };
+    case 'sync': {
+      const out = syncOutputApi(step.result);
+      return { label: '技能视图同步', logs: out.logs, warnings: out.warnings, errors: out.errors };
+    }
+    case 'mcp-skipped':
+      return { label: 'MCP 投影', warnings: [`agent ${step.agent} 未配置 MCP 投影路径，跳过`], actions: [] };
+    case 'mcp':
+      return { label: 'MCP 投影', ...step.result };
+    case 'model':
+      return { label: '模型投影', ...step.result };
+  }
+}
+
 function harnessUseApi(name: string, dryRun: boolean, root?: string) {
-  const cfg = loadConfig();
-  const harness = cfg.harnesses?.[name];
-  if (!harness) return { error: `harness ${name} 不存在。` };
-  const steps: Array<{ label: string; actions?: string[]; warnings?: string[]; errors?: string[]; logs?: string[] }> = [];
-
-  if (dryRun) {
-    steps.push({ label: '切换场景', actions: [`[dry-run] 将切换到场景 ${harness.scene}`] });
-  } else {
-    if (cfg.scenes[harness.scene]) {
-      cfg.active_scene = harness.scene;
-      cfg.active_harness = name;
-    } else {
-      cfg.active_harness = name;
-    }
-    saveConfig(cfg);
-    steps.push({ label: '切换场景', actions: [`已切换到场景 ${harness.scene}（harness ${name}）`] });
-  }
-  const sync = runSyncApi({ prune: false, dryRun }, root);
-  steps.push({ label: '技能视图同步', logs: sync.logs, warnings: sync.warnings, errors: sync.errors });
-
-  const profile = AGENT_PROFILE;
-  const { mcpTarget, modelTarget } = harnessTargets(profile, root);
-  if (harness.mcp.length) {
-    if (mcpTarget) {
-      steps.push({ label: 'MCP 投影', ...projectMcp({ name, definitions: cfg.mcp ?? {}, enabled: harness.mcp, profile, target: mcpTarget, dryRun }) });
-    } else {
-      steps.push({ label: 'MCP 投影', warnings: [`agent ${profile.name} 未配置 MCP 投影路径，跳过`], actions: [] });
-    }
-  }
-  if (harness.model) {
-    steps.push({ label: '模型投影', ...projectModel({ name, model: harness.model, profile, target: modelTarget, dryRun }) });
-  }
+  const steps: ApiHarnessStep[] = [];
+  const result = useHarness(name, { root }, {
+    dryRun,
+    onStep: (step) => steps.push(toHarnessApiStep(step, name)),
+  });
+  if (result.status === 'missing') return { error: `harness ${name} 不存在。` };
   return { steps };
 }
 
 function mcpAddApi(def: any) {
-  const cfg = loadConfig();
-  cfg.mcp = cfg.mcp ?? {};
-  if (cfg.mcp[def.name]) return { error: `MCP 定义 ${def.name} 已存在。` };
   const out: MCPDefinition = {
     name: def.name,
     type: def.type === 'remote' ? 'remote' : 'stdio',
@@ -350,9 +257,41 @@ function mcpAddApi(def: any) {
     headers: def.headers,
     description: def.description,
   };
-  cfg.mcp[def.name] = out;
-  saveConfig(cfg);
-  return { ok: true, def: out };
+  const result = addDefinition(out);
+  if (result.status === 'duplicate') return { error: `MCP 定义 ${def.name} 已存在。` };
+  return { ok: true, def: result.def };
+}
+
+// 启动来源：main.ts 设置的解析结果优先；未设置时（测试等）按显式参数推断。
+function currentSource(): AgentSource {
+  const res = getStartupResolution();
+  if (res) return res.source;
+  return explicitAgent(process.argv, process.env) ? 'explicit' : 'default';
+}
+
+function getAgentsInfo() {
+  const profiles = allProfiles();
+  return {
+    current: AGENT_NAME,
+    profiles: profiles.map((p) => p.name),
+    source: currentSource(),
+    agents: listAgents(orderedProfiles(profiles, builtinAgentNames()), AGENT_PROFILE.name),
+  };
+}
+
+// 校验顺序：规范名 -> 显式来源拒绝 -> 等于当前不写 -> 写入并要求重启。
+function setAgentApi(name: unknown): ApiResult {
+  if (typeof name !== 'string' || !allProfiles().some((p) => p.name === name)) {
+    return { ok: false, error: `未知的 Agent: ${String(name)}` };
+  }
+  if (currentSource() === 'explicit') {
+    return { ok: false, error: '当前 Agent 由命令行参数或环境变量指定，需要去掉该指定后才能在界面中切换。' };
+  }
+  if (name === AGENT_PROFILE.name) return { ok: true, data: { restart: false } };
+  const file = getChoiceFile();
+  if (!file) return { ok: false, error: '未设置记住选择的文件路径。' };
+  writeChoice(file, name);
+  return { ok: true, data: { restart: true } };
 }
 
 export function dispatch(method: string, params: Record<string, any> = {}): ApiResult {
@@ -362,14 +301,11 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
       case 'getState':
         return { ok: true, data: getState(root) };
       case 'getAgents':
-        return { ok: true, data: { current: AGENT_NAME, profiles: allProfiles().map((p) => p.name) } };
-      case 'setScene': {
-        const cfg = loadConfig();
-        if (!cfg.scenes[params.scene]) cfg.scenes[params.scene] = { global: [] };
-        cfg.active_scene = params.scene;
-        saveConfig(cfg);
-        return { ok: true, data: { activeScene: cfg.active_scene } };
-      }
+        return { ok: true, data: getAgentsInfo() };
+      case 'setAgent':
+        return setAgentApi(params.name);
+      case 'setScene':
+        return { ok: true, data: { activeScene: setActiveScene(params.scene) } };
       case 'addScene': {
         const cfg = loadConfig();
         if (cfg.scenes[params.name]) return { ok: false, error: `场景 ${params.name} 已存在。` };
@@ -522,24 +458,11 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         return { ok: true };
       }
       case 'harnessRestore': {
-        let lock: ReturnType<typeof readHarnessLock>;
-        try {
-          lock = readHarnessLock();
-        } catch (e) {
-          return { ok: false, error: e instanceof Error ? e.message : String(e) };
-        }
-        if (!lock || lock.harness !== params.name) return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
-        const logs: string[] = [];
-        let restored = false;
-        if (lock.mcpBackup && lock.mcpFile) {
-          harnessRestore(lock.mcpBackup, lock.mcpFile).forEach((l) => logs.push(l));
-          restored = true;
-        }
-        if (lock.modelBackup && lock.modelFile) {
-          harnessRestore(lock.modelBackup, lock.modelFile).forEach((l) => logs.push(l));
-          restored = true;
-        }
-        if (!restored) logs.push(`harness ${params.name} 没有可恢复的投影备份。`);
+        const r = restoreHarness(params.name);
+        if (r.status === 'lock-error') return { ok: false, error: r.message };
+        if (r.status === 'not-found') return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
+        const logs = r.restoredFiles.flat();
+        if (!r.restored) logs.push(`harness ${params.name} 没有可恢复的投影备份。`);
         return { ok: true, data: { logs } };
       }
       case 'mcpList': {
@@ -556,10 +479,7 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
       case 'mcpAdd':
         return { ok: true, data: mcpAddApi(params) };
       case 'mcpRemove': {
-        const cfg = loadConfig();
-        if (!cfg.mcp?.[params.name]) return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
-        delete cfg.mcp[params.name];
-        saveConfig(cfg);
+        if (removeDefinition(params.name).status === 'missing') return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
         return { ok: true };
       }
       default:

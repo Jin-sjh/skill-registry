@@ -236,7 +236,7 @@ const USER: AgentProfile[] = loadUserProfiles();
 export function resolveProfile(name: string): AgentProfile {
   const lower = name.toLowerCase();
   const hit = [...USER, ...BUILTIN].find(
-    (x) => x.name === lower || x.aliases.some((a) => a.toLowerCase() === lower),
+    (x) => x.name.toLowerCase() === lower || x.aliases.some((a) => a.toLowerCase() === lower),
   );
   return hit ?? templateProfile(lower);
 }
@@ -245,6 +245,11 @@ export function resolveProfile(name: string): AgentProfile {
 export function allProfiles(): AgentProfile[] {
   const userNames = new Set(USER.map((x) => x.name));
   return [...USER, ...BUILTIN.filter((x) => !userNames.has(x.name))];
+}
+
+// 内置 agent 名单（固定顺序，不含用户自定义），用于桌面端决定「第一个已检测到」的先后。
+export function builtinAgentNames(): string[] {
+  return BUILTIN.map((x) => x.name);
 }
 
 export const KNOWN_AGENT_NAMES: string[] = allProfiles().map((x) => x.name);

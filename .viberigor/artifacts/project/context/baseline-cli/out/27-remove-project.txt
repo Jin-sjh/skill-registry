@@ -1,0 +1,5 @@
+已从项目场景 work 移除 demo-alpha
+已备份项目视图 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\proj\.workbuddy\skills.bak.<ts>
+(未 prune，保留) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\proj\.workbuddy\skills\demo-alpha
+✓ 已同步场景 work，项目 0 个
+exit=0

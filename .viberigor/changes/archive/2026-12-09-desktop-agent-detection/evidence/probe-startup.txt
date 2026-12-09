@@ -1,0 +1,20 @@
+通过  (a) 只有 .claude 目录，无选择文件：检测到 claude-code
+      OK current=claude-code source=detected 列表当前项=claude-code
+通过  (a2) 什么目录都没有：回退 workbuddy
+      OK current=workbuddy source=default 列表当前项=workbuddy
+通过  (b) 选择文件为 codex（即使只有 .claude）：沿用选择
+      OK current=codex source=remembered 列表当前项=codex
+通过  (c) 环境变量 SKILLS_AGENT 与应用标记相同：不算显式，仍按选择文件
+      OK current=codex source=remembered 列表当前项=codex
+通过  (c2) 用户自己设置的 SKILLS_AGENT（无标记）：显式
+      OK current=gemini source=explicit 列表当前项=gemini
+通过  (d) --agent 参数优先于选择文件
+      OK current=trae source=explicit 列表当前项=trae
+通过  (e) 在界面接口里切换：写选择文件、应用重启、新 Agent 生效且可再次切换
+      OK claude-code(detected) -> codex -> claude-code，均为重启后生效，选择文件在 C:\Users\018720\AppData\Local\Temp\agent-probe-eHPrR3\AppData\Roaming\probe-userdata
+通过  (f) 概览页：检测到时显示来源与下拉框，可操作
+      OK {"agentCard":"当前 Agent\nclaude-code\n已检测到（未固定）","options":["workbuddy（未检测到目录）","codebuddy（未检测到目录）","claude-code（已检测到）"]}
+通过  (g) 概览页：--agent 显式指定时下拉框与按钮禁用并有说明
+      OK {"agentCard":"当前 Agent\ncodex\n由环境变量或参数指定","tip":"当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。"}
+
+合计 9 个情形，失败 0

@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 1（接入）
-- 分支：main（接入前的安装产物提交 9267591）
-- 当前阶段与步骤：段 1 接入已完成，待用户决定是否提交
-- 当前需求及其目录：无
-- 本任务起点提交与最近一次提交：无任务
-- 阻塞与所需输入：无。待用户决定：是否把接入产物提交为一次本地提交
-- 下一动作：用户决定是否提交接入产物（CLAUDE.md、.viberigor/）
-- 最后更新时间：2026-12-05T13:11:15Z
+- 活跃执行段：无进行中的段。段 4（桌面端 Agent 识别）已完成并归档到 `.viberigor/changes/archive/2026-12-09-desktop-agent-detection/`。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端 5b 界面走查，用户尚未给逐项结果）与 5.3 未做。另有界面重做任务（`.viberigor/changes/desktop-ui-redesign/`，由独立会话进行，I-006）。
+- 分支：main
+- 当前阶段与步骤：段 4 的阶段 1 至 7 全部完成（C1 d1126d1、C2 4f2c7a4、C3 3a2542b、C4 2b08622、走查记录 937c452、C5 a73d233、阶段 5 修复 b31c4ff、规格同步 4760196），已归档；推送、PR、合并、发布未做（用户决定暂不推送）。
+- 当前需求及其目录：无（段 4 已归档）。
+- 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
+- 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
+- 下一动作：由用户决定：(1) 是否推送，以及范围；(2) 段 3 的 5b 逐项走查与收尾（5.3、阶段 5 至 7）；(3) knowledge.md 里 5 条预防项是否写进项目规则；(4) I-001 至 I-007 是否提交到问题跟踪。
+- 最后更新时间：2026-12-09T01:41:15Z
 
 ## 安装结果
 
@@ -84,7 +84,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | S1-3 | 安装核对 | 39 个 Skill 齐全，环境可用 | vr-onboard（安装核对） | 已完成 | 项目技能目录与 `skills-lock.json` 名称一致；提交 9267591 | 无 |
 | S1-4 | 配置工作流 | 工程流程、Engine、模板、索引已写入 | vr-workflow-setup | 已完成 | `.viberigor/workflow/engineering.md`、`engine.md`、`templates/` 六份、`.viberigor/README.md` | 无 |
 | S1-5 | 建设规则 | 全局规则写入，目录规则按证据判定为无 | vr-rule-system | 已完成 | `.viberigor/rules/project.md`；无 `scopes/`、无 `topics/`（专题只写 Skill 行） | 无 |
-| S1-6 | 写入口并验收 | 入口区块写入，manifest 与哈希一致，检查命令实际运行 | vr-onboard | 已完成 | `CLAUDE.md` 受管区块；manifest 11 个受管文件哈希一致（verify ok），version 0.5.0，step none；链接 8 个全部存在；`npm run build` 通过；`npm test` 失败 8 个（见事件历史） | 用户决定是否提交 |
+| S1-6 | 写入口并验收 | 入口区块写入，manifest 与哈希一致，检查命令实际运行 | vr-onboard | 已完成 | `CLAUDE.md` 受管区块；manifest 11 个受管文件哈希一致（verify ok），version 0.5.0，step none；链接 8 个全部存在；`npm run build` 通过；`npm test` 失败 8 个（见事件历史）；接入产物已提交 89f01f9 | 无 |
 
 ### 事件历史
 
@@ -110,3 +110,155 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 已交付范围与证据：完整接入完成，验收见事件历史；入口与规则文件均已登记哈希
 - 剩余事项：Skill 未在会话内实测；package-lock.json 的 190 处镜像地址已改为 registry.npmjs.org（未提交，已用 `npm ci` 在临时副本验证）；`readHarnessLock` 已改为解析失败时抛错（未提交）：projectMcp/projectModel 在改动任何文件前读 lock，损坏则返回 errors；两个 restore 入口接住并提示（`npm test` 50 通过、2 跳过）；contents 模式复制兜底会让视图脱离单一真源（待用户确认该取舍）；2 个 symlink 用例需在有权限的环境验证；前置阶段未开始。`npm test` 既有失败已清零（见上方事件历史）
 - 下次从哪里开始：接入产物提交后，用户提出前置阶段或业务任务时，从本文件的阶段 1 开始
+
+## 执行段 2
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：前置阶段
+- 目标与范围：代码库扫描、架构还原、测试基线三阶段，不改业务代码；收尾更新接入文件
+- 关联需求或任务编号、需求目录：无
+- 任务等级（L0–L4）：不适用
+- 开始时间：2026-12-08T02:02:16Z
+- 结束时间：2026-12-08T03:30:00Z
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S2-1 | 代码库扫描 | 沿代码还原行为与调用链，固定产物 overview.md，门禁：核心功能、主链路、构建与测试命令已给出，已验证与未知分开 | 主执行者 | 已完成（用户确认，随本次提交） | `.viberigor/artifacts/project/context/overview.md`；`npm run build` 无错误；`npm test` 8 个文件通过、50 通过、2 跳过（2026-12-08） | 用户确认后提交 |
+| S2-2 | 架构还原 | architecture.md、domain-model.md、按需 ADR | 主执行者（无专门 Skill）；ADR 格式依 vr-documentation-and-adrs；术语依 vr-domain-modeling | 已完成（用户确认，提交 a94834b） | `architecture/architecture.md`；`architecture/domain-model.md`；`architecture/decisions/` 下 ADR-0001 至 ADR-0005（依据 docs/ 两份 RFC 的已定决策与代码）；待确认项两处：订阅跨 Agent 统一未实现，CLI 与桌面端业务流程重复 | 用户确认后提交 |
+| S2-3 | 测试基线 | baseline.md，记录命令、环境、结果与未运行原因，关键模块补特征测试 | 主执行者；特征测试依 vr-test-driven-development 的“先确认在现有代码上通过”；CI 不适用 | 已完成（用户确认，提交 e6057c0） | `.viberigor/artifacts/project/context/baseline.md`；`test/api-characterization.test.ts`（12 个用例）；`baseline-cli/capture.sh` 与 `baseline-cli/out/`（20 条命令）；`npm run build` 通过；`npm test` 9 个文件 62 通过、2 跳过；范围外问题 I-001、I-002 记入 `.viberigor/issues.md` | 用户确认后提交 |
+| S2-收尾 | 收尾 | 更新项目规则、流程正文的命令表、README 索引，重登记哈希后提交 | vr-onboard、vr-rule-system | 已完成（待提交） | 项目规则新增“架构约束”一节与基线比对验证项；工程流程命令表补齐前置阶段产物与 CI、基线比对；README 索引补齐产物、changes 与 issues；manifest 三个受管文件哈希已重登记（README、engineering、rules）；`CLAUDE.md` 受管区块未改动；代码未改动，最近一次 `npm test`（62 通过、2 跳过）与 `npm run build` 结果有效 | 提交后前置阶段关闭 |
+
+### 事件历史
+
+- `2026-12-08T02:02:16Z` S2-1 开始：用户说“继续”，按执行记录的下一动作启动前置阶段（取舍问题仍待用户决定，不影响扫描）
+- `2026-12-08T02:20:00Z` S2-1：overview.md 写成，等待用户确认后提交
+- `2026-12-08T02:30:00Z` S2-1：用户确认，提交阶段 1 产物（overview.md 与本执行记录），提交 679f28b
+- `2026-12-08T02:45:00Z` S2-2：架构还原产物写入（architecture.md、domain-model.md、ADR-0001 至 ADR-0005），链接检查通过，等待用户确认。依据 docs/RFC-multi-agent-extension.md 与 docs/RFC-harness-switching.md 的已定决策，并对照代码核实。未做工程评审（历史项目不做）；反方检查由主执行者自查两处不一致（grep 确认 `--agents` 不存在、订阅按 Agent 配置目录隔离）
+
+### 未解决
+
+- 待用户决定：contents 模式复制兜底的取舍；`~/.claude/skills/grilling` 是否停用；2 个 symlink 用例的验证环境
+
+## 执行段 3
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：抽取 CLI 与桌面端重复的业务流程为共享服务层，行为不变（见需求目录 proposal.md）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/extract-shared-service/`
+- 任务等级（L0–L4）：L3（proposal.md 中给出依据）
+- 开始时间：2026-12-08T02:50:00Z
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S3-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/extract-shared-service/proposal.md`、`change.yaml`（skip_specs: true） | 无 |
+| S3-2 | 2. 方案 | design.md：服务层模块边界、接口、迁移顺序、回退 | 主执行者；模块边界依 vr-codebase-design，接口依 vr-api-and-interface-design；工程评审（L3）用独立子 agent | 已完成（用户确认，随本次提交） | `.viberigor/changes/extract-shared-service/design.md`、`tasks.md`（待确认）；评审与决策见 design.md 的 Open Questions | 用户确认 tasks 后进入阶段 4 |
+| S3-3 | 3. 规格与任务 | tasks.md：检查点 C0–C5 对应的任务组，每个任务有 Files、Steps、Verify，依赖关系无环 | 主执行者（skip_specs，无 delta 规格） | 待确认 | `.viberigor/changes/extract-shared-service/tasks.md` | 用户确认后提交，进入阶段 4 |
+
+### 事件历史
+
+- `2026-12-08T02:50:00Z` S3-1：proposal.md 与 change.yaml 写成，等待用户确认。前置阶段（段 2）的阶段 3 测试基线尚未完成，本任务的验收条件 2、3 依赖它，因此 S3-2 之前必须先完成阶段 3。
+- `2026-12-08T11:05:00Z` S2-3：测试基线写成。新增 api-characterization 特征测试（12 个用例，通过）与 CLI 基线脚本（20 条命令）；发现两处范围外问题 I-001、I-002；发现提案验收条件 3 中 `use --dry-run` 不存在，基线改用沙箱中的 `use work`，待用户确认修改提案。等待用户确认后提交。
+- `2026-12-08T03:30:00Z` S2-收尾：用户同意开始收尾。更新项目规则（架构约束、基线比对验证项）、工程流程命令表、README 索引；按 manifest 重登记 README、engineering、rules 三个哈希；CLAUDE.md 受管区块未改动。代码未改动。提交后段 2 关闭。
+- `2026-12-08T04:30:00Z` S3-2：design.md 写成，等待用户确认。独立评审（子 agent，只提问题）给出 4 项必须解决、6 项建议解决，已在设计中处理：syncScene 显式接收项目根（D6）；恢复提示条件与 CLI 一致（D3）；harness 切换顺序与损坏锁报错时机保留（D7）；mcpAdd 重复名的返回结构固定为现状（C0）；另补充 summary、错误形态、辅助函数归属（D8）。未决问题：I-001 处理方式、harness 与场景配置增删是否纳入、验收条件 4 的 grep 范围、C5 桌面端走查方式。
+- `2026-12-08T05:00:00Z` S3-2：用户同意设计中的四个待决问题（I-001 保留现状；配置增删不纳入；验收条件 4 的 grep 范围扩大并修订 proposal；C5 走查由用户在本机完成）。同时修正 proposal 验收条件 3 的 `use --dry-run` 错误。design.md 确认，可提交。
+- `2026-12-08T05:00:00Z` S3-3：tasks.md 写成（任务组 0–5，对应检查点 C0–C5）。等待用户确认后进入阶段 4。
+- `2026-12-08T12:40:00Z` 任务段 3 阶段 4 检查点 C0：任务 0.1 提交 200ee42（harness、MCP、项目订阅、sync summary 的桌面端特征测试，22 个用例）；任务 0.2、0.3 提交 d01d5da（CLI 基线扩到 29 条，重复采集一致；baseline.md 更新；登记 I-003）。`npm run build` 通过，`npm test` 为 84 通过、2 跳过。等待用户确认后进入 C1。
+- `2026-12-08T04:55:23Z` 任务段 3 阶段 4 检查点 C1：任务 1.1 新增 `src/service/sync.ts`（syncScene，显式项目根，tuple 日志保留 CLI 输出）与 `src/service/context.ts`（hasProjectConfig、lockEntries、computeContext）；任务 1.2 `src/index.ts` 的 runSync 与 `src/electron/api.ts` 的 runSyncApi 改为调用 syncScene。未使用导入已清理，新文件为 CRLF。`npm run build` 通过，`npm test` 为 84 通过、2 跳过，CLI 基线 29 条与 `out/` 逐字节一致。`--noUnusedLocals` 下新增文件无告警（config.ts、materialize.ts、registry.ts 的既有告警未动）。等待用户确认后进入 C2。
+- `2026-12-08T07:45:09Z` 任务段 3 阶段 4 检查点 C2：任务 2.1 新增 `src/service/subscriptions.ts`（setActiveScene、useScene、addGlobal/removeGlobal、addProject/removeProject；removeGlobal/removeProject 的 alwaysSave 保留桌面端总是写回、CLI 仅场景存在时写回的差异）；任务 2.2 CLI 的 cmdUse/cmdAdd/cmdRemove 与桌面端的 setScene/addSkillApi/removeSkillApi 改为调用服务层；runSync 拆出 renderSync，useScene 的 afterSave 保证“已切换”提示仍在同步之前输出。`npm run build` 通过，`npm test` 为 84 通过、2 跳过，CLI 基线 29 条与 out/ 逐字节一致，--noUnusedLocals 下新增与改动文件无告警。未提交，等待用户确认后进入 C3。
+- `2026-12-08T08:00:27Z` 任务段 3 阶段 4 检查点 C3：任务 3.1 新增 `src/service/harness.ts`（useHarness 逐步回调 onStep，保持 保存配置 → 同步 → MCP → 模型 的顺序；restoreHarness 返回 restoredFiles 分组、restored、projectionFiles；harnessTargets 移入服务层）；任务 3.2 CLI 的 cmdHarnessUse/cmdHarnessRestore 与桌面端的 harnessUseApi/harnessRestore 改为调用服务层，按 D3 渲染（缺场景提示只在 CLI；恢复提示 CLI 与桌面端各自保留）。I-001 复现位于 src/index.ts 的 cmdHarnessRestore（forEach(log)，带注释）。`npm run build` 通过，`npm test` 为 84 通过、2 跳过，CLI 基线 29 条与 out/ 逐字节一致。未提交，等待用户确认后进入 C4。
+- `2026-12-08T08:49:34Z` 任务段 3 阶段 4 检查点 C4：任务 4.1 新增 `src/service/mcp.ts`（hasDefinition、addDefinition、removeDefinition，只读写配置）；任务 4.2 CLI 的 cmdMcpAdd/cmdMcpRemove 与桌面端的 mcpAddApi、mcpRemove 改为调用服务层。CLI 保持先查重名再校验参数的顺序；mcpAdd 重复名的桌面端返回结构保持 { ok: true, data: { error } }（C0）。`npm run build` 通过，`npm test` 为 84 通过、2 跳过，CLI 基线 29 条与 out/ 逐字节一致。未提交，等待用户确认后进入 C5。
+- `2026-12-08T08:59:06Z` 任务段 3 阶段 4 检查点 C5（进行中）：任务 5.1 核对验收条件 4 的 grep 无结果，服务层不依赖入口，辅助函数无重复，--noUnusedLocals 下改动文件无告警，未发现需删除的代码。新增 verification.md：验收条件 1–4 已有证据（build 0、测试 84/2、基线 29 条逐文件无差异、grep 无结果），验收条件 5 待用户桌面端走查（任务 5.2）。待走查结果记入 verification.md 后，任务 5.2、5.3 再勾选并提交。
+- `2026-12-08T09:10:02Z` 任务段 3 阶段 4 检查点 C5（进行中）：验收条件 1–4 有证据（见 verification.md）。新增 IPC 层走查：evidence/walkthrough-ipc.mjs 在临时 HOME 中对重构前（ecac092 构建）与当前构建各跑 29 步 dispatch 并做文件快照，两份输出逐字节一致。界面走查（任务 5.2）待用户在本机完成，之后勾选 5.2、5.3 并提交。
+- `2026-12-09T01:40:12Z` 任务段 3 检查点 C5（暂停）：桌面端走查发现 preload 以 ESM 输出导致 window.api 未定义（I-004），已单独提交 d9f6049 修复；又发现桌面端不识别 Agent（I-005，范围外）。沙箱走查脚本 evidence/launch-sandbox.mjs 已就绪。用户决定先做 Agent 识别，5.2、5.3 保持未勾选，待 Agent 识别任务后用沙箱完成 5b。
+- 过程记录：第一次运行 `api-harness-characterization` 时，一个依赖“当前目录项目根”的用例把 `.skills.toml`、`.skills.lock`、`.workbuddy/` 写进了仓库根目录。已删除这些文件，并移除该用例。以后特征测试不得依赖 `findProjectRoot()` 的回退。
+
+## 执行段 4
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：桌面端识别已安装的 Agent，启动时按“显式指定 > 记住的选择 > 第一个已安装 > workbuddy”确定 Agent，并在概览页选择、记住（来源：I-005）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/desktop-agent-detection/`；问题 I-005
+- 任务等级（L0–L4）：L3（proposal.md 中给出依据）
+- 开始时间：2026-12-09T01:41:15Z
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S4-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围、验收条件与假设 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-agent-detection/proposal.md`、`change.yaml` | 用户确认后提交，进入阶段 2（设计） |
+| S4-2 | 2. 方案 | design.md：模块边界、启动顺序、接口、检查点；L3 工程评审 | 主执行者；评审用独立子 agent | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-agent-detection/design.md`；评审问题已合并进设计 | 进入阶段 3 |
+| S4-3 | 3. 规格与任务 | delta 规格 desktop-agent-selection；tasks.md（C1 至 C5） | 主执行者 | 已完成 | `.viberigor/changes/desktop-agent-detection/specs/desktop-agent-selection/spec.md`、`tasks.md` | 进入阶段 4（C1） |
+
+### 事件历史
+
+- `2026-12-09T01:41:15Z` S4-1：开始前工作区已按用户选择分开提交（preload 修复 d9f6049；记录、I-004/I-005、证据 fb04079），工作区干净。proposal.md 写成：新增能力 `desktop-agent-selection`，L3；列出 4 条假设（仅桌面端、已安装的判断方式、切换靠重启、多个已安装时的默认顺序）。等待用户确认。
+
+- `2026-12-09T02:32:06Z` S4-2：design.md 写成。独立评审（子 agent，只提问题）给出 5 项必须解决、7 项建议解决，已在设计中处理：重启后环境变量被继承导致选择自锁，改用标记变量 SKILLS_AGENT_BY_APP（D2）；agents.ts 的依赖闭包只能是 profiles.ts 与 Node 内置，并有测试（D1）；未设置启动结果时的回退放在 api.ts，agents.ts 不读 Agent 常量（D1、D3）；agents[].current 按规范名比较，未知名追加条目（D3）；重启与退出的竞态用 restarting 标志处理（D7）；detected 不写入选择文件、随目录漂移为预期行为（Compatibility）。等待用户确认。
+
+- `2026-12-09T02:50:29Z` S4-3：spec.md 写成（5 项需求、15 个场景，对应提案验收 1 到 5）；tasks.md 写成（5 组 18 个任务，对应检查点 C1 至 C5，C5 含补做重构任务的 5b 走查）。门禁自查：每个任务有 Files 与 Verify，依赖都在前，无循环，design.md 无会改变实现的未决问题。等待用户确认。
+
+- `2026-12-09T03:35:09Z` S4-4 C1：profiles.ts 新增 builtinAgentNames；新增 src/service/agents.ts（explicitAgent、isInstalled、listAgents、读写选择、resolveStartupAgent、单例状态）及三个测试文件。验证：build 通过；npm test 116 通过、2 跳过（跳过数不变）；CLI 基线 29 条无差异；边界测试经故意引入 agent.js 的负向检查确认有效。tasks.md 1.1 至 1.5 已勾选。待用户确认并提交。
+
+- `2026-12-09T04:02:41Z` S4-5 C2：api.ts 的 getAgents 新增 source 与 agents（current、profiles 不变），新增 setAgent（规范名、显式来源拒绝、等于当前不写、写入返回 restart）；agents.ts 导出 orderedProfiles。新增 test/api-agents.test.ts（12 条）。验证：build 通过；npm test 128 通过、2 跳过；两个 api 特征测试文件未改动且通过；CLI 基线 29 条无差异。tasks.md 2.1 至 2.3 已勾选。待用户确认并提交。
+
+- `2026-12-09T04:10:04Z` S4-6 C3：main.ts 改为先确定 Agent（选择文件、resolveStartupAgent、非显式时写 SKILLS_AGENT 与 SKILLS_AGENT_BY_APP）再动态 import api.js；setAgent 成功后 100ms 重启，restarting 期间 window-all-closed 不退出。新增 evidence/probe-startup.mjs，真实启动 Electron（--remote-debugging-port 与 --user-data-dir，四个环境变量全部指向临时目录），7 个情形全部通过，含端到端的切换重启与重启后再次切换（输出见 evidence/probe-startup.txt）；探针结束后无残留进程与临时目录。build 通过；npm test 128 通过、2 跳过；CLI 基线 29 条无差异。待用户确认并提交。
+
+- `2026-12-09T04:56:27Z` S4-7 C4：public/ui.js 概览页新增 Agent 区块（来源标签、下拉框、切换并重启、确认框、确认后禁用全部操作、显式指定禁用并说明、getAgents 失败降级）。静态对照 4 个场景记入 verification.md；probe-startup.mjs 增加 (f)(g) 两个界面情形，真实 Electron 渲染通过，共 9 个情形全部通过。4.3 沙箱走查待用户参与。
+
+- `2026-12-09T05:37:54Z` S4-8 C4 走查：用户答复“走查完成，可以的”，未给逐项结果；走查后沙箱里没有 agent-choice.json，界面点击切换这一条没有人工证据，由探针 (e) 覆盖，缺口如实写入 verification.md。用户反馈界面观感差，记为 I-006，已另起会话重做。沙箱临时目录已删除。待用户确认并提交。
+
+## 执行段 5
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：桌面端界面整体重做（浅色与深色两套主题跟随系统），IPC 与功能不变（来源：I-006）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/desktop-ui-redesign/`；问题 I-006
+- 任务等级（L0–L4）：L2（proposal.md 中给出依据）
+- 开始时间：2026-12-09
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true） | 进入阶段 2（设计） |
+| S5-2 | 2. 方案 | design.md：主题变量、外壳、组件、六页版式、验证方式 | 主执行者；依 frontend-design、vr-frontend-ui-engineering 的思路 | 已完成（用户确认，5c9cd84） | `.viberigor/changes/desktop-ui-redesign/design.md`；L2 不做工程评审 | 进入阶段 3 |
+| S5-3 | 3. 规格与任务 | tasks.md：6 组 11 个任务；skip_specs，无规格变更 | 主执行者；依 vr-planning-and-task-breakdown | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/tasks.md` | 进入阶段 4 |
+| S5-4 | 4. 开发 | tasks.md 11 个任务全部完成 | vr-incremental-implementation | 已完成 | 提交 5675e12、483dc5f、efe625d、0eb320b、800b4fb、d0ebfba；验证见 verification.md | 进入阶段 5 |
+| S5-5 | 5. 回归与审查 | 规格一致性、六类验证、独立审查、QA | 独立子 agent 审查 | 已完成（用户确认进入审查） | 审查 1 条有效意见已修（ece18ad）；build 通过，139 通过、2 跳过；30 步走查与基准一致 | 进入阶段 6 |
+| S5-6 | 6. 交付 | 无规格同步（skip_specs）；变更说明；回写 I-006、I-007；用户决定不推送不开 PR | vr-issue-capture | 已完成 | verification.md 的交付一节；issues.md 两条已回写 | 进入阶段 7 |
+| S5-7 | 7. 沉淀与归档 | knowledge.md；需求目录归档 | vr-spec-archive | 已完成 | `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/` | 段 5 关闭 |
+
+### 事件历史
+
+- `2026-12-09` S5-1：向用户展示概览页三个方向的设计稿截图，用户选择 A 浅色清爽 + B 精致深色、跟随系统明暗，并同意 L2 范围与验收条件。写成 proposal.md。阶段 4 开始前须确认 `desktop-agent-detection` 的 4.3 走查已结束并提交（该任务刚改过 `public/ui.js`），此前本任务只写文档。
+
+- `2026-12-09T05:41:13Z` S4-9 C5：5.1 全量回归通过（build；128 通过、2 跳过；CLI 基线 29 条无差异；特征测试未改；I-001 复现在），验收 1、2、3、5、6 通过，4 部分通过（自动化覆盖，缺人工点击证据），写入 verification.md。5.2：用户只答复“走查完成，可以的”，没有 5b 各页的逐项结果，因此不勾选 extract-shared-service 的 5.2，也不改其 verification.md。待用户确认并提交。
+- `2026-12-09` S5-2：design.md 写成，等待用户确认。设计中发现现有模板的内联 `style` 属性与 CSP 冲突（阶段 4 实测确认），重做时全部改 class；设计稿的 `--muted` 对比度不足，已加深；不加设计稿里的“技能数”卡与页面副标题，避免新增数据与文案。工作区另有 Agent 识别任务的 `src/` 未提交改动，本任务未触碰。
+- `2026-12-09` S5-2：用户确认设计。S5-3：tasks.md 写成。与设计预告相比顺序调整：走查脚本与改动前基准排在最前（必须在界面改动前采集），其后依次是主题外壳、概览初始化、技能 MCP 诊断、Harness、改后走查。Agent 识别任务已通知 `public/` 可用（a73d233）；阶段 4 开始前核对工作区里 `src/` 的未提交改动不涉及 `public/`。门禁自查：每个任务有 Files 与 Verify，依赖都在前，无循环，设计无未决问题。等待用户确认。
+
+- `2026-12-09T06:08:59Z` S5：阶段 5 完成待确认。规格一致性：1 个 CRITICAL（任务 5.2）按用户决定移出本变更，2 个 WARNING 已修。独立审查 6 条意见全部核实属实并已修（ui.js 恢复控件、--agent 空值解析对齐、自定义名大小写、main.ts 闭包测试、根目录与大小写检测、重启中拒绝 setAgent），7 条存疑项按理由不处理，另记 I-007。回归：build 通过；139 通过、2 跳过；CLI 基线 29 条无差异；探针 9 个情形通过。未覆盖：界面点击交互无人工证据。未解决：疑 2（固定当前 Agent 需切走再切回）待用户决定。
+
+- `2026-12-09T06:27:18Z` S6：规格同步完成（.viberigor/specs/desktop-agent-selection/spec.md，5 项需求、21 个场景；同步前按阶段 5 实际交付修订 delta 两处）；变更说明与交付一节写入 verification.md；I-005 标为已修复。推送、PR、合并、发布均未做，等用户当次同意；本地 main 领先 origin/main 33 个提交，含其他任务与界面重做会话的提交。待用户确认提交本阶段文档。
+
+- `2026-12-09T06:37:56Z` S7：knowledge.md 写成（预防项 5 条，待用户审核后决定是否写进项目规则）；用户决定暂不推送，交付一节记为未做；变更已归档到 .viberigor/changes/archive/2026-12-09-desktop-agent-detection/。段 4 完成。待用户确认提交。
+
+- `2026-12-09` 段 5（桌面端界面重做）阶段 5 至 7 完成：独立审查 1 条有效意见（`.field.wide` 被同特异性规则覆盖）已修并复测；I-006 与 I-007 已回写为已修复；knowledge.md 写成，预防项 4 条待用户审核后决定是否写进项目规则；用户决定不推送不开 PR，交付记为未做；变更已归档到 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/`，证据脚本的仓库根层数已随归档加一层并复测通过。段 5 关闭。
+
+- `2026-12-09` 经验沉淀：用户审核通过 desktop-ui-redesign 的 4 条预防项，写进 `.viberigor/rules/project.md` 的“验证”一节（界面改动的沙箱走查与比对行、4 条约束），manifest 重登记该文件哈希（改前哈希与登记值一致）。
+
+## 执行段 6
+
+- 类型：任务（需求梳理，不改代码）
+- 目标与范围：梳理桌面端六页与 CLI 的作用、需求与缺陷；与用户逐条对齐 CLI 现状与设计；产出四个变更提案
+- 关联需求或任务编号、需求目录：`.viberigor/changes/agent-adapter-sdk/`、`registry-foundation/`、`scene-model/`、`desktop-ui-v2/`
+- 任务等级：L4（agent-adapter-sdk、scene-model）、L3（registry-foundation、desktop-ui-v2），依据见各 proposal.md
+- 开始时间：2026-12-09
+
+### 事件历史
+
+- `2026-12-09` S6-1：沙箱走查六页（走查中发现：诊断页字段不匹配渲染空白；空名称创建 harness 写坏 config.toml 且界面静默卡死；添加不存在技能仍提示成功；MCP 重名提示已添加）。用户认为 CLI 与桌面端都与其设计不一致，要求先对齐设计，桌面端为 CLI 的可视化，形态为进程内 SDK。
+- `2026-12-09` S6-1：与用户逐条对齐：概念模型（注册表、视图、场景 = 工作台）、命令行为（B1 至 B14）、cc-switch 对照（链接策略加 junction、技能生命周期、跨 Agent 总览；场景与项目级为本项目独有）、首版范围（Windows；Claude Code、Codex、CodeBuddy）。harness 与场景合并，场景含技能、MCP、模型档位、指令文件、知识库、环境变量，作用于全部检测到的 Agent，支持全局与项目范围。完整结论在四个提案的 source/ 与 proposal.md 里。
+- `2026-12-09` S6-1：四个提案的 proposal.md 与 change.yaml 写成（未写 design、规格、任务）。依赖顺序：agent-adapter-sdk → registry-foundation 与 scene-model → desktop-ui-v2。已通知 I-006 会话功能范围将变（用户同意）。未提交，待用户确认提案；确认后各提案按阶段 2 起逐个推进。

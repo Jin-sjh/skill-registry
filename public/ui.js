@@ -19,7 +19,20 @@ async function call(method, params = {}) {
 }
 
 function flash(text, cls) {
-  state.pendingLog = `<span class="${cls || 'o'}">${esc(text)}</span>`;
+  state.pendingLog = `<div class="log flash"><span class="${cls || 'o'}">${esc(text)}</span></div>`;
+}
+
+// 导航图标：内联 SVG（stroke 取当前文字色），不引用外部资源。
+const ICONS = {
+  overview: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  init: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/>',
+  skills: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  harness: '<path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/>',
+  mcp: '<path d="M9 3v5"/><path d="M15 3v5"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v3"/>',
+  doctor: '<path d="M3 12h4l3 8 4-16 3 8h4"/>',
+};
+function icon(name) {
+  return `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 }
 
 function logLines(lines, cls) {
@@ -29,17 +42,19 @@ function logLines(lines, cls) {
 // ---------- 视图 -----------
 
 async function viewOverview() {
-  const [st, ag] = await Promise.all([call('getState'), call('getAgents')]);
+  // getAgents 失败不影响其余内容：Agent 区块降级为只显示当前 Agent。
+  const [st, ag] = await Promise.all([call('getState'), call('getAgents').catch(() => null)]);
   const d = st.data;
+  const agentInfo = ag && ag.ok && ag.data && Array.isArray(ag.data.agents) ? ag.data : null;
   const sceneOpts = d.scenes.map((s) => `<option ${s === d.activeScene ? 'selected' : ''}>${esc(s)}</option>`).join('');
   const modeOpts = ['lenient', 'strict'].map((m) => `<option ${m === d.mode ? 'selected' : ''}>${esc(m)}</option>`).join('');
   const linkOpts = ['symlink', 'copy'].map((m) => `<option ${m === d.link ? 'selected' : ''}>${esc(m)}</option>`).join('');
   return `
     <h2 class="panel-h">概览</h2>
     <div class="cards">
-      <div class="card"><div class="k">当前 Agent</div><div class="v">${esc(d.agent)}</div></div>
+      <div class="card"><div class="k">当前 Agent</div><div class="v">${esc(d.agent)}</div>${agentInfo ? `<div class="k">${esc(SOURCE_LABELS[agentInfo.source] || '')}</div>` : ''}</div>
       <div class="card"><div class="k">当前场景</div><div class="v">${esc(d.activeScene)}</div></div>
-      <div class="card"><div class="k">激活 Harness</div><div class="v">${d.activeHarness || '（无）'}</div></div>
+      <div class="card"><div class="k">激活 Harness</div><div class="v">${d.activeHarness ? esc(d.activeHarness) : '（无）'}</div></div>
       <div class="card"><div class="k">项目目录</div><div class="v">${d.projectRoot ? esc(d.projectRoot) : '（未检测到）'}</div></div>
       <div class="card"><div class="k">场景数</div><div class="v">${d.scenes.length}</div></div>
       <div class="card"><div class="k">Harness 数</div><div class="v">${Object.keys(d.harnesses).length}</div></div>
@@ -48,26 +63,64 @@ async function viewOverview() {
     <div class="section">
       <h3>快捷设置</h3>
       <div class="row">
-        <label class="field">场景<select id="ov_scene">${sceneOpts}</select></label>
-        <button class="btn" data-action="setScene">切换场景</button>
-        <label class="field">模式<select id="ov_mode">${modeOpts}</select></label>
-        <button class="btn" data-action="setMode">设置模式</button>
-        <label class="field">链接<select id="ov_link">${linkOpts}</select></label>
-        <button class="btn" data-action="setLink">设置链接</button>
-        <label class="inline"><input type="checkbox" id="ov_share" ${d.shareRegistry ? 'checked' : ''}/> 共享注册表</label>
-        <button class="btn ghost" data-action="setShare">设置</button>
+        <div class="group">
+          <label class="field">场景<select id="ov_scene">${sceneOpts}</select></label>
+          <button class="btn ghost" data-action="setScene">切换场景</button>
+        </div>
+        <div class="group">
+          <label class="field">模式<select id="ov_mode">${modeOpts}</select></label>
+          <button class="btn ghost" data-action="setMode">设置模式</button>
+        </div>
+        <div class="group">
+          <label class="field">链接<select id="ov_link">${linkOpts}</select></label>
+          <button class="btn ghost" data-action="setLink">设置链接</button>
+        </div>
+        <div class="group">
+          <label class="inline"><input type="checkbox" id="ov_share" ${d.shareRegistry ? 'checked' : ''}/> 共享注册表</label>
+          <button class="btn ghost" data-action="setShare">设置</button>
+        </div>
       </div>
+      ${agentControls(agentInfo)}
     </div>`;
+}
+
+const SOURCE_LABELS = {
+  detected: '已检测到（未固定）',
+  remembered: '你选择的',
+  explicit: '由环境变量或参数指定',
+  default: '默认',
+};
+
+// Agent 切换区：显式指定时禁用并说明原因；没有 agents 列表时不显示。
+function agentControls(info) {
+  if (!info) return '';
+  const locked = info.source === 'explicit';
+  const opts = info.agents
+    .map(
+      (a) =>
+        `<option value="${esc(a.name)}" data-installed="${a.installed ? '1' : '0'}" data-current="${a.current ? '1' : '0'}" ${a.current ? 'selected' : ''}>${esc(a.name)}（${a.installed ? '已检测到' : '未检测到目录'}）</option>`,
+    )
+    .join('');
+  return `
+      <div class="row divided">
+        <div class="group">
+          <label class="field wide">Agent<select id="ov_agent" ${locked ? 'disabled' : ''}>${opts}</select></label>
+          <button class="btn" data-action="setAgent" ${locked ? 'disabled' : ''}>切换并重启</button>
+        </div>
+        ${locked ? '<span class="tip flat">当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。</span>' : ''}
+      </div>`;
 }
 
 async function viewInit() {
   return `
     <h2 class="panel-h">初始化 / 吸入注册表</h2>
     <div class="tip">扫描已安装的技能视图，将含 SKILL.md 的目录吸入统一注册表（真源）。预览模式不改动任何文件。</div>
-    <div class="row">
-      <label class="inline"><input type="checkbox" id="init_apply"/> 应用（不勾=预览）</label>
-      <label class="inline"><input type="checkbox" id="init_proj"/> 仅当前项目</label>
-      <button class="btn" data-action="init">运行</button>
+    <div class="section">
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="init_apply"/> 应用（不勾=预览）</label>
+        <label class="inline"><input type="checkbox" id="init_proj"/> 仅当前项目</label>
+        <button class="btn" data-action="init">运行</button>
+      </div>
     </div>`;
 }
 
@@ -97,14 +150,16 @@ async function viewSkills() {
     <div class="section">
       <h3>添加订阅</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">名称<input id="sk_name" placeholder="name@version"/></label>
+        <label class="field wide">名称<input id="sk_name" placeholder="name@version"/></label>
         <label class="field">场景<select id="sk_scene">${sceneOpts}</select></label>
         <label class="inline"><input type="checkbox" id="sk_proj"/> 项目级</label>
         <button class="btn" data-action="addSkill">添加</button>
       </div>
+    </div>
+    <div class="section">
       <h3>移除订阅</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">名称<input id="rm_name" placeholder="name@version"/></label>
+        <label class="field wide">名称<input id="rm_name" placeholder="name@version"/></label>
         <label class="field">场景<select id="rm_scene">${sceneOpts}</select></label>
         <label class="inline"><input type="checkbox" id="rm_proj"/> 项目级</label>
         <button class="btn danger" data-action="removeSkill">移除</button>
@@ -123,7 +178,7 @@ async function viewSkills() {
     <div class="section">
       <h3>定位与诊断</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">技能名<input id="why_name" placeholder="name"/></label>
+        <label class="field wide">技能名<input id="why_name" placeholder="name"/></label>
         <button class="btn" data-action="why">为何安装</button>
         <button class="btn ghost" data-action="doctor">运行诊断</button>
       </div>
@@ -147,16 +202,25 @@ async function viewHarness() {
       <div class="harness-card">
         <h4>${esc(h.name)} ${h.name === hl.data.active ? '<span class="tag on">激活</span>' : ''}</h4>
         <div class="sub">场景: ${esc(h.scene)} · 模型: ${h.model ? esc(h.model) : '（未设）'} · MCP: ${mcpTags || '（无）'}</div>
-        <div class="row" style="margin-top:10px">
-          <label class="field" style="min-width:150px">场景<select id="hscene_${esc(h.name)}">${sceneOpts}</select></label>
-          <button class="btn ghost" data-action="harnessSetScene" data-name="${esc(h.name)}">设场景</button>
-          <label class="field" style="min-width:150px">模型<input id="hmodel_${esc(h.name)}" value="${h.model ? esc(h.model) : ''}"/></label>
-          <button class="btn ghost" data-action="harnessSetModel" data-name="${esc(h.name)}">设模型</button>
-          <label class="field" style="min-width:150px">加 MCP<select id="hmcp_${esc(h.name)}">${mcpOpts}</select></label>
-          <button class="btn ghost" data-action="harnessAddMcp" data-name="${esc(h.name)}">添加</button>
+        <div class="row">
+          <div class="group">
+            <label class="field">场景<select id="hscene_${esc(h.name)}">${sceneOpts}</select></label>
+            <button class="btn ghost" data-action="harnessSetScene" data-name="${esc(h.name)}">设场景</button>
+          </div>
+          <div class="group">
+            <label class="field">模型<input id="hmodel_${esc(h.name)}" value="${h.model ? esc(h.model) : ''}"/></label>
+            <button class="btn ghost" data-action="harnessSetModel" data-name="${esc(h.name)}">设模型</button>
+          </div>
+          <div class="group">
+            <label class="field">加 MCP<select id="hmcp_${esc(h.name)}">${mcpOpts}</select></label>
+            <button class="btn ghost" data-action="harnessAddMcp" data-name="${esc(h.name)}">添加</button>
+          </div>
+        </div>
+        <div class="actions">
           <label class="inline"><input type="checkbox" id="hdry_${esc(h.name)}"/> dry-run</label>
           <button class="btn" data-action="harnessUse" data-name="${esc(h.name)}">切换</button>
           <button class="btn ghost" data-action="harnessRestore" data-name="${esc(h.name)}">回滚</button>
+          <span class="spacer"></span>
           <button class="btn danger" data-action="harnessRemove" data-name="${esc(h.name)}">删除</button>
         </div>
       </div>`;
@@ -167,14 +231,14 @@ async function viewHarness() {
     <div class="section">
       <h3>新建</h3>
       <div class="row">
-        <label class="field" style="min-width:160px">名称<input id="hn_name"/></label>
+        <label class="field wide">名称<input id="hn_name"/></label>
         <label class="field">场景<select id="hn_scene">${sceneOpts}</select></label>
         <button class="btn" data-action="harnessCreate">创建</button>
       </div>
     </div>
     <div class="section">
       <h3>现有（${harnesses.length}）</h3>
-      ${cards || '<div class="muted">暂无 harness</div>'}
+      ${cards || '<div class="empty muted">暂无 harness</div>'}
     </div>`;
 }
 
@@ -183,7 +247,7 @@ async function viewMcp() {
   const rows = r.data
     .map(
       (m) =>
-        `<tr><td>${esc(m.name)}</td><td><span class="tag">${esc(m.type)}</span></td><td class="sub">${esc(m.detail)}</td><td><button class="btn danger" data-action="mcpRemove" data-name="${esc(m.name)}">删除</button></td></tr>`,
+        `<tr><td>${esc(m.name)}</td><td><span class="tag">${esc(m.type)}</span></td><td class="sub">${esc(m.detail)}</td><td class="end"><button class="btn danger sm" data-action="mcpRemove" data-name="${esc(m.name)}">删除</button></td></tr>`,
     )
     .join('');
   return `
@@ -194,23 +258,17 @@ async function viewMcp() {
     </div>
     <div class="section">
       <h3>新增</h3>
-      <div class="row">
-        <label class="field" style="min-width:160px">名称<input id="m_name"/></label>
+      <div class="form-grid">
+        <label class="field">名称<input id="m_name"/></label>
         <label class="field">类型<select id="m_type"><option value="stdio">stdio</option><option value="remote">remote</option></select></label>
+        <label class="field">command<input id="m_cmd" placeholder="npx"/></label>
+        <label class="field">args（逗号分隔）<input id="m_args" placeholder="-y,@x/y"/></label>
+        <label class="field">env（每行 KEY=VAL）<textarea id="m_env" rows="2"></textarea></label>
+        <label class="field">headers（每行 KEY=VAL）<textarea id="m_headers" rows="2"></textarea></label>
+        <label class="field">url（remote）<input id="m_url"/></label>
+        <label class="field">描述<input id="m_desc"/></label>
       </div>
-      <div class="row">
-        <label class="field" style="min-width:220px">command<input id="m_cmd" placeholder="npx"/></label>
-        <label class="field" style="min-width:220px">args（逗号分隔）<input id="m_args" placeholder="-y,@x/y"/></label>
-      </div>
-      <div class="row">
-        <label class="field" style="min-width:300px">env（每行 KEY=VAL）<textarea id="m_env" rows="2"></textarea></label>
-        <label class="field" style="min-width:300px">headers（每行 KEY=VAL）<textarea id="m_headers" rows="2"></textarea></label>
-      </div>
-      <div class="row">
-        <label class="field" style="min-width:300px">url（remote）<input id="m_url"/></label>
-        <label class="field" style="min-width:220px">描述<input id="m_desc"/></label>
-        <button class="btn" data-action="mcpAdd">添加</button>
-      </div>
+      <div class="actions"><button class="btn" data-action="mcpAdd">添加</button></div>
     </div>`;
 }
 
@@ -219,7 +277,7 @@ async function viewDoctor() {
   const items = (r.data.findings || []).map(
     (f) => `<div class="log"><div class="o">● ${esc(f.label)}</div>${logLines(f.lines)}</div>`,
   ).join('');
-  return `<h2 class="panel-h">诊断</h2>${items || '<div class="muted">无发现</div>'}`;
+  return `<h2 class="panel-h">诊断</h2>${items || '<div class="empty muted">无发现</div>'}`;
 }
 
 const VIEWS = {
@@ -235,7 +293,7 @@ async function render() {
   const panel = document.getElementById('panel');
   let head = '';
   if (state.pendingLog) {
-    head = `<div class="log">${state.pendingLog}</div><div style="height:14px"></div>`;
+    head = state.pendingLog;
     state.pendingLog = null;
   }
   panel.innerHTML = head + (await VIEWS[state.view]());
@@ -271,6 +329,39 @@ async function onAction(e) {
     } else if (a === 'setShare') {
       await call('setShareRegistry', { value: document.getElementById('ov_share').checked });
       flash('已更新共享注册表设置');
+    } else if (a === 'setAgent') {
+      const sel = document.getElementById('ov_agent');
+      const target = sel.value;
+      if (sel.selectedOptions[0]?.dataset.current === '1') {
+        flash('已是当前 Agent，无需切换');
+      } else {
+        const installed = sel.selectedOptions[0]?.dataset.installed === '1';
+        let msg = `切换到 ${target} 并重启应用？
+不同 Agent 的技能与配置数据相互独立，切换后看到的是 ${target} 自己的数据。`;
+        if (!installed) msg += `
+
+注意：未检测到 ${target} 的目录，切换后可能是一份空白数据。`;
+        if (!confirm(msg)) return;
+        // 确认后立即禁用页面上的所有操作（含导航与项目目录），避免重启过程中的误操作；
+        // 没有重启（出错、无需切换）时再恢复，因为导航和项目目录不在会被重绘的面板里。
+        const locked = [...document.querySelectorAll('button, select, input')].filter((el) => !el.disabled);
+        locked.forEach((el) => { el.disabled = true; });
+        const tip = document.createElement('div');
+        tip.className = 'tip';
+        tip.textContent = '正在重启应用，请稍候…';
+        document.getElementById('panel').prepend(tip);
+        const unlock = () => { locked.forEach((el) => { el.disabled = false; }); tip.remove(); };
+        let r;
+        try {
+          r = await call('setAgent', { name: target });
+        } catch (err) {
+          unlock();
+          throw err;
+        }
+        if (r.ok && r.data && r.data.restart) return; // 保持禁用，等待应用重启
+        unlock();
+        flash(r.ok ? '已是当前 Agent，无需切换' : `错误: ${r.error}`, r.ok ? 'o' : 'e');
+      }
     } else if (a === 'init') {
       const r = await call('init', { apply: document.getElementById('init_apply').checked, projectOnly: document.getElementById('init_proj').checked });
       flash('初始化完成，见下方日志');
@@ -378,7 +469,7 @@ function init() {
     ['doctor', '诊断'],
   ];
   const nav = document.getElementById('nav');
-  nav.innerHTML = navItems.map(([v, l]) => `<button data-view="${v}">${l}</button>`).join('');
+  nav.innerHTML = navItems.map(([v, l]) => `<button data-view="${v}">${icon(v)}<span>${l}</span></button>`).join('');
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
     if (!b) return;

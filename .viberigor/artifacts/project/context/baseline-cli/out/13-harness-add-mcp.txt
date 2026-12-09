@@ -1,0 +1,2 @@
+harness dev 已加入 MCP server demo-search（下次 harness use 生效）
+exit=0

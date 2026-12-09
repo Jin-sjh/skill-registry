@@ -1,0 +1,3 @@
+active_harness: dev
+* dev: scene=work  mcp=[demo-search]  model=-
+exit=0

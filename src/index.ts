@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
 import {
   CONFIG_PATH,
-  LOCK_PATH,
   VIEW_DIR,
   activeGlobalEnabled,
   activeProjectEnabled,
@@ -12,7 +11,6 @@ import {
   loadConfig,
   loadProjectConfig,
   projectConfigPath,
-  projectLockPath,
   projectViewDir,
   resolveRegistryDir,
   saveConfig,
@@ -27,14 +25,16 @@ import {
 } from './registry.js';
 import { allProfiles } from './profiles.js';
 import { resolveContext } from './resolver.js';
-import { backupView, materialize, restoreView } from './materialize.js';
-import { writeLock, readHarnessLock } from './lock.js';
-import { hashSkillDir } from './crypto.js';
 import { doctor } from './doctor.js';
-import { harnessRestore, projectMcp, projectModel } from './harness.js';
+import { syncScene } from './service/sync.js';
+import type { SyncOptions, SyncResult } from './service/sync.js';
+import { addGlobal, addProject, removeGlobal, removeProject, useScene } from './service/subscriptions.js';
+import { hasProjectConfig } from './service/context.js';
+import { restoreHarness, useHarness } from './service/harness.js';
+import { addDefinition, hasDefinition, removeDefinition } from './service/mcp.js';
+import type { HarnessStep } from './service/harness.js';
 import type { ProjectResult } from './harness.js';
-import type { AgentProfile } from './profiles.js';
-import type { MCPDefinition, ResolvedSkill } from './types.js';
+import type { MCPDefinition } from './types.js';
 
 function log(...args: unknown[]): void {
   console.log(...args);
@@ -48,114 +48,37 @@ function firstPositional(flags: string[]): string | undefined {
   return flags.find((flag) => !flag.startsWith('--'));
 }
 
-function hasProjectConfig(root: string | undefined): root is string {
-  return Boolean(root && existsSync(projectConfigPath(root)));
+// 视图同步：业务逻辑在 service/sync.ts，这里只负责输出。
+function runSync(opts: SyncOptions): void {
+  renderSync(syncScene(opts, { root: findProjectRoot() }));
 }
 
-function lockEntries(skills: ResolvedSkill[], scene: string) {
-  return skills.map((skill) => ({
-    name: skill.name,
-    version: skill.version,
-    hash: hashSkillDir(skill.dir),
-    scene,
-    scope: skill.scope,
-    sourceConfig: skill.sourceConfig,
-  }));
-}
-
-function syncView(
-  skills: ResolvedSkill[],
-  viewDir: string,
-  link: 'symlink' | 'copy',
-  prune: boolean,
-  dryRun: boolean,
-  label: string,
-): void {
-  if (!dryRun) {
-    const backup = backupView(viewDir);
-    if (backup) log(`已备份${label}视图 ->`, backup);
-  }
-  for (const action of materialize(skills, link, prune, dryRun, viewDir, AGENT_PROFILE.skillMarker, AGENT_PROFILE.linkStyle)) {
-    log(action);
-  }
-}
-
-function runSync(opts: {
-  prune: boolean;
-  dryRun: boolean;
-  globalOnly?: boolean;
-  projectOnly?: boolean;
-  restore?: string;
-}): void {
-  if (opts.restore) {
-    const root = findProjectRoot();
-    const target = opts.projectOnly && root ? projectViewDir(root) : VIEW_DIR;
-    restoreView(opts.restore, target).forEach(log);
+function renderSync(result: SyncResult): void {
+  if (result.restore) {
+    // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
+    result.restore.lines.forEach(log);
     return;
   }
-
-  const cfg = loadConfig();
-  const root = findProjectRoot();
-  const shouldGlobal = !opts.projectOnly;
-  const shouldProject = !opts.globalOnly && hasProjectConfig(root);
-
-  if (opts.projectOnly && !hasProjectConfig(root)) {
+  if (result.missingProjectConfig) {
     err('当前目录未找到 .skills.toml，无法同步项目视图。');
     return;
   }
-
-  const projectCfg = root ? loadProjectConfig(root) : undefined;
-  const context = resolveContext(
-    activeGlobalEnabled(cfg),
-    root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
-    cfg.mode,
-    undefined,
-    {
-      global: CONFIG_PATH,
-      project: root ? projectConfigPath(root) : undefined,
-    },
-  );
-
-  context.warnings.forEach((warning) => log('⚠️', warning));
-  if (context.errors.length) {
-    context.errors.forEach((error) => err('❌', error));
+  result.warnings.forEach((warning) => log('⚠️', warning));
+  if (result.blocked) {
+    result.errors.forEach((error) => err('❌', error));
     err('存在错误，未物化任何视图。');
     return;
   }
-
-  if (shouldGlobal) {
-    syncView(context.globalSkills, VIEW_DIR, cfg.link, opts.prune, opts.dryRun, '全局');
-    if (!opts.dryRun) {
-      writeLock(
-        lockEntries(context.globalSkills, cfg.active_scene),
-        cfg.active_scene,
-        cfg.mode,
-        LOCK_PATH,
-        'global',
-      );
-    }
+  for (const entry of result.logs) {
+    if (Array.isArray(entry)) log(entry[0], entry[1]);
+    else log(entry);
   }
-
-  if (shouldProject && root && projectCfg) {
-    const view = projectViewDir(root);
-    syncView(context.projectSkills, view, cfg.link, opts.prune, opts.dryRun, '项目');
-    if (!opts.dryRun) {
-      writeLock(
-        lockEntries(context.projectSkills, cfg.active_scene),
-        cfg.active_scene,
-        cfg.mode,
-        projectLockPath(root),
-        'project',
-        root,
-      );
-    }
-  }
-
-  if (!opts.dryRun) {
+  if (result.summary && !result.summary.dryRun) {
+    const s = result.summary;
     log(
-      `✓ 已同步场景 ${cfg.active_scene}` +
-        (shouldGlobal ? `：全局 ${context.globalSkills.length} 个` : '') +
-        (shouldProject ? `，项目 ${context.projectSkills.length} 个` : ''),
+      `✓ 已同步场景 ${s.scene}` +
+        (s.globalCount !== undefined ? `：全局 ${s.globalCount} 个` : '') +
+        (s.projectCount !== undefined ? `，项目 ${s.projectCount} 个` : ''),
     );
   }
 }
@@ -212,12 +135,8 @@ function cmdUse(scene: string | undefined): void {
     err('用法: skills use <scene>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  cfg.active_scene = scene;
-  saveConfig(cfg);
-  log('已切换到统一场景', scene);
-  runSync({ prune: false, dryRun: false });
+  const result = useScene(scene, { root: findProjectRoot() }, { afterSave: () => log('已切换到统一场景', scene) });
+  renderSync(result);
 }
 
 function cmdAdd(name: string | undefined, flags: string[]): void {
@@ -235,20 +154,14 @@ function cmdAdd(name: string | undefined, flags: string[]): void {
   }
 
   if (project && root) {
-    const cfg = loadProjectConfig(root);
-    if (!cfg.scenes[scene]) cfg.scenes[scene] = { project: [] };
-    if (!cfg.scenes[scene].project.includes(name)) cfg.scenes[scene].project.push(name);
-    saveProjectConfig(root, cfg);
-    log(`已添加 ${name} 到项目场景 ${scene}`);
+    addProject(root, name, scene);
+    log('已添加 ' + name + ' 到项目场景 ' + scene);
     runSync({ prune: false, dryRun: false, projectOnly: true });
     return;
   }
 
-  const cfg = loadConfig();
-  if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
-  if (!cfg.scenes[scene].global.includes(name)) cfg.scenes[scene].global.push(name);
-  saveConfig(cfg);
-  log(`已添加 ${name} 到全局场景 ${scene}`);
+  addGlobal(name, scene);
+  log('已添加 ' + name + ' 到全局场景 ' + scene);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
 
@@ -267,22 +180,14 @@ function cmdRemove(name: string | undefined, flags: string[]): void {
   }
 
   if (project && root) {
-    const cfg = loadProjectConfig(root);
-    if (cfg.scenes[scene]) {
-      cfg.scenes[scene].project = cfg.scenes[scene].project.filter((item) => item !== name);
-      saveProjectConfig(root, cfg);
-    }
-    log(`已从项目场景 ${scene} 移除 ${name}`);
+    removeProject(root, name, scene);
+    log('已从项目场景 ' + scene + ' 移除 ' + name);
     runSync({ prune: false, dryRun: false, projectOnly: true });
     return;
   }
 
-  const cfg = loadConfig();
-  if (cfg.scenes[scene]) {
-    cfg.scenes[scene].global = cfg.scenes[scene].global.filter((item) => item !== name);
-    saveConfig(cfg);
-  }
-  log(`已从全局场景 ${scene} 移除 ${name}`);
+  removeGlobal(name, scene);
+  log('已从全局场景 ' + scene + ' 移除 ' + name);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
 
@@ -385,21 +290,28 @@ function flagVal(args: string[], flag: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-// 计算 harness 投影目标路径：项目级（有 .skills.toml 的项目根）优先，否则用户级。
-function harnessTargets(profile: AgentProfile, root?: string): { mcpTarget?: string; modelTarget?: string } {
-  const project = Boolean(root && hasProjectConfig(root));
-  const mcpTarget = profile.mcpConfigPaths
-    ? project
-      ? join(root!, profile.mcpConfigPaths.project)
-      : profile.mcpConfigPaths.user
-    : undefined;
-  const mc = profile.modelConfig;
-  const modelTarget = mc && mc.kind === 'file'
-    ? project && mc.path
-      ? join(root!, mc.path)
-      : mc.filePath
-    : undefined;
-  return { mcpTarget, modelTarget };
+function renderHarnessStep(step: HarnessStep): void {
+  switch (step.kind) {
+    case 'scene':
+      if (step.dryRun) {
+        log(`[dry-run] 将切换到场景 ${step.scene}（harness ${step.harness}）`);
+      } else if (step.sceneMissing) {
+        log(`⚠️  harness ${step.harness} 引用的场景 ${step.scene} 不存在，技能视图保持现状`);
+      } else {
+        log(`已切换到统一场景 ${step.scene}（harness ${step.harness}）`);
+      }
+      return;
+    case 'sync':
+      renderSync(step.result);
+      return;
+    case 'mcp-skipped':
+      log(`⚠️  agent ${step.agent} 未配置 MCP 投影路径，跳过 MCP 投影`);
+      return;
+    case 'mcp':
+    case 'model':
+      outputResult(step.result);
+      return;
+  }
 }
 
 function cmdHarnessUse(name: string | undefined, args: string[]): void {
@@ -408,56 +320,17 @@ function cmdHarnessUse(name: string | undefined, args: string[]): void {
     return;
   }
   const dryRun = args.includes('--dry-run');
-  const cfg = loadConfig();
-  const harness = cfg.harnesses?.[name];
-  if (!harness) {
+  const result = useHarness(name, { root: findProjectRoot() }, { dryRun, onStep: renderHarnessStep });
+  if (result.status === 'missing') {
     err(`harness ${name} 不存在。可用 skills harness list 查看，skills harness add <name> 创建。`);
     return;
   }
 
-  // 1) 切 scene（技能视图沿用现有 sync，prune=false 语义不变）
-  if (dryRun) {
-    log(`[dry-run] 将切换到场景 ${harness.scene}（harness ${name}）`);
-  } else if (cfg.scenes[harness.scene]) {
-    cfg.active_scene = harness.scene;
-    cfg.active_harness = name;
-    saveConfig(cfg);
-    log(`已切换到统一场景 ${harness.scene}（harness ${name}）`);
-  } else {
-    cfg.active_harness = name;
-    saveConfig(cfg);
-    log(`⚠️  harness ${name} 引用的场景 ${harness.scene} 不存在，技能视图保持现状`);
-  }
-  runSync({ prune: false, dryRun });
-
-  // 2) MCP 投影
-  const profile = AGENT_PROFILE;
-  const { mcpTarget, modelTarget } = harnessTargets(profile, findProjectRoot());
-  if (harness.mcp.length) {
-    if (mcpTarget) {
-      outputResult(projectMcp({
-        name,
-        definitions: cfg.mcp ?? {},
-        enabled: harness.mcp,
-        profile,
-        target: mcpTarget,
-        dryRun,
-      }));
-    } else {
-      log(`⚠️  agent ${profile.name} 未配置 MCP 投影路径，跳过 MCP 投影`);
-    }
-  }
-
-  // 3) 模型投影
-  if (harness.model) {
-    outputResult(projectModel({ name, model: harness.model, profile, target: modelTarget, dryRun }));
-  }
-
-  // 4) 生效提示
+  // 生效提示
   if (!dryRun) {
-    if (profile.name === 'codebuddy' || profile.name === 'workbuddy') {
+    if (AGENT_PROFILE.name === 'codebuddy' || AGENT_PROFILE.name === 'workbuddy') {
       log('提示：CodeBuddy models.json 变更约 1 秒后热重载；.mcp.json 变更后建议重启会话确认生效。');
-    } else if (profile.name === 'claude-code') {
+    } else if (AGENT_PROFILE.name === 'claude-code') {
       log('提示：Claude Code settings.json 变更后需重启会话或运行 /doctor 确认。');
     }
   }
@@ -595,30 +468,21 @@ function cmdHarnessRestore(name: string | undefined): void {
     err('用法: skills harness restore <name>');
     return;
   }
-  let lock: ReturnType<typeof readHarnessLock>;
-  try {
-    lock = readHarnessLock();
-  } catch (e) {
-    err('❌', e instanceof Error ? e.message : String(e));
+  const result = restoreHarness(name);
+  if (result.status === 'lock-error') {
+    err('❌', result.message);
     return;
   }
-  if (!lock || lock.harness !== name) {
+  if (result.status === 'not-found') {
     err(`未找到 harness ${name} 的投影记录。`);
     return;
   }
-  let restored = false;
-  if (lock.mcpBackup && lock.mcpFile) {
-    harnessRestore(lock.mcpBackup, lock.mcpFile).forEach(log);
-    restored = true;
-  }
-  if (lock.modelBackup && lock.modelFile) {
-    harnessRestore(lock.modelBackup, lock.modelFile).forEach(log);
-    restored = true;
-  }
-  if (!restored) {
-    if (lock.mcpFile || lock.modelFile) {
+  // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
+  for (const lines of result.restoredFiles) lines.forEach(log);
+  if (!result.restored) {
+    if (result.projectionFiles.length > 0) {
       log(`harness ${name} 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。`);
-      log(`如需清理，请手动处理: ${[lock.mcpFile, lock.modelFile].filter(Boolean).join(', ')}`);
+      log(`如需清理，请手动处理: ${result.projectionFiles.join(', ')}`);
     } else {
       log(`harness ${name} 没有可恢复的投影备份。`);
     }
@@ -674,9 +538,8 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
     err('       skills mcp add <name> --type remote --url <url>');
     return;
   }
-  const cfg = loadConfig();
-  cfg.mcp = cfg.mcp ?? {};
-  if (cfg.mcp[name]) {
+  // 先查重名，再校验参数（与原实现的错误优先级一致）
+  if (hasDefinition(name)) {
     err(`MCP 定义 ${name} 已存在。`);
     return;
   }
@@ -708,8 +571,11 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
   }
   const desc = flagVal(args, '--description');
   if (desc) def.description = desc;
-  cfg.mcp[name] = def;
-  saveConfig(cfg);
+  const result = addDefinition(def);
+  if (result.status === 'duplicate') {
+    err(`MCP 定义 ${name} 已存在。`);
+    return;
+  }
   log(`已注册 MCP 定义 ${name}（type=${type}）`);
 }
 
@@ -733,13 +599,10 @@ function cmdMcpRemove(name: string | undefined): void {
     err('用法: skills mcp remove <name>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.mcp?.[name]) {
+  if (removeDefinition(name).status === 'missing') {
     err(`MCP 定义 ${name} 不存在。`);
     return;
   }
-  delete cfg.mcp[name];
-  saveConfig(cfg);
   log(`已删除 MCP 定义 ${name}（引用它的 harness 需同步调整）`);
 }
 

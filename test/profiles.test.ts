@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AGENT_NAME, AGENT_PROFILE } from '../src/agent.js';
-import { resolveProfile } from '../src/profiles.js';
+import { builtinAgentNames, resolveProfile } from '../src/profiles.js';
 import { PROJECT_VIEW_NAME, REGISTRY_DIR, SHARED_REGISTRY_DIR, VIEW_DIR, loadConfig, resolveRegistryDir } from '../src/config.js';
 
 const HOME = homedir();
@@ -83,6 +83,13 @@ describe('profiles', () => {
     const codex = resolveProfile('codex');
     expect(codex.mcpConfigPaths).toBeUndefined();
     expect(codex.modelConfig).toBeUndefined();
+  });
+
+  it('builtinAgentNames 返回内置名单且顺序固定，修改返回值不影响内部', () => {
+    const names = builtinAgentNames();
+    expect(names).toEqual(['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'copilot', 'trae']);
+    names.push('x');
+    expect(builtinAgentNames()).not.toContain('x');
   });
 
 });

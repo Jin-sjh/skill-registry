@@ -4,16 +4,19 @@
 
 | 用途 | 命令或路径 |
 |---|---|
-| 安装依赖 | `npm ci`（只需依赖时可加 `--ignore-scripts`，跳过 Electron 的二进制下载） |
+| 安装依赖 | `npm ci`（只需依赖时可加 `--ignore-scripts`，跳过 Electron 的二进制下载）。本机 `npm ci` 尚未重验，已验证的是 `npm install --no-package-lock --ignore-scripts` |
 | 构建与类型检查 | `npm run build`（`tsc` 严格模式，输出 `dist/`） |
 | 测试 | `npm test`（`vitest run`，测试在 `test/`） |
 | Lint | 未配置 |
+| CI | 未配置（仓库内没有 CI 配置） |
+| CLI 行为基线比对 | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>`，脚本内 `HOME_DIR` 需改为本机临时目录 |
 | 开发运行 CLI | `npm run dev -- <参数>`（`tsx src/index.ts`） |
 | 桌面端 | `npm run app:dev`（`electron .`）；`npm run app` 先构建再启动 |
-| 项目概况 | `.viberigor/artifacts/project/context/overview.md`（待前置阶段生成） |
-| 测试基线 | `.viberigor/artifacts/project/context/baseline.md`（待前置阶段生成） |
-| 架构 | `.viberigor/artifacts/project/architecture/architecture.md`（待前置阶段生成） |
-| 术语表 | `.viberigor/artifacts/project/architecture/domain-model.md`（待前置阶段生成） |
+| 项目概况 | `.viberigor/artifacts/project/context/overview.md` |
+| 测试基线 | `.viberigor/artifacts/project/context/baseline.md` |
+| 架构 | `.viberigor/artifacts/project/architecture/architecture.md` |
+| 术语表 | `.viberigor/artifacts/project/architecture/domain-model.md` |
+| 架构决策 | `.viberigor/artifacts/project/architecture/decisions/`（ADR-0001 至 ADR-0005） |
 | 项目规则正文 | `.viberigor/rules/project.md` |
 | PR 模板 | 项目没有 PR 模板，用 `.viberigor/workflow/templates/pr-template.md` |
 

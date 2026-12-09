@@ -1,0 +1,3 @@
+发现 1 个未被当前全局/项目配置引用的版本：
+待移除（安全起见请使用明确清理流程） C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.0.0
+exit=0
