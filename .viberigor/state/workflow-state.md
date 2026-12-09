@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 3（任务：抽取共享服务层，需求目录 `.viberigor/changes/extract-shared-service/`）。段 2（前置阶段）收尾完成后关闭
-- 分支：main（接入前的安装产物提交 9267591；接入产物提交 89f01f9；最新提交 见 `git log`，前置阶段收尾提交号待补记）
-- 当前阶段与步骤：前置阶段已完成（S2-1 679f28b、S2-2 a94834b、S2-3 e6057c0、S2-收尾 待提交）。任务段 3 的 S3-1（提案）已确认，提交 516dc6b；S3-2（设计）未开始，依赖前置阶段基线（已完成）
-- 当前需求及其目录：`.viberigor/changes/extract-shared-service/`（proposal.md、change.yaml）
-- 本任务起点提交与最近一次提交：任务尚未开始编码，起点待阶段 4 第一个任务提交前记录；最近一次提交 516dc6b
-- 阻塞与所需输入：(1) 提案验收条件 3 的 `use <scene> --dry-run` 不存在，需修正提案（待用户确认）；(2) contents 模式复制兜底的取舍是否接受；(3) `~/.claude/skills/grilling` 与项目版 `vr-grilling` 是否停用；(4) 2 个 symlink 用例需在有权限环境验证；(5) 桌面端 setScene 不同步与 CLI use 同步的差异是否统一；(6) 范围外问题 I-001、I-002 是否提交到问题跟踪系统
-- 下一动作：用户确认收尾产物后提交，然后补记收尾提交号；之后进入任务段 3 的阶段 2（设计）
-- 最后更新时间：2026-12-08T03:30:00Z
+- 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
+- 分支：main
+- 当前阶段与步骤：段 4 的 S4-1（需求与分级）已确认；S4-2（方案）未开始
+- 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
+- 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
+- 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
+- 下一动作：进入段 4 的阶段 2（设计）
+- 最后更新时间：2026-12-09T01:41:15Z
 
 ## 安装结果
 
@@ -174,3 +174,22 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-08T09:10:02Z` 任务段 3 阶段 4 检查点 C5（进行中）：验收条件 1–4 有证据（见 verification.md）。新增 IPC 层走查：evidence/walkthrough-ipc.mjs 在临时 HOME 中对重构前（ecac092 构建）与当前构建各跑 29 步 dispatch 并做文件快照，两份输出逐字节一致。界面走查（任务 5.2）待用户在本机完成，之后勾选 5.2、5.3 并提交。
 - `2026-12-09T01:40:12Z` 任务段 3 检查点 C5（暂停）：桌面端走查发现 preload 以 ESM 输出导致 window.api 未定义（I-004），已单独提交 d9f6049 修复；又发现桌面端不识别 Agent（I-005，范围外）。沙箱走查脚本 evidence/launch-sandbox.mjs 已就绪。用户决定先做 Agent 识别，5.2、5.3 保持未勾选，待 Agent 识别任务后用沙箱完成 5b。
 - 过程记录：第一次运行 `api-harness-characterization` 时，一个依赖“当前目录项目根”的用例把 `.skills.toml`、`.skills.lock`、`.workbuddy/` 写进了仓库根目录。已删除这些文件，并移除该用例。以后特征测试不得依赖 `findProjectRoot()` 的回退。
+
+## 执行段 4
+
+- 类型（接入／升级／前置阶段／首版建设／任务）：任务
+- 目标与范围：桌面端识别已安装的 Agent，启动时按“显式指定 > 记住的选择 > 第一个已安装 > workbuddy”确定 Agent，并在概览页选择、记住（来源：I-005）
+- 关联需求或任务编号、需求目录：`.viberigor/changes/desktop-agent-detection/`；问题 I-005
+- 任务等级（L0–L4）：L3（proposal.md 中给出依据）
+- 开始时间：2026-12-09T01:41:15Z
+- 结束时间：
+
+### 步骤表
+
+| 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
+|---|---|---|---|---|---|---|
+| S4-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围、验收条件与假设 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-agent-detection/proposal.md`、`change.yaml` | 用户确认后提交，进入阶段 2（设计） |
+
+### 事件历史
+
+- `2026-12-09T01:41:15Z` S4-1：开始前工作区已按用户选择分开提交（preload 修复 d9f6049；记录、I-004/I-005、证据 fb04079），工作区干净。proposal.md 写成：新增能力 `desktop-agent-selection`，L3；列出 4 条假设（仅桌面端、已安装的判断方式、切换靠重启、多个已安装时的默认顺序）。等待用户确认。
