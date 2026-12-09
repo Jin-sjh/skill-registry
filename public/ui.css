@@ -202,3 +202,8 @@ td.sub { word-break: break-all; }
 
 .row.divided { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .tip.flat { margin: 0; flex: 1 1 260px; }
+
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.btn.sm { min-height: 26px; padding: 2px 10px; font-size: 12px; }
+td.end { text-align: right; width: 1%; white-space: nowrap; }
+.section table:last-child { margin-bottom: 0; }

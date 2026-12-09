@@ -13,6 +13,8 @@
 
 | 3.1、3.2 | `node --check`；`git diff -U0 public/ui.js` 无 `call(` 行增减；改后走查与基准比对 | 30 步一致，24 张截图溢出 0；浅色深色目视检查概览 | Agent 区块保留来源标签、`ov_agent`、`data-installed`、`data-current`、`setAgent` 按钮、显式指定时禁用并说明；锁定与降级两种状态留到 6.2 用探针核对。`activeHarness` 改为 `esc()` 输出（原为原样输出） |
 
+| 4.1、4.2 | `node --check`；`git diff -U0 public/ui.js` 无 `call(` 行增减；改后走查与基准比对 | 30 步一致，24 张截图溢出 0；目视检查技能页（浅色）与 MCP 页（深色 880×600） | `ui.js` 的 `style="` 命中从 15 降到 5（余下 5 处都在 Harness 页，留给 5.1）；MCP 新增表单改两列网格，字段与 `id` 不变 |
+
 ## 规格一致性
 
 待阶段 5。

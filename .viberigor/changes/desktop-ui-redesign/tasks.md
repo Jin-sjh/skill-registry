@@ -48,13 +48,13 @@
 
 ## 4. 技能、MCP、诊断页
 
-- [ ] 4.1 重写 `viewSkills` 的模板
+- [x] 4.1 重写 `viewSkills` 的模板
   - Files: `public/ui.js`
   - Steps: 按 D5.3：两张表（订阅与作用域用标签，数量在标题里），警告日志，“添加订阅”“移除订阅”各一个分区（名称 `.field.wide`、场景、项目级勾选、按钮），“同步视图”“定位与诊断”分区；去掉内联 `style`。所有 `id`（`sk_name`、`sk_scene`、`sk_proj`、`rm_*`、`sy_*`、`why_name`）、`data-action`、文案不变
   - Verify: `git diff` 仅 `viewSkills`；`grep -c 'style="' public/ui.js` 比任务 2.2 结束时减少
   - No test needed: 前端模板
   - Depends on: 2.2
-- [ ] 4.2 重写 `viewMcp` 与 `viewDoctor` 的模板
+- [x] 4.2 重写 `viewMcp` 与 `viewDoctor` 的模板
   - Files: `public/ui.js`
   - Steps: 按 D5.5、D5.6：已注册表（类型标签、详情可折行、危险小按钮“删除”）；“新增”分区两列网格；诊断页每条发现一块日志卡，空状态沿用“无发现”。`id`（`m_name`、`m_type`、`m_cmd`、`m_args`、`m_env`、`m_headers`、`m_url`、`m_desc`）、`data-action`、文案不变
   - Verify: `git diff` 仅这两个函数；沙箱里 MCP 页与诊断页渲染正常

@@ -150,14 +150,16 @@ async function viewSkills() {
     <div class="section">
       <h3>添加订阅</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">名称<input id="sk_name" placeholder="name@version"/></label>
+        <label class="field wide">名称<input id="sk_name" placeholder="name@version"/></label>
         <label class="field">场景<select id="sk_scene">${sceneOpts}</select></label>
         <label class="inline"><input type="checkbox" id="sk_proj"/> 项目级</label>
         <button class="btn" data-action="addSkill">添加</button>
       </div>
+    </div>
+    <div class="section">
       <h3>移除订阅</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">名称<input id="rm_name" placeholder="name@version"/></label>
+        <label class="field wide">名称<input id="rm_name" placeholder="name@version"/></label>
         <label class="field">场景<select id="rm_scene">${sceneOpts}</select></label>
         <label class="inline"><input type="checkbox" id="rm_proj"/> 项目级</label>
         <button class="btn danger" data-action="removeSkill">移除</button>
@@ -176,7 +178,7 @@ async function viewSkills() {
     <div class="section">
       <h3>定位与诊断</h3>
       <div class="row">
-        <label class="field" style="min-width:200px">技能名<input id="why_name" placeholder="name"/></label>
+        <label class="field wide">技能名<input id="why_name" placeholder="name"/></label>
         <button class="btn" data-action="why">为何安装</button>
         <button class="btn ghost" data-action="doctor">运行诊断</button>
       </div>
@@ -236,7 +238,7 @@ async function viewMcp() {
   const rows = r.data
     .map(
       (m) =>
-        `<tr><td>${esc(m.name)}</td><td><span class="tag">${esc(m.type)}</span></td><td class="sub">${esc(m.detail)}</td><td><button class="btn danger" data-action="mcpRemove" data-name="${esc(m.name)}">删除</button></td></tr>`,
+        `<tr><td>${esc(m.name)}</td><td><span class="tag">${esc(m.type)}</span></td><td class="sub">${esc(m.detail)}</td><td class="end"><button class="btn danger sm" data-action="mcpRemove" data-name="${esc(m.name)}">删除</button></td></tr>`,
     )
     .join('');
   return `
@@ -247,23 +249,17 @@ async function viewMcp() {
     </div>
     <div class="section">
       <h3>新增</h3>
-      <div class="row">
-        <label class="field" style="min-width:160px">名称<input id="m_name"/></label>
+      <div class="form-grid">
+        <label class="field">名称<input id="m_name"/></label>
         <label class="field">类型<select id="m_type"><option value="stdio">stdio</option><option value="remote">remote</option></select></label>
+        <label class="field">command<input id="m_cmd" placeholder="npx"/></label>
+        <label class="field">args（逗号分隔）<input id="m_args" placeholder="-y,@x/y"/></label>
+        <label class="field">env（每行 KEY=VAL）<textarea id="m_env" rows="2"></textarea></label>
+        <label class="field">headers（每行 KEY=VAL）<textarea id="m_headers" rows="2"></textarea></label>
+        <label class="field">url（remote）<input id="m_url"/></label>
+        <label class="field">描述<input id="m_desc"/></label>
       </div>
-      <div class="row">
-        <label class="field" style="min-width:220px">command<input id="m_cmd" placeholder="npx"/></label>
-        <label class="field" style="min-width:220px">args（逗号分隔）<input id="m_args" placeholder="-y,@x/y"/></label>
-      </div>
-      <div class="row">
-        <label class="field" style="min-width:300px">env（每行 KEY=VAL）<textarea id="m_env" rows="2"></textarea></label>
-        <label class="field" style="min-width:300px">headers（每行 KEY=VAL）<textarea id="m_headers" rows="2"></textarea></label>
-      </div>
-      <div class="row">
-        <label class="field" style="min-width:300px">url（remote）<input id="m_url"/></label>
-        <label class="field" style="min-width:220px">描述<input id="m_desc"/></label>
-        <button class="btn" data-action="mcpAdd">添加</button>
-      </div>
+      <div class="actions"><button class="btn" data-action="mcpAdd">添加</button></div>
     </div>`;
 }
 
@@ -272,7 +268,7 @@ async function viewDoctor() {
   const items = (r.data.findings || []).map(
     (f) => `<div class="log"><div class="o">● ${esc(f.label)}</div>${logLines(f.lines)}</div>`,
   ).join('');
-  return `<h2 class="panel-h">诊断</h2>${items || '<div class="muted">无发现</div>'}`;
+  return `<h2 class="panel-h">诊断</h2>${items || '<div class="empty muted">无发现</div>'}`;
 }
 
 const VIEWS = {
