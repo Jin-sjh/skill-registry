@@ -248,3 +248,17 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09` 段 5（桌面端界面重做）阶段 5 至 7 完成：独立审查 1 条有效意见（`.field.wide` 被同特异性规则覆盖）已修并复测；I-006 与 I-007 已回写为已修复；knowledge.md 写成，预防项 4 条待用户审核后决定是否写进项目规则；用户决定不推送不开 PR，交付记为未做；变更已归档到 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/`，证据脚本的仓库根层数已随归档加一层并复测通过。段 5 关闭。
 
 - `2026-12-09` 经验沉淀：用户审核通过 desktop-ui-redesign 的 4 条预防项，写进 `.viberigor/rules/project.md` 的“验证”一节（界面改动的沙箱走查与比对行、4 条约束），manifest 重登记该文件哈希（改前哈希与登记值一致）。
+
+## 执行段 6
+
+- 类型：任务（需求梳理，不改代码）
+- 目标与范围：梳理桌面端六页与 CLI 的作用、需求与缺陷；与用户逐条对齐 CLI 现状与设计；产出四个变更提案
+- 关联需求或任务编号、需求目录：`.viberigor/changes/agent-adapter-sdk/`、`registry-foundation/`、`scene-model/`、`desktop-ui-v2/`
+- 任务等级：L4（agent-adapter-sdk、scene-model）、L3（registry-foundation、desktop-ui-v2），依据见各 proposal.md
+- 开始时间：2026-12-09
+
+### 事件历史
+
+- `2026-12-09` S6-1：沙箱走查六页（走查中发现：诊断页字段不匹配渲染空白；空名称创建 harness 写坏 config.toml 且界面静默卡死；添加不存在技能仍提示成功；MCP 重名提示已添加）。用户认为 CLI 与桌面端都与其设计不一致，要求先对齐设计，桌面端为 CLI 的可视化，形态为进程内 SDK。
+- `2026-12-09` S6-1：与用户逐条对齐：概念模型（注册表、视图、场景 = 工作台）、命令行为（B1 至 B14）、cc-switch 对照（链接策略加 junction、技能生命周期、跨 Agent 总览；场景与项目级为本项目独有）、首版范围（Windows；Claude Code、Codex、CodeBuddy）。harness 与场景合并，场景含技能、MCP、模型档位、指令文件、知识库、环境变量，作用于全部检测到的 Agent，支持全局与项目范围。完整结论在四个提案的 source/ 与 proposal.md 里。
+- `2026-12-09` S6-1：四个提案的 proposal.md 与 change.yaml 写成（未写 design、规格、任务）。依赖顺序：agent-adapter-sdk → registry-foundation 与 scene-model → desktop-ui-v2。已通知 I-006 会话功能范围将变（用户同意）。未提交，待用户确认提案；确认后各提案按阶段 2 起逐个推进。
