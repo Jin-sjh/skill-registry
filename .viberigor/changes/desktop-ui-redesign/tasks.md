@@ -72,13 +72,13 @@
 
 ## 6. 走查与验收
 
-- [ ] 6.1 改后走查并与基准比对
+- [x] 6.1 改后走查并与基准比对
   - Files: `.viberigor/changes/desktop-ui-redesign/evidence/after/`、`.viberigor/changes/desktop-ui-redesign/verification.md`
   - Steps: `npm run build` 后用 `walkthrough-ui.mjs` 跑出改后快照；与 `evidence/before/` 逐步比对沙箱文件快照与反馈文本；静态比对 `ui.js` 的 `call(` 方法名与参数键（对起点提交）；检查 `package.json` 的 `dependencies` 与 `public/` 外部引用无变化
   - Verify: 每一步文件快照与基准一致，反馈文本一致；静态比对无增减；`git diff <起点> -- package.json` 为空
   - No test needed: 验证与记录
   - Depends on: 3.1、3.2、4.1、4.2、5.1
-- [ ] 6.2 浅色、深色、最小窗口检查
+- [x] 6.2 浅色、深色、最小窗口检查
   - Files: `evidence/after/`、`verification.md`
   - Steps: 用脚本分别模拟浅色与深色（`Emulation.setEmulatedMedia`）、880×600（`setDeviceMetricsOverride`）各对六页截图；检查 `scrollWidth <= clientWidth`；用脚本量取主要文字与按钮的对比度（不低于 4.5:1），写入 `verification.md`；另核对 `getAgents` 失败降级与显式指定两种状态（沿用 `probe-startup.mjs` 的 (f)(g) 做法）
   - Verify: 六页在三种条件下均无横向溢出，对比度全部达标，两种 Agent 状态渲染正确；截图齐全

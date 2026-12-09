@@ -1,0 +1,960 @@
+{
+  "contrast": {
+    "light/overview": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "ratio": 5.61
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 4.95
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 15.76
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "light/init": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "ratio": 5.61
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 4.95
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "light/skills": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.61
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 15.76
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 4.95
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 15.76
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 4.85
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "ratio": 5.42
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "light/harness": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "ratio": 5.61
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 4.95
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 15.76
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 4.85
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "ratio": 5.42
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "light/mcp": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "ratio": 5.61
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.61
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 15.76
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 4.95
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 4.85
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "light/doctor": [
+      {
+        "name": "正文",
+        "ratio": 14.7
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "missing": true
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 4.54
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 5.34
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 5.06
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 14.19
+      }
+    ],
+    "dark/overview": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "ratio": 6.82
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 9.18
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 14.62
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ],
+    "dark/init": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "ratio": 6.82
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 9.18
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ],
+    "dark/skills": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 6.82
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 14.62
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 9.18
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 14.62
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 6.05
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "ratio": 8.56
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ],
+    "dark/harness": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "ratio": 6.82
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 9.18
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "ratio": 14.62
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 6.05
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "ratio": 8.56
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ],
+    "dark/mcp": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "ratio": 6.82
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 6.82
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 14.62
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "ratio": 9.18
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "ratio": 6.05
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ],
+    "dark/doctor": [
+      {
+        "name": "正文",
+        "ratio": 15.78
+      },
+      {
+        "name": "次要文字 .muted/.sub",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .card .k",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "missing": true
+      },
+      {
+        "name": "表格正文 td",
+        "missing": true
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.02
+      },
+      {
+        "name": "提示 .tip",
+        "missing": true
+      },
+      {
+        "name": "主按钮 .btn",
+        "missing": true
+      },
+      {
+        "name": "次按钮 .btn.ghost",
+        "missing": true
+      },
+      {
+        "name": "危险按钮 .btn.danger",
+        "missing": true
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "选中标签 .tag.on",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78
+      },
+      {
+        "name": "日志 .o",
+        "ratio": 11.16
+      },
+      {
+        "name": "日志 .w",
+        "ratio": 11.65
+      },
+      {
+        "name": "日志 .e",
+        "ratio": 7.03
+      },
+      {
+        "name": "日志正文 .log",
+        "ratio": 16.01
+      }
+    ]
+  },
+  "agentStates": {
+    "normal": {
+      "select": true,
+      "selectDisabled": false,
+      "buttonDisabled": false,
+      "tip": ""
+    },
+    "explicit": {
+      "select": true,
+      "selectDisabled": true,
+      "buttonDisabled": true,
+      "tip": "当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。"
+    },
+    "degraded": {
+      "select": false,
+      "button": false,
+      "cards": 7,
+      "firstCard": "当前 Agent claude-code"
+    }
+  }
+}
