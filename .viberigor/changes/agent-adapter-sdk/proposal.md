@@ -13,9 +13,9 @@ CLI 与桌面端目前各自拼装业务流程，Agent 在模块加载时就被�
 
 - **SDK 形态（进程内库）**：新增对外导出的 TypeScript 库，核心入口为 `createClient({ agent, projectRoot?, home? })`；所有能力（sync、订阅、MCP、投影等）作为 client 方法，返回结构化结果，不输出文字；CLI 与桌面端都只调用它并各自渲染。`src/service/` 是起点，补齐尚未覆盖的流程。
 - **去掉模块加载时的 Agent 常量**：`agent.ts` 的 `AGENT_NAME` / `AGENT_PROFILE`、`config.ts` 的 `CONFIG_PATH` / `VIEW_DIR` 等改为由上下文派生；一个进程可同时持有多个 Agent 的 client；`findProjectRoot()` 不再默认依赖 `process.cwd()`（入口显式传入）。
-- **声明式 Agent 适配描述**：每个 Agent 声明：检测依据、全局/项目技能目录、链接风格、MCP 文件路径（全局/项目）与格式（JSON / TOML / YAML）及字段映射、模型投影位置或“仅提示”、指令文件位置、环境变量位置、档位映射预设；格式差异大的用代码适配器兜底；沿用并扩展现有 `agents.toml` 自定义机制。
+- **声明式 Agent 适配描述**：每个 Agent 声明：检测依据、全局/项目技能目录、链接风格、MCP 文件路径（全局/项目）与格式（JSON / TOML / YAML）及字段映射、模型投影位置或“仅提示”、指令文件位置、环境变量位置（后两项只声明、不写入；每个取值带证据等级）；档位映射预设推迟到 `scene-model`（档位是场景概念，适配描述只预留扩展位）；格式差异大的用代码适配器兜底；沿用并扩展现有 `agents.toml` 自定义机制。
 - **首版内置适配**：`claude-code`、`codex`、`codebuddy`（用户实际使用，平台 Windows）。`workbuddy`、`gemini`、`copilot`、`trae` 现有条目保留但标为未验证；cc-switch 清单中的其他 Agent 不在本变更。适配细节中官方资料为“未确认”的项，先在本机验证再启用，未验证的面显示“待验证”，不写默认值。
-- **视图链接策略**：Windows 上 `auto` = symlink → junction（`mklink /J`）→ 复制；复制采用“临时目录 + 改名”，避免半成品；链接状态（链接/副本/悬空）可被查询。
+- **视图链接策略**：新增可选的 `link = auto`，Windows 上按适配描述的顺序 symlink → junction（`mklink /J`）→ 复制；复制采用“点开头临时目录 + 改名”，避免半成品；含链接的视图备份与恢复保留链接；链接状态（链接/副本/悬空）可被查询。**默认行为不变**：配置默认值仍是 `symlink`，`claude-code`/`codex` 仍用 `contents` 风格；把默认改为 `auto`、改链接风格，是真机验证通过后的单独数据变更（见 design.md D6）。
 - **默认 Agent**：不再硬编码 `workbuddy`；由“检测到的已安装 Agent”决定（沿用桌面端已有的检测规则），CLI 也适用。
 - **`--json`**：所有 CLI 命令支持 `--json`，输出即 SDK 返回结构。
 - 不包含：新的业务能力（技能安装/更新、场景模型、桌面端页面），它们在后续变更里。
@@ -35,7 +35,7 @@ CLI 与桌面端目前各自拼装业务流程，Agent 在模块加载时就被�
 2. CLI 基线 29 条命令在不带 `--json` 时与改动前逐字节一致（默认 Agent 在基线夹具中显式指定，避免检测变化影响比对）。
 3. 在同一进程内为两个不同 Agent 创建 client，各自读写的配置、视图、锁路径互不串扰（单元测试覆盖）。
 4. 为 `claude-code`、`codex`、`codebuddy` 各写一份适配描述，并有测试验证其路径、格式字段；新增一个仅靠描述文件（不改核心代码）接入的自定义 Agent 的测试。
-5. Windows 上 symlink 无权限时，`auto` 回退到 junction；junction 也失败时回退到复制，动作日志如实标注；复制失败不留半成品（沙箱内实测，证据记入 verification.md）。
+5. 在 `link = auto` 下，Windows 上 symlink 无权限时回退到 junction，junction 也失败时回退到复制，动作日志如实标注；复制失败不留半成品；含 junction 的视图备份后体积不随目标增大、恢复后仍是链接；删除 junction 不会删除目标内容（沙箱内用真实 junction 实测，在 Node 与 Electron 内置运行时各跑一遍，证据记入 verification.md）。默认配置（`link = symlink`）下行为与改动前一致。
 6. 所有 CLI 命令带 `--json` 时输出合法 JSON，字段与 SDK 返回值一致（测试覆盖）。
 7. 不带任何指定、机器上只有 `.claude` 时，CLI 默认 Agent 为 `claude-code`，来源可查询。
 8. 包含对外导出入口（`package.json` 的 `exports` 与类型声明），桌面端与 CLI 均通过它调用，入口文件中不再直接 import `materialize`、`lock`、`harness` 等底层模块（`grep` 核对）。
@@ -43,12 +43,12 @@ CLI 与桌面端目前各自拼装业务流程，Agent 在模块加载时就被�
 ## Capabilities
 
 ### New Capabilities
-- `agent-adapters`: Agent 适配描述与注册（检测、目录、MCP 文件与格式、模型投影、指令文件、档位预设）及首版三个内置适配。
-- `sdk-client`: 按 Agent 与项目实例化的进程内 SDK、结构化返回值与 `--json` 输出。
-- `view-linking`: 视图条目的链接策略（symlink → junction → 复制）、原子复制与链接状态查询。
+- `agent-adapters`: Agent 适配描述与注册（检测、目录、MCP 文件与格式、模型投影、指令文件与环境变量位置的声明、证据等级）及首版三个内置适配。
+- `sdk-client`: 按 Agent 与项目实例化的进程内 SDK、结构化返回值、默认 Agent 的共用解析与 `--json` 输出。
+- `view-linking`: 视图条目的可选链接策略（`auto`：symlink → junction → 复制）、原子复制、链接感知的备份恢复与链接状态查询。
 
 ### Modified Capabilities
-- `desktop-agent-selection`: 默认 Agent 的检测规则被 CLI 共用；本变更不改其要求，仅在 design.md 里确认两端共用同一实现，不预期修改规格。
+- None。`desktop-agent-selection` 的要求不变：CLI 共用同一套取值顺序，该顺序在 `sdk-client` 中以 CLI 视角重述，不修改桌面端规格（兜底改报错等变化见 design.md Open Questions 2，需另立变更）。
 
 ## Impact
 

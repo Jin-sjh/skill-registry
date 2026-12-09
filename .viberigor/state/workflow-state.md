@@ -266,3 +266,9 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09` 段 5 交付补记：用户同意后推送分支 `feature/desktop-redesign`（43 个提交，含共享服务层、Agent 识别、界面重做三个依赖任务），PR 由用户在 GitHub 上创建，描述见会话笔记 `pr-description-desktop-redesign.md`；合并、发布未做。
 
 - `2026-12-09` 段 5：用户确认 PR 已合并到 main；发布与发布后验证仍未做。段 5 全部关闭。
+
+- `2026-12-09` S6-2（agent-adapter-sdk 阶段 2，方案）：design.md v2 写成，等待用户确认。过程：三份只读调研（Codex、Claude Code、CodeBuddy）已落到 `changes/agent-adapter-sdk/source/research-*.md`，证据缺口如实标注（Codex 官方站 403 只有镜像与摘要；CodeBuddy 由摘要工具读取；三个 Agent 在 Windows 上对 junction/symlink 技能条目的发现行为无法在沙箱验证）；L4 独立工程评审（子 agent，只提问题）15 条（必须解决 7、建议 5、存疑 3），全部核对后合并，处理对照见 design.md 末尾；评审原文在会话笔记目录 `review-agent-adapter-sdk-design.md`。设计的关键调整：本变更不改任何现有默认行为（链接 `auto` 与 junction 为可选能力，`claude-code`/`codex` 仍用 `contents`），未验证取值只作声明；备份对链接条目改为清单记录以免 `cpSync` 解引用 junction；`resolveDefaultAgent` 做成叶子模块。proposal.md 同步改 3 处（档位预设推迟到 scene-model、`auto` 可选且默认不变、验收 5）。待用户确认的取舍：保持 Codex 用 `~/.codex/skills`（D7）、`auto` 与 `dir` 的启用时机（Open Question 3）、档位预设归 scene-model、默认 Agent 兜底仍为 workbuddy。未提交、未推送、代码未改。
+
+- `2026-12-10` S6-2（agent-adapter-sdk）：用户确认 design v2 的四个取舍（Codex 保持 `~/.codex/skills`；链接 `auto`/`dir` 启用另走验证门禁后的数据变更；档位预设归 scene-model；兜底仍 workbuddy，并同意 `@experimental` 分级）。阶段 3 写成：delta 规格三份（`specs/agent-adapters`、`specs/sdk-client`、`specs/view-linking`，均为新增能力）与 tasks.md（7 组 37 项，对应 C0 至 C6，每组末为检查点）；proposal 的能力清单同步（desktop-agent-selection 不再列为修改项，规格不变）。未提交、未推送、代码未改。待用户确认规格与任务后进入实现（C0 起，每检查点停下确认）。
+
+- `2026-12-10` S6-3（agent-adapter-sdk C0 冻结基线）：任务 1.1 至 1.5 完成，只加脚本与测试，业务代码未改。基线 29 条在旧、新脚本下均与已提交基线一致，另加无参帮助（第 30 条）；三个 Agent 的补充基线 21 个文件连采两次稳定；新增 4 个特征测试文件共 31 个用例（profile 与路径快照、材料化与 harness 逐分支文本、检测等价）；`npm test` 170 通过、2 跳过（基数），build 通过。详见 verification.md。未提交、未推送。等待用户确认 C0 检查点后进入 C1。
