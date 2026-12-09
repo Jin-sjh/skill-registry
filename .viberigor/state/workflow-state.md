@@ -262,3 +262,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09` S6-1：沙箱走查六页（走查中发现：诊断页字段不匹配渲染空白；空名称创建 harness 写坏 config.toml 且界面静默卡死；添加不存在技能仍提示成功；MCP 重名提示已添加）。用户认为 CLI 与桌面端都与其设计不一致，要求先对齐设计，桌面端为 CLI 的可视化，形态为进程内 SDK。
 - `2026-12-09` S6-1：与用户逐条对齐：概念模型（注册表、视图、场景 = 工作台）、命令行为（B1 至 B14）、cc-switch 对照（链接策略加 junction、技能生命周期、跨 Agent 总览；场景与项目级为本项目独有）、首版范围（Windows；Claude Code、Codex、CodeBuddy）。harness 与场景合并，场景含技能、MCP、模型档位、指令文件、知识库、环境变量，作用于全部检测到的 Agent，支持全局与项目范围。完整结论在四个提案的 source/ 与 proposal.md 里。
 - `2026-12-09` S6-1：四个提案的 proposal.md 与 change.yaml 写成（未写 design、规格、任务）。依赖顺序：agent-adapter-sdk → registry-foundation 与 scene-model → desktop-ui-v2。已通知 I-006 会话功能范围将变（用户同意）。未提交，待用户确认提案；确认后各提案按阶段 2 起逐个推进。
+
+- `2026-12-09` 段 5 交付补记：用户同意后推送分支 `feature/desktop-redesign`（43 个提交，含共享服务层、Agent 识别、界面重做三个依赖任务），PR 由用户在 GitHub 上创建，描述见会话笔记 `pr-description-desktop-redesign.md`；合并、发布未做。
