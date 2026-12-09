@@ -246,3 +246,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09T06:37:56Z` S7：knowledge.md 写成（预防项 5 条，待用户审核后决定是否写进项目规则）；用户决定暂不推送，交付一节记为未做；变更已归档到 .viberigor/changes/archive/2026-12-09-desktop-agent-detection/。段 4 完成。待用户确认提交。
 
 - `2026-12-09` 段 5（桌面端界面重做）阶段 5 至 7 完成：独立审查 1 条有效意见（`.field.wide` 被同特异性规则覆盖）已修并复测；I-006 与 I-007 已回写为已修复；knowledge.md 写成，预防项 4 条待用户审核后决定是否写进项目规则；用户决定不推送不开 PR，交付记为未做；变更已归档到 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/`，证据脚本的仓库根层数已随归档加一层并复测通过。段 5 关闭。
+
+- `2026-12-09` 经验沉淀：用户审核通过 desktop-ui-redesign 的 4 条预防项，写进 `.viberigor/rules/project.md` 的“验证”一节（界面改动的沙箱走查与比对行、4 条约束），manifest 重登记该文件哈希（改前哈希与登记值一致）。

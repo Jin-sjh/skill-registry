@@ -92,7 +92,12 @@
 | 行为变化或新增逻辑 | `npm test`（vitest，测试在 `test/`） | 只能手工运行 |
 | `src/electron/` 或 `public/` | `npm run app:dev` 启动桌面端后，手工走一遍相关路径 | 只能手工运行 |
 | `src/index.ts`、`src/electron/api.ts` 的行为（任何改动） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>`，再与 `baseline-cli/out/` 逐个文件比对；`npm test` 中的 `api-characterization.test.ts` | 只能手工运行 |
+| `public/` 的版式、样式或模板 | 沙箱走查：用 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/evidence/` 的 `walkthrough-ui.mjs` 在改动前后各跑一遍，用 `compare-walkthrough.mjs` 逐步比对；浅色与深色、880×600 下的截图与溢出检查；`check-ui.mjs` 量取对比度 | 只能手工运行 |
 
+- 界面改动要有可重复的沙箱走查脚本作基准，不凭眼看。脚本在临时用户目录里启动 Electron，同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`，不触碰真实目录。
+- 模板里不写内联 `style="…"`：应用的 CSP 是 `style-src 'self'`，会拦截它，样式一律用 class。
+- 新配色用 WCAG 公式量取对比度，正文与按钮文字不低于 4.5:1，不靠目测。
+- 两个任务共用同一个文件（如 `public/ui.js`）时，先让对方提交，或在基准里记下该文件的 `git hash-object`，对方提交后核对哈希未变。
 - 基线脚本的 `HOME_DIR` 写死在脚本里（本机的临时目录）。换机器运行前要改成本机的临时目录，否则输出路径不一致。
 - 比对前先把备份时间戳归一化，脚本已经在采集时做了；比对的是 `out/` 里的归一化结果。
 - 基线的运行环境没有 symlink 权限，视图全部为复制模式（见 baseline.md 的“环境差异”）。在有权限的环境里比对前，要先重新采集基线。
