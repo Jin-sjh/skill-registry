@@ -223,7 +223,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
-| S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 待确认 | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true）；视觉方向（A+B 跟随系统）与范围已由用户口头确认，待用户看完提案全文 | 用户确认后提交，进入阶段 2（设计） |
+| S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true） | 进入阶段 2（设计） |
 
 ### 事件历史
 
