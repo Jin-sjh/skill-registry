@@ -1,0 +1,42 @@
+# 验证记录：desktop-ui-redesign
+
+任务起点提交：67d4ffe（任务清单提交；其后第一个代码任务为 1.1）
+
+## 任务验证
+
+| 任务 | 运行的命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 1.1 | `node evidence/walkthrough-ui.mjs --out <目录>` 连续运行两次，再用 `compare-walkthrough.mjs` 比对 | 30 步、缺失控件 0；两次逐步一致；退出后无残留 Electron 进程与临时目录 | 第一次比对发现路径与时间戳未归一化、确认框依赖 CDP 事件时序，已修后复测一致 |
+| 1.2 | `walkthrough-ui.mjs --out evidence/before --shots` | 30 步、缺失控件 0、24 张截图、溢出 0 | 基准采于 `public/ui.js`（blob `ca5532a`，含 Agent 识别任务尚未提交的 setAgent 改动）、`ui.css`（`668d6e2`）、`ui.html`（`32962c8`）的工作区状态；Agent 识别任务确认不再改 `public/`，其提交后 `ui.js` 内容应不变，阶段 5 前用 `git hash-object` 核对 |
+| 2.1 | `file public/ui.css`；`grep` 颜色字面量；`npm run build`；旧模板下 `walkthrough-ui.mjs --shots` 并与基准比对 | CRLF；颜色字面量只在变量块内（60 行之后无命中）；build 通过；30 步与基准一致，24 张截图溢出 0 | 旧模板配新样式已明显改善；浅色与深色截图目视检查了概览与 Harness |
+
+## 规格一致性
+
+待阶段 5。
+
+## 回归验证
+
+待阶段 5。
+
+## 审查
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+
+## QA
+
+待阶段 5。
+
+## 验收条件
+
+待阶段 5。
+
+## 未覆盖的范围
+
+待阶段 5。
+
+## 交付
+
+待阶段 6。
+
+本任务记下的范围外问题：无

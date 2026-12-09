@@ -4,12 +4,12 @@
 
 ## 1. 走查脚本与改动前基准
 
-- [ ] 1.1 写沙箱走查脚本 `evidence/walkthrough-ui.mjs`
+- [x] 1.1 写沙箱走查脚本 `evidence/walkthrough-ui.mjs`
   - Files: `.viberigor/changes/desktop-ui-redesign/evidence/walkthrough-ui.mjs`
   - Steps: 参照 `desktop-agent-detection/evidence/launch-sandbox.mjs` 与 `probe-startup.mjs`：临时用户目录（同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），预置 `.claude`、`.codex`、demo 技能、一个带 `.git` 与 `.skills.toml` 的项目目录；`--remote-debugging-port` 启动 Electron，用 CDP 按固定顺序驱动六页的全部 `data-action`（概览：切换场景、模式、链接、共享注册表、Agent 确认框取消；初始化：预览与应用；技能：添加、移除、同步、定位、诊断；Harness：创建、设场景、设模型、加与移除 MCP、切换 dry-run、回滚、删除；MCP：新增 stdio 与 remote、删除）。`confirm()` 用 CDP 的 `Page.javascriptDialogOpening` 处理。每步结束后对沙箱目录做文件快照（相对路径加内容哈希）并记录页面上出现的反馈文本。支持参数：`--out <目录>`、`--theme light|dark`、`--size WxH`、`--shots`（截六页图）。结束时关闭应用并删除临时目录
   - Verify: `node .viberigor/changes/desktop-ui-redesign/evidence/walkthrough-ui.mjs --out <目录>` 退出码 0，输出每步快照与六页截图；连续运行两次的快照逐步一致（脚本是确定性的）；结束后无残留进程与临时目录
   - No test needed: 验证工具本身，由重复运行的一致性验证
-- [ ] 1.2 在重构前的界面上跑出基准
+- [x] 1.2 在重构前的界面上跑出基准
   - Files: `.viberigor/changes/desktop-ui-redesign/evidence/before/`（快照 JSON 与六页浅色深色截图）
   - Steps: 确认 `public/` 尚未改动（`git diff --stat public/` 为空），`npm run build` 后运行脚本，输出到 `evidence/before/`
   - Verify: `evidence/before/` 有每步快照与截图；`git diff --stat public/` 为空
@@ -18,7 +18,7 @@
 
 ## 2. 主题、外壳与通用组件
 
-- [ ] 2.1 重写 `ui.css`：主题变量与通用组件
+- [x] 2.1 重写 `ui.css`：主题变量与通用组件
   - Files: `public/ui.css`
   - Steps: 按设计 D1 定义浅色变量与 `prefers-color-scheme: dark` 覆盖，`color-scheme: light dark`；按 D3 写按钮（主、次、危险及 hover、active、focus-visible、disabled 四态）、`.field`（含 `.wide`、`.grow`）、`.group`、`label.inline`、`.row`、`.cards`/`.card`、`.section`、表格、`.tag`、`.tip`、`.log`（含 `.flash` 提示条变体与 `.feedback` 间距）、`.empty`；组件样式不写颜色字面量；全部不用内联样式也能成立。保持 CRLF
   - Verify: `file public/ui.css` 显示 CRLF；`grep -nE "#[0-9a-fA-F]{3,8}" public/ui.css` 的命中全部位于变量定义块内；`npm run build` 通过
