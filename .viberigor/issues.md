@@ -58,7 +58,7 @@
 
 ## I-005 桌面端不识别已安装的 Agent，也不能切换，只能靠启动时的环境变量
 
-- 状态：待提交
+- 状态：已修复（任务 desktop-agent-detection，提交 d1126d1 至 b31c4ff），无需再提交到问题跟踪
 - 严重程度：中（桌面端对非默认 Agent 的用户基本不可用，CLI 可用 --agent 或 SKILLS_AGENT）
 - 发现于：2026-12-09，任务“抽取共享服务层”的阶段 4 检查点 C5，桌面端走查（任务 5.2）
 - 位置：`src/agent.ts`（Agent 只取自 `--agent`、`SKILLS_AGENT`，否则固定为 `workbuddy`）；`public/ui.js:32`（概览请求了 `getAgents` 但没有使用返回的 profiles）；`src/electron/api.ts` 的 `getAgents`（只返回 profile 名称列表，没有“是否已安装”的信息）
