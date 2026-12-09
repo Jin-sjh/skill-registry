@@ -87,7 +87,7 @@
   - Verify: 每个场景在 `ui.js` 中能找到对应分支（显式禁用、取消不调用、确认后禁用、失败降级），结果记入 `verification.md`
   - No test needed: 静态对照检查
   - Depends on: 4.1
-- [ ] 4.3 沙箱走查（用户参与）
+- [x] 4.3 沙箱走查（用户参与）
   - Files: `.viberigor/changes/desktop-agent-detection/verification.md`
   - Steps: `npm run build` 后用沙箱启动脚本启动；用户核对：Agent 列表与检测标注、选择并确认后重启、概览页显示新 Agent 及其独立数据、再次启动沿用、连续切换两次不被拒绝、`--agent` 启动时禁用；核对 `agent-choice.json` 落在沙箱的 `APPDATA` 之下
   - Verify: 走查结果与截图或说明写入 `verification.md`，覆盖验收 4
