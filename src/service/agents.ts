@@ -136,7 +136,7 @@ export interface ResolveOptions {
 }
 
 // 默认顺序：内置顺序（用户覆盖同名内置时保持内置位置），其后是用户自定义。
-function orderedProfiles(profiles: readonly AgentProfile[], builtinOrder: readonly string[]): AgentProfile[] {
+export function orderedProfiles(profiles: readonly AgentProfile[], builtinOrder: readonly string[]): AgentProfile[] {
   const byName = new Map(profiles.map((p) => [p.name, p]));
   const builtin = builtinOrder.map((n) => byName.get(n)).filter((p): p is AgentProfile => Boolean(p));
   const rest = profiles.filter((p) => !builtinOrder.includes(p.name));

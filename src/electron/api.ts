@@ -4,7 +4,7 @@
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AGENT_NAME } from '../agent.js';
+import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
 import {
   CONFIG_PATH,
   VIEW_DIR,
@@ -24,8 +24,17 @@ import {
   planMigrate,
   runMigrate,
 } from '../registry.js';
-import { allProfiles } from '../profiles.js';
+import { allProfiles, builtinAgentNames } from '../profiles.js';
 import { resolveContext } from '../resolver.js';
+import {
+  explicitAgent,
+  getChoiceFile,
+  getStartupResolution,
+  listAgents,
+  orderedProfiles,
+  writeChoice,
+} from '../service/agents.js';
+import type { AgentSource } from '../service/agents.js';
 import { syncScene } from '../service/sync.js';
 import type { SyncResult } from '../service/sync.js';
 import { restoreHarness, useHarness } from '../service/harness.js';
@@ -253,6 +262,38 @@ function mcpAddApi(def: any) {
   return { ok: true, def: result.def };
 }
 
+// 启动来源：main.ts 设置的解析结果优先；未设置时（测试等）按显式参数推断。
+function currentSource(): AgentSource {
+  const res = getStartupResolution();
+  if (res) return res.source;
+  return explicitAgent(process.argv, process.env) ? 'explicit' : 'default';
+}
+
+function getAgentsInfo() {
+  const profiles = allProfiles();
+  return {
+    current: AGENT_NAME,
+    profiles: profiles.map((p) => p.name),
+    source: currentSource(),
+    agents: listAgents(orderedProfiles(profiles, builtinAgentNames()), AGENT_PROFILE.name),
+  };
+}
+
+// 校验顺序：规范名 -> 显式来源拒绝 -> 等于当前不写 -> 写入并要求重启。
+function setAgentApi(name: unknown): ApiResult {
+  if (typeof name !== 'string' || !allProfiles().some((p) => p.name === name)) {
+    return { ok: false, error: `未知的 Agent: ${String(name)}` };
+  }
+  if (currentSource() === 'explicit') {
+    return { ok: false, error: '当前 Agent 由命令行参数或环境变量指定，无法在界面中切换。' };
+  }
+  if (name === AGENT_PROFILE.name) return { ok: true, data: { restart: false } };
+  const file = getChoiceFile();
+  if (!file) return { ok: false, error: '未设置记住选择的文件路径。' };
+  writeChoice(file, name);
+  return { ok: true, data: { restart: true } };
+}
+
 export function dispatch(method: string, params: Record<string, any> = {}): ApiResult {
   try {
     const root = params.projectRoot as string | undefined;
@@ -260,7 +301,9 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
       case 'getState':
         return { ok: true, data: getState(root) };
       case 'getAgents':
-        return { ok: true, data: { current: AGENT_NAME, profiles: allProfiles().map((p) => p.name) } };
+        return { ok: true, data: getAgentsInfo() };
+      case 'setAgent':
+        return setAgentApi(params.name);
       case 'setScene':
         return { ok: true, data: { activeScene: setActiveScene(params.scene) } };
       case 'addScene': {

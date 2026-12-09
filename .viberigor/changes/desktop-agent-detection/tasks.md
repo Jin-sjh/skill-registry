@@ -30,17 +30,17 @@
 
 ## 2. C2 接口：getAgents 与 setAgent
 
-- [ ] 2.1 `getAgents` 新增 `source` 与 `agents`
+- [x] 2.1 `getAgents` 新增 `source` 与 `agents`
   - Files: `src/electron/api.ts`、`test/api-agents.test.ts`
   - Steps: 先写失败测试 → 实现。`source` 取 `getStartupResolution()`，未设置时用 `explicitAgent(process.argv, process.env)` 推出 `explicit` 或 `default`；`agents` 用 `listAgents(allProfiles 按 D6 排序, AGENT_PROFILE.name)`。不改 `current` 与 `profiles`
   - Verify: `npx vitest run test/api-agents.test.ts test/api-characterization.test.ts` 通过，`api-characterization.test.ts` 的断言一字未改；新测试覆盖默认、别名 `claude`、未知名 `foo` 三个场景
   - Depends on: 1.5
-- [ ] 2.2 `setAgent` 方法
+- [x] 2.2 `setAgent` 方法
   - Files: `src/electron/api.ts`、`test/api-agents.test.ts`
   - Steps: 先写失败测试 → 实现。校验顺序：规范名、显式来源拒绝、等于当前不写、写入并返回 `restart: true`。测试中先 `setChoiceFile` 指向沙箱文件再按需 `setStartupResolution` 注入来源
   - Verify: `npx vitest run test/api-agents.test.ts` 通过，覆盖验收 5：成功写入后沙箱内除选择文件外所有文件内容哈希不变；非规范名、显式来源、选择当前项三种情形都不写文件；写失败返回错误
   - Depends on: 2.1
-- [ ] 2.3 C2 检查点验证
+- [x] 2.3 C2 检查点验证
   - Files: 无
   - Steps: 构建、全量测试、CLI 基线
   - Verify: `npm run build` 通过；`npm test` 无新增失败，跳过数不增加；`api-characterization` 与 `api-harness-characterization` 不改断言通过；CLI 基线 29 条无差异
