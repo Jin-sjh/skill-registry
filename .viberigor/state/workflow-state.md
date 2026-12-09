@@ -224,9 +224,11 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true） | 进入阶段 2（设计） |
+| S5-2 | 2. 方案 | design.md：主题变量、外壳、组件、六页版式、验证方式 | 主执行者；依 frontend-design、vr-frontend-ui-engineering 的思路 | 待确认 | `.viberigor/changes/desktop-ui-redesign/design.md`；L2 不做工程评审 | 用户确认后提交，进入阶段 3 |
 
 ### 事件历史
 
 - `2026-12-09` S5-1：向用户展示概览页三个方向的设计稿截图，用户选择 A 浅色清爽 + B 精致深色、跟随系统明暗，并同意 L2 范围与验收条件。写成 proposal.md。阶段 4 开始前须确认 `desktop-agent-detection` 的 4.3 走查已结束并提交（该任务刚改过 `public/ui.js`），此前本任务只写文档。
 
 - `2026-12-09T05:41:13Z` S4-9 C5：5.1 全量回归通过（build；128 通过、2 跳过；CLI 基线 29 条无差异；特征测试未改；I-001 复现在），验收 1、2、3、5、6 通过，4 部分通过（自动化覆盖，缺人工点击证据），写入 verification.md。5.2：用户只答复“走查完成，可以的”，没有 5b 各页的逐项结果，因此不勾选 extract-shared-service 的 5.2，也不改其 verification.md。待用户确认并提交。
+- `2026-12-09` S5-2：design.md 写成，等待用户确认。设计中发现现有模板的内联 `style` 属性与 CSP 冲突（阶段 4 实测确认），重做时全部改 class；设计稿的 `--muted` 对比度不足，已加深；不加设计稿里的“技能数”卡与页面副标题，避免新增数据与文案。工作区另有 Agent 识别任务的 `src/` 未提交改动，本任务未触碰。
