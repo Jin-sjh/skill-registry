@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
 - 分支：main
-- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）未开始
+- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；下一步阶段 4（C1）
 - 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
 - 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
 - 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
-- 下一动作：进入段 4 的阶段 3（规格与任务：delta 规格 desktop-agent-selection 与 tasks.md）
+- 下一动作：用户确认规格与任务后提交，进入段 4 的阶段 4（C1）
 - 最后更新时间：2026-12-09T01:41:15Z
 
 ## 安装结果
@@ -190,9 +190,12 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 |---|---|---|---|---|---|---|
 | S4-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围、验收条件与假设 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-agent-detection/proposal.md`、`change.yaml` | 用户确认后提交，进入阶段 2（设计） |
 | S4-2 | 2. 方案 | design.md：模块边界、启动顺序、接口、检查点；L3 工程评审 | 主执行者；评审用独立子 agent | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-agent-detection/design.md`；评审问题已合并进设计 | 进入阶段 3 |
+| S4-3 | 3. 规格与任务 | delta 规格 desktop-agent-selection；tasks.md（C1 至 C5） | 主执行者 | 已完成 | `.viberigor/changes/desktop-agent-detection/specs/desktop-agent-selection/spec.md`、`tasks.md` | 进入阶段 4（C1） |
 
 ### 事件历史
 
 - `2026-12-09T01:41:15Z` S4-1：开始前工作区已按用户选择分开提交（preload 修复 d9f6049；记录、I-004/I-005、证据 fb04079），工作区干净。proposal.md 写成：新增能力 `desktop-agent-selection`，L3；列出 4 条假设（仅桌面端、已安装的判断方式、切换靠重启、多个已安装时的默认顺序）。等待用户确认。
 
 - `2026-12-09T02:32:06Z` S4-2：design.md 写成。独立评审（子 agent，只提问题）给出 5 项必须解决、7 项建议解决，已在设计中处理：重启后环境变量被继承导致选择自锁，改用标记变量 SKILLS_AGENT_BY_APP（D2）；agents.ts 的依赖闭包只能是 profiles.ts 与 Node 内置，并有测试（D1）；未设置启动结果时的回退放在 api.ts，agents.ts 不读 Agent 常量（D1、D3）；agents[].current 按规范名比较，未知名追加条目（D3）；重启与退出的竞态用 restarting 标志处理（D7）；detected 不写入选择文件、随目录漂移为预期行为（Compatibility）。等待用户确认。
+
+- `2026-12-09T02:50:29Z` S4-3：spec.md 写成（5 项需求、15 个场景，对应提案验收 1 到 5）；tasks.md 写成（5 组 18 个任务，对应检查点 C1 至 C5，C5 含补做重构任务的 5b 走查）。门禁自查：每个任务有 Files 与 Verify，依赖都在前，无循环，design.md 无会改变实现的未决问题。等待用户确认。
