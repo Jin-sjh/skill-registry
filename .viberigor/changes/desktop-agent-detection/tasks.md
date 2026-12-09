@@ -2,26 +2,26 @@
 
 ## 1. C1 检测与启动解析模块（纯函数，不接入入口）
 
-- [ ] 1.1 在 `profiles.ts` 导出 `builtinAgentNames()`
+- [x] 1.1 在 `profiles.ts` 导出 `builtinAgentNames()`
   - Files: `src/profiles.ts`、`test/profiles.test.ts`
   - Steps: 先写失败测试（返回内置名且顺序为 workbuddy、codebuddy、claude-code、codex、gemini、copilot、trae，用户自定义覆盖内置名时名单不变）→ 实现 → 运行测试
   - Verify: `npx vitest run test/profiles.test.ts` 通过；`git diff src/profiles.ts` 只新增该导出，不改任何 profile 内容
-- [ ] 1.2 `src/service/agents.ts`：`explicitAgent` 与 `isInstalled` / `listAgents`
+- [x] 1.2 `src/service/agents.ts`：`explicitAgent` 与 `isInstalled` / `listAgents`
   - Files: `src/service/agents.ts`、`test/service-agents.test.ts`
   - Steps: 先写失败测试 → 实现。`explicitAgent`：`--agent x`、`--agent=x`、`SKILLS_AGENT` 有值且不等于 `SKILLS_AGENT_BY_APP` 才算显式，`--agent` 永远算显式。`isInstalled`：上级目录是否存在，上级恰为主目录时改查视图目录自身，`exists` 与 `home` 可注入。`listAgents`：按规范名标当前项，未知名追加末项，单项检测抛错按未检测到
   - Verify: `npx vitest run test/service-agents.test.ts` 通过，覆盖验收 1（临时 HOME 建 `.claude`、`.codex`，只有 `claude-code` 与 `codex` 为真，运行前后文件列表相同）、主目录例外、标记变量三种情形、别名与未知名
   - Depends on: 1.1
-- [ ] 1.3 `agents.ts`：`readChoice` / `writeChoice` 与启动解析、单例状态
+- [x] 1.3 `agents.ts`：`readChoice` / `writeChoice` 与启动解析、单例状态
   - Files: `src/service/agents.ts`、`test/service-agents.test.ts`
   - Steps: 先写失败测试 → 实现。读：不存在、损坏、非字符串、不在名单一律当作没有。写：临时文件加 `rename`，失败清理临时文件。`resolveStartupAgent` 返回 `{ name, source }`；`setStartupResolution`、`getStartupResolution`、`setChoiceFile`、`getChoiceFile` 未设置时返回 `undefined`
   - Verify: `npx vitest run test/service-agents.test.ts` 通过，覆盖验收 3（显式、记住、检测、默认四级，记住的名字无效时回退）、写入后目录里只有目标文件、写失败时无临时文件残留
   - Depends on: 1.2
-- [ ] 1.4 与 `agent.ts` 解析一致、依赖闭包的守护测试
+- [x] 1.4 与 `agent.ts` 解析一致、依赖闭包的守护测试
   - Files: `test/service-agents-boundary.test.ts`
   - Steps: 写测试：(a) 用 `vi.resetModules()` 在不同 `process.argv`、环境变量组合下加载 `agent.ts`，其解析出的名字与 `explicitAgent` 一致；(b) 读取 `src/service/agents.ts` 与 `src/profiles.ts` 的 import，递归检查闭包不含 `agent`、`config`、`api`、`index`
   - Verify: `npx vitest run test/service-agents-boundary.test.ts` 通过；故意在 `agents.ts` 加一行对 `agent.js` 的 import 时该测试失败（确认后撤销）
   - Depends on: 1.3
-- [ ] 1.5 C1 检查点验证
+- [x] 1.5 C1 检查点验证
   - Files: 无
   - Steps: 运行构建与全量测试，核对 CLI 基线
   - Verify: `npm run build` 通过；`npm test` 无新增失败、跳过数仍为 2；`capture.sh` 的 29 条 CLI 基线与 `baseline-cli/out/` 逐文件无差异；`git diff --stat` 只含 `src/profiles.ts`、`src/service/agents.ts` 与测试

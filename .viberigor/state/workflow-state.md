@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
 - 分支：main
-- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；下一步阶段 4（C1）
+- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1 已完成，待用户确认并提交；下一步 C2
 - 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
 - 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
 - 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
@@ -199,3 +199,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09T02:32:06Z` S4-2：design.md 写成。独立评审（子 agent，只提问题）给出 5 项必须解决、7 项建议解决，已在设计中处理：重启后环境变量被继承导致选择自锁，改用标记变量 SKILLS_AGENT_BY_APP（D2）；agents.ts 的依赖闭包只能是 profiles.ts 与 Node 内置，并有测试（D1）；未设置启动结果时的回退放在 api.ts，agents.ts 不读 Agent 常量（D1、D3）；agents[].current 按规范名比较，未知名追加条目（D3）；重启与退出的竞态用 restarting 标志处理（D7）；detected 不写入选择文件、随目录漂移为预期行为（Compatibility）。等待用户确认。
 
 - `2026-12-09T02:50:29Z` S4-3：spec.md 写成（5 项需求、15 个场景，对应提案验收 1 到 5）；tasks.md 写成（5 组 18 个任务，对应检查点 C1 至 C5，C5 含补做重构任务的 5b 走查）。门禁自查：每个任务有 Files 与 Verify，依赖都在前，无循环，design.md 无会改变实现的未决问题。等待用户确认。
+
+- `2026-12-09T03:35:09Z` S4-4 C1：profiles.ts 新增 builtinAgentNames；新增 src/service/agents.ts（explicitAgent、isInstalled、listAgents、读写选择、resolveStartupAgent、单例状态）及三个测试文件。验证：build 通过；npm test 116 通过、2 跳过（跳过数不变）；CLI 基线 29 条无差异；边界测试经故意引入 agent.js 的负向检查确认有效。tasks.md 1.1 至 1.5 已勾选。待用户确认并提交。
