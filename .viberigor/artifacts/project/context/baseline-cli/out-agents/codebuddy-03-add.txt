@@ -1,0 +1,7 @@
+已添加 demo-alpha 到全局场景 work
+已备份全局视图 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.codebuddy\skills.bak.<ts>
+copy(symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.skills-registry\demo-alpha\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.codebuddy\skills\demo-alpha
+copy(symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.skills-registry\demo-beta\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.codebuddy\skills\demo-beta
+copy(symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.skills-registry\legacy-one\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.codebuddy\skills\legacy-one
+✓ 已同步场景 general：全局 3 个
+exit=0

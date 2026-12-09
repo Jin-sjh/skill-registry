@@ -1,0 +1,80 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`materialize 输出文字 > contents 风格：symlink 成功与不可用回退复制 1`] = `
+{
+  "fallback": [
+    "(未 prune，保留) <T>/view/x",
+    "copy(contents，symlink 不可用，已复制) <T>/reg/a/1.0.0 -> <T>/view/a/",
+    "copy(contents，symlink 不可用，已复制) <T>/reg/b/1.0.0 -> <T>/view/b/",
+  ],
+  "ok": [
+    "(未 prune，保留) <T>/view/x",
+    "symlink(contents) <T>/reg/a/1.0.0 -> <T>/view/a/",
+    "symlink(contents) <T>/reg/b/1.0.0 -> <T>/view/b/",
+  ],
+}
+`;
+
+exports[`materialize 输出文字 > copy 模式 1`] = `
+[
+  "(未 prune，保留) <T>/view/x",
+  "copy <T>/reg/a/1.0.0 -> <T>/view/a",
+  "copy <T>/reg/b/1.0.0 -> <T>/view/b",
+]
+`;
+
+exports[`materialize 输出文字 > dir 风格：symlink 成功与不可用回退复制 1`] = `
+{
+  "fallback": [
+    "(未 prune，保留) <T>/view/x",
+    "copy(symlink 不可用，已复制) <T>/reg/a/1.0.0 -> <T>/view/a",
+    "copy(symlink 不可用，已复制) <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+  "ok": [
+    "(未 prune，保留) <T>/view/x",
+    "symlink <T>/reg/a/1.0.0 -> <T>/view/a",
+    "symlink <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+}
+`;
+
+exports[`materialize 输出文字 > dry-run：symlink 与 copy 预览、prune 预览 1`] = `
+{
+  "copyDryPrune": [
+    "[dry-run] 将移除 <T>/view/x",
+    "[dry-run] 将 copy <T>/reg/a/1.0.0 -> <T>/view/a",
+    "[dry-run] 将 copy <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+  "symlinkDry": [
+    "(未 prune，保留) <T>/view/x",
+    "[dry-run] 将 symlink <T>/reg/a/1.0.0 -> <T>/view/a",
+    "[dry-run] 将 symlink <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+}
+`;
+
+exports[`materialize 输出文字 > 未 prune 保留与已移除 1`] = `
+{
+  "kept": [
+    "(未 prune，保留) <T>/view/x",
+    "symlink <T>/reg/a/1.0.0 -> <T>/view/a",
+    "symlink <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+  "pruned": [
+    "已移除 <T>/view/x",
+    "symlink <T>/reg/a/1.0.0 -> <T>/view/a",
+    "symlink <T>/reg/b/1.0.0 -> <T>/view/b",
+  ],
+}
+`;
+
+exports[`restoreView 输出文字 > 备份不存在与已恢复 1`] = `
+{
+  "missing": [
+    "备份不存在: <T>/nope",
+  ],
+  "restored": [
+    "已恢复视图 <- <T>/view.bak.<ts>",
+  ],
+}
+`;

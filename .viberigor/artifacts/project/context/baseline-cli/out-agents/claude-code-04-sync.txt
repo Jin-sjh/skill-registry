@@ -1,0 +1,6 @@
+已备份全局视图 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills.bak.<ts>
+copy(contents，symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\demo-alpha\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\demo-alpha/
+copy(contents，symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\demo-beta\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\demo-beta/
+copy(contents，symlink 不可用，已复制) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\legacy-one\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\legacy-one/
+✓ 已同步场景 general：全局 3 个
+exit=0

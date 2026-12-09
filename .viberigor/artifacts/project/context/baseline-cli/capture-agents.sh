@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# 三个 Agent（claude-code / codex / codebuddy）的补充基线：最短命令序列，供重构前后逐字节比对。
+# 用法：在仓库根目录执行 bash .viberigor/artifacts/project/context/baseline-cli/capture-agents.sh <输出目录>
+# 注意：路径写死在 C:/Users/018720/...，且输出取决于本机有没有 symlink 权限（本基线采集于无权限机器）。
+# 比对只在同一环境内进行。所有读写都落在临时 HOME 下，不触碰真实用户目录。
+set -u
+OUT="${1:?用法: capture-agents.sh <输出目录>}"
+BASE="C:/Users/018720/AppData/Local/Temp/skill-registry-baseline-agents"
+rm -rf "$BASE" "$OUT"
+mkdir -p "$BASE" "$OUT"
+REPO="$(cd "$(dirname "$0")/../../../../.." && pwd)"
+CLI="node $REPO/dist/index.js"
+unset CODEX_HOME CLAUDE_CONFIG_DIR CODEBUDDY_CONFIG_DIR SKILLS_AGENT_BY_APP
+
+capture_agent() {
+  local agent="$1" viewrel="$2"
+  local HOME_DIR="$BASE/$agent"
+  mkdir -p "$HOME_DIR/proj/.git"
+  export USERPROFILE="$HOME_DIR" HOME="$HOME_DIR" APPDATA="$HOME_DIR/AppData/Roaming" LOCALAPPDATA="$HOME_DIR/AppData/Local"
+  export SKILLS_AGENT="$agent"
+  cd "$HOME_DIR/proj"
+  # 夹具：共享注册表里两个技能；Agent 视图目录里放一个待导入的旧技能
+  for s in demo-alpha demo-beta; do
+    mkdir -p "$HOME_DIR/.skills-registry/$s/1.0.0"
+    printf -- "---\nname: %s\nversion: 1.0.0\ndescription: fixture\n---\n\n# %s\n" "$s" "$s" > "$HOME_DIR/.skills-registry/$s/1.0.0/SKILL.md"
+  done
+  mkdir -p "$HOME_DIR/$viewrel/legacy-one"
+  printf -- "---\nname: legacy-one\nversion: 1.0.0\ndescription: fixture\n---\n\n# legacy-one\n" > "$HOME_DIR/$viewrel/legacy-one/SKILL.md"
+  local n=0
+  run() {
+    n=$((n+1))
+    local name="$1"; shift
+    local file
+    file=$(printf "%s/%s-%02d-%s.txt" "$OUT" "$agent" "$n" "$name")
+    { $CLI "$@" 2>&1; echo "exit=$?"; } > "$file"
+    sed -i -E 's/\.bak\.[0-9T:.-]+Z/.bak.<ts>/g' "$file"
+  }
+  run init-preview init
+  run init-apply init --apply
+  run add add demo-alpha --scene work
+  run sync sync
+  run list list
+  run harness-add harness add dev --scene work
+  run harness-use-dry harness use dev --dry-run
+}
+
+capture_agent claude-code ".claude/skills"
+capture_agent codex ".codex/skills"
+capture_agent codebuddy ".codebuddy/skills"
+echo "captured into $OUT"
