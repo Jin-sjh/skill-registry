@@ -6,7 +6,7 @@
 
 - [x] 1.1 写沙箱走查脚本 `evidence/walkthrough-ui.mjs`
   - Files: `.viberigor/changes/desktop-ui-redesign/evidence/walkthrough-ui.mjs`
-  - Steps: 参照 `desktop-agent-detection/evidence/launch-sandbox.mjs` 与 `probe-startup.mjs`：临时用户目录（同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），预置 `.claude`、`.codex`、demo 技能、一个带 `.git` 与 `.skills.toml` 的项目目录；`--remote-debugging-port` 启动 Electron，用 CDP 按固定顺序驱动六页的全部 `data-action`（概览：切换场景、模式、链接、共享注册表、Agent 确认框取消；初始化：预览与应用；技能：添加、移除、同步、定位、诊断；Harness：创建、设场景、设模型、加与移除 MCP、切换 dry-run、回滚、删除；MCP：新增 stdio 与 remote、删除）。`confirm()` 用 CDP 的 `Page.javascriptDialogOpening` 处理。每步结束后对沙箱目录做文件快照（相对路径加内容哈希）并记录页面上出现的反馈文本。支持参数：`--out <目录>`、`--theme light|dark`、`--size WxH`、`--shots`（截六页图）。结束时关闭应用并删除临时目录
+  - Steps: 参照 `archive/2026-12-09-desktop-agent-detection/evidence/launch-sandbox.mjs` 与 `probe-startup.mjs`：临时用户目录（同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），预置 `.claude`、`.codex`、demo 技能、一个带 `.git` 与 `.skills.toml` 的项目目录；`--remote-debugging-port` 启动 Electron，用 CDP 按固定顺序驱动六页的全部 `data-action`（概览：切换场景、模式、链接、共享注册表、Agent 确认框取消；初始化：预览与应用；技能：添加、移除、同步、定位、诊断；Harness：创建、设场景、设模型、加与移除 MCP、切换 dry-run、回滚、删除；MCP：新增 stdio 与 remote、删除）。`confirm()` 用 CDP 的 `Page.javascriptDialogOpening` 处理。每步结束后对沙箱目录做文件快照（相对路径加内容哈希）并记录页面上出现的反馈文本。支持参数：`--out <目录>`、`--theme light|dark`、`--size WxH`、`--shots`（截六页图）。结束时关闭应用并删除临时目录
   - Verify: `node .viberigor/changes/desktop-ui-redesign/evidence/walkthrough-ui.mjs --out <目录>` 退出码 0，输出每步快照与六页截图；连续运行两次的快照逐步一致（脚本是确定性的）；结束后无残留进程与临时目录
   - No test needed: 验证工具本身，由重复运行的一致性验证
 - [x] 1.2 在重构前的界面上跑出基准

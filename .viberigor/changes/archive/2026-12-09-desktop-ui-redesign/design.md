@@ -88,7 +88,7 @@
 
 ### D8 验证方式
 
-- **IPC 不变**：静态比对（`git diff` 中 `call(` 的方法名、参数键无增减）；运行比对：新增 `evidence/walkthrough-ui.mjs`，沿用 `desktop-agent-detection/evidence/launch-sandbox.mjs` 与 `probe-startup.mjs` 的做法（`--remote-debugging-port`，临时目录覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），用 CDP 按固定脚本点击各控件，每步后对沙箱目录做文件快照。脚本先在重构前的提交（本任务起点）上跑一次作为基准，再在改后跑，两份快照逐步比对。
+- **IPC 不变**：静态比对（`git diff` 中 `call(` 的方法名、参数键无增减）；运行比对：新增 `evidence/walkthrough-ui.mjs`，沿用 `archive/2026-12-09-desktop-agent-detection/evidence/launch-sandbox.mjs` 与 `probe-startup.mjs` 的做法（`--remote-debugging-port`，临时目录覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），用 CDP 按固定脚本点击各控件，每步后对沙箱目录做文件快照。脚本先在重构前的提交（本任务起点）上跑一次作为基准，再在改后跑，两份快照逐步比对。
 - **截图**：同一脚本用 CDP `Emulation.setEmulatedMedia` 分别模拟浅色与深色，对六个页面各截一张，并用 `Emulation.setDeviceMetricsOverride` 设 880×600 检查溢出（`document.documentElement.scrollWidth <= clientWidth`）。
 - **主观验收**：把截图发给用户看，用户在沙箱窗口里亲自看一遍。
 

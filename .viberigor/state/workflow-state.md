@@ -226,6 +226,10 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true） | 进入阶段 2（设计） |
 | S5-2 | 2. 方案 | design.md：主题变量、外壳、组件、六页版式、验证方式 | 主执行者；依 frontend-design、vr-frontend-ui-engineering 的思路 | 已完成（用户确认，5c9cd84） | `.viberigor/changes/desktop-ui-redesign/design.md`；L2 不做工程评审 | 进入阶段 3 |
 | S5-3 | 3. 规格与任务 | tasks.md：6 组 11 个任务；skip_specs，无规格变更 | 主执行者；依 vr-planning-and-task-breakdown | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/tasks.md` | 进入阶段 4 |
+| S5-4 | 4. 开发 | tasks.md 11 个任务全部完成 | vr-incremental-implementation | 已完成 | 提交 5675e12、483dc5f、efe625d、0eb320b、800b4fb、d0ebfba；验证见 verification.md | 进入阶段 5 |
+| S5-5 | 5. 回归与审查 | 规格一致性、六类验证、独立审查、QA | 独立子 agent 审查 | 已完成（用户确认进入审查） | 审查 1 条有效意见已修（ece18ad）；build 通过，139 通过、2 跳过；30 步走查与基准一致 | 进入阶段 6 |
+| S5-6 | 6. 交付 | 无规格同步（skip_specs）；变更说明；回写 I-006、I-007；用户决定不推送不开 PR | vr-issue-capture | 已完成 | verification.md 的交付一节；issues.md 两条已回写 | 进入阶段 7 |
+| S5-7 | 7. 沉淀与归档 | knowledge.md；需求目录归档 | vr-spec-archive | 已完成 | `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/` | 段 5 关闭 |
 
 ### 事件历史
 
@@ -240,3 +244,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09T06:27:18Z` S6：规格同步完成（.viberigor/specs/desktop-agent-selection/spec.md，5 项需求、21 个场景；同步前按阶段 5 实际交付修订 delta 两处）；变更说明与交付一节写入 verification.md；I-005 标为已修复。推送、PR、合并、发布均未做，等用户当次同意；本地 main 领先 origin/main 33 个提交，含其他任务与界面重做会话的提交。待用户确认提交本阶段文档。
 
 - `2026-12-09T06:37:56Z` S7：knowledge.md 写成（预防项 5 条，待用户审核后决定是否写进项目规则）；用户决定暂不推送，交付一节记为未做；变更已归档到 .viberigor/changes/archive/2026-12-09-desktop-agent-detection/。段 4 完成。待用户确认提交。
+
+- `2026-12-09` 段 5（桌面端界面重做）阶段 5 至 7 完成：独立审查 1 条有效意见（`.field.wide` 被同特异性规则覆盖）已修并复测；I-006 与 I-007 已回写为已修复；knowledge.md 写成，预防项 4 条待用户审核后决定是否写进项目规则；用户决定不推送不开 PR，交付记为未做；变更已归档到 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/`，证据脚本的仓库根层数已随归档加一层并复测通过。段 5 关闭。

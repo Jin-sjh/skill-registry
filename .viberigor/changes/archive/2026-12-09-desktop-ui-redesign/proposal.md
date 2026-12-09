@@ -55,4 +55,4 @@ None。只改外观，不改能力。
 
 - 只做样式与结构重写，不新增页面、不新增功能（不加搜索、排序、深浅色手动开关）。
 - 系统字体栈（Segoe UI、system-ui），不嵌入字体文件。
-- 沙箱走查用 `.viberigor/changes/desktop-agent-detection/evidence/launch-sandbox.mjs`；这是另一个任务的证据文件，本任务只引用，不修改。
+- 沙箱走查用 `.viberigor/changes/archive/2026-12-09-desktop-agent-detection/evidence/launch-sandbox.mjs`；这是另一个任务的证据文件，本任务只引用，不修改。
