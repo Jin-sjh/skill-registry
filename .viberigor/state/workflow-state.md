@@ -264,3 +264,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09` S6-1：四个提案的 proposal.md 与 change.yaml 写成（未写 design、规格、任务）。依赖顺序：agent-adapter-sdk → registry-foundation 与 scene-model → desktop-ui-v2。已通知 I-006 会话功能范围将变（用户同意）。未提交，待用户确认提案；确认后各提案按阶段 2 起逐个推进。
 
 - `2026-12-09` 段 5 交付补记：用户同意后推送分支 `feature/desktop-redesign`（43 个提交，含共享服务层、Agent 识别、界面重做三个依赖任务），PR 由用户在 GitHub 上创建，描述见会话笔记 `pr-description-desktop-redesign.md`；合并、发布未做。
+
+- `2026-12-09` 段 5：用户确认 PR 已合并到 main；发布与发布后验证仍未做。段 5 全部关闭。
