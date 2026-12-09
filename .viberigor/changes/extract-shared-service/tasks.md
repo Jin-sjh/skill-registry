@@ -65,7 +65,7 @@
 
 ## 5. 收口（检查点 C5）
 
-- [ ] 5.1 删除两个入口中已无用的业务代码与 helper；核对验收条件 4：在 `src/index.ts` 与 `src/electron/api.ts` 中 `grep -n "materialize(\|writeLock(\|writeHarnessLock(\|backupView(\|restoreView(\|readHarnessLock("` 应无结果（`src/service/` 内允许）。
+- [x] 5.1 删除两个入口中已无用的业务代码与 helper；核对验收条件 4：在 `src/index.ts` 与 `src/electron/api.ts` 中 `grep -n "materialize(\|writeLock(\|writeHarnessLock(\|backupView(\|restoreView(\|readHarnessLock("` 应无结果（`src/service/` 内允许）。
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Verify: 上述 grep 结果为空；`npm run build`；`npm test`。
   - Depends on: 4.2

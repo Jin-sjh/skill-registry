@@ -1,0 +1,689 @@
+{
+  "steps": [
+    {
+      "label": "01 状态",
+      "method": "getState",
+      "params": {
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "agent": "workbuddy",
+          "activeScene": "general",
+          "mode": "lenient",
+          "link": "symlink",
+          "shareRegistry": true,
+          "activeHarness": null,
+          "scenes": [
+            "general"
+          ],
+          "harnesses": {},
+          "mcpCount": 0,
+          "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj",
+          "hasProject": true
+        }
+      }
+    },
+    {
+      "label": "02 新建场景 work",
+      "method": "addScene",
+      "params": {
+        "name": "work"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "03 切换场景 work",
+      "method": "setScene",
+      "params": {
+        "scene": "work"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "activeScene": "work"
+        }
+      }
+    },
+    {
+      "label": "04 全局添加 demo-alpha",
+      "method": "addSkill",
+      "params": {
+        "name": "demo-alpha",
+        "project": false,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已添加 demo-alpha 到全局场景 work"
+          ],
+          "sync": {
+            "logs": [
+              "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work：全局 1 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "05 全局添加 demo-beta",
+      "method": "addSkill",
+      "params": {
+        "name": "demo-beta",
+        "project": false,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已添加 demo-beta 到全局场景 work"
+          ],
+          "sync": {
+            "logs": [
+              "已备份全局视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills.bak.<TS>",
+              "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+              "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-beta\\0.1.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work：全局 2 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "06 sync dry-run",
+      "method": "sync",
+      "params": {
+        "dryRun": true,
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "[dry-run] 将 symlink C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+            "[dry-run] 将 symlink C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-beta\\0.1.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta"
+          ],
+          "warnings": [],
+          "errors": [],
+          "summary": "已同步场景 work：全局 2 个，项目 0 个（dry-run）"
+        }
+      }
+    },
+    {
+      "label": "07 sync",
+      "method": "sync",
+      "params": {
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已备份全局视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills.bak.<TS>",
+            "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+            "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-beta\\0.1.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta",
+            "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>"
+          ],
+          "warnings": [],
+          "errors": [],
+          "summary": "已同步场景 work：全局 2 个，项目 0 个"
+        }
+      }
+    },
+    {
+      "label": "08 全局移除 demo-beta",
+      "method": "removeSkill",
+      "params": {
+        "name": "demo-beta",
+        "project": false,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已从全局场景 work 移除 demo-beta"
+          ],
+          "sync": {
+            "logs": [
+              "已备份全局视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills.bak.<TS>",
+              "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta",
+              "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work：全局 1 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "09 项目添加 demo-beta",
+      "method": "addSkill",
+      "params": {
+        "name": "demo-beta",
+        "project": true,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已添加 demo-beta 到项目场景 work"
+          ],
+          "sync": {
+            "logs": [
+              "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>",
+              "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-beta\\0.1.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work，项目 1 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "10 项目移除 demo-beta",
+      "method": "removeSkill",
+      "params": {
+        "name": "demo-beta",
+        "project": true,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已从项目场景 work 移除 demo-beta"
+          ],
+          "sync": {
+            "logs": [
+              "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>",
+              "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work，项目 0 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "11 项目移除不存在的订阅",
+      "method": "removeSkill",
+      "params": {
+        "name": "no-such",
+        "project": true,
+        "scene": "work",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "已从项目场景 work 移除 no-such"
+          ],
+          "sync": {
+            "logs": [
+              "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>",
+              "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+            ],
+            "warnings": [],
+            "errors": [],
+            "summary": "已同步场景 work，项目 0 个"
+          }
+        }
+      }
+    },
+    {
+      "label": "12 why demo-alpha",
+      "method": "why",
+      "params": {
+        "name": "demo-alpha",
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "hits": [
+            {
+              "name": "demo-alpha",
+              "version": "1.0.0",
+              "scope": "global",
+              "sourceConfig": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.config\\skills\\config.toml",
+              "dir": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0",
+              "dependsOn": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "13 列出技能",
+      "method": "listSkills",
+      "params": {
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "global": [
+            {
+              "name": "demo-alpha",
+              "version": "1.0.0",
+              "scope": "global"
+            }
+          ],
+          "project": [],
+          "effective": [
+            {
+              "name": "demo-alpha",
+              "version": "1.0.0",
+              "scope": "global"
+            }
+          ],
+          "warnings": [],
+          "errors": [],
+          "registry": [
+            {
+              "name": "demo-alpha",
+              "version": "1.0.0",
+              "subscribed": true
+            },
+            {
+              "name": "demo-beta",
+              "version": "0.1.0",
+              "subscribed": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "14 新建 harness h1",
+      "method": "harnessAdd",
+      "params": {
+        "name": "h1",
+        "scene": "work"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "15 注册 MCP demo-search",
+      "method": "mcpAdd",
+      "params": {
+        "name": "demo-search",
+        "type": "stdio",
+        "command": "npx",
+        "args": [
+          "-y",
+          "mcp-search"
+        ]
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "ok": true,
+          "def": {
+            "name": "demo-search",
+            "type": "stdio",
+            "command": "npx",
+            "args": [
+              "-y",
+              "mcp-search"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "16 重复注册 demo-search",
+      "method": "mcpAdd",
+      "params": {
+        "name": "demo-search",
+        "type": "stdio",
+        "command": "npx"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "error": "MCP 定义 demo-search 已存在。"
+        }
+      }
+    },
+    {
+      "label": "17 harness h1 加入 demo-search",
+      "method": "harnessAddMcp",
+      "params": {
+        "name": "h1",
+        "mcpName": "demo-search"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "18 harness h1 设置模型",
+      "method": "harnessSetModel",
+      "params": {
+        "name": "h1",
+        "model": "demo-model"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "19 harness use h1 dry-run",
+      "method": "harnessUse",
+      "params": {
+        "name": "h1",
+        "dryRun": true,
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "steps": [
+            {
+              "label": "切换场景",
+              "actions": [
+                "[dry-run] 将切换到场景 work"
+              ]
+            },
+            {
+              "label": "技能视图同步",
+              "logs": [
+                "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta",
+                "[dry-run] 将 symlink C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+                "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+              ],
+              "warnings": [],
+              "errors": []
+            },
+            {
+              "label": "MCP 投影",
+              "actions": [
+                "[dry-run] 将写入 server demo-search -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json"
+            },
+            {
+              "label": "模型投影",
+              "actions": [
+                "[dry-run] 将写入模型 demo-model 并收窄 availableModels -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "20 harness use h1",
+      "method": "harnessUse",
+      "params": {
+        "name": "h1",
+        "dryRun": false,
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "steps": [
+            {
+              "label": "切换场景",
+              "actions": [
+                "已切换到场景 work（harness h1）"
+              ]
+            },
+            {
+              "label": "技能视图同步",
+              "logs": [
+                "已备份全局视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills.bak.<TS>",
+                "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta",
+                "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+                "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>",
+                "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+              ],
+              "warnings": [],
+              "errors": []
+            },
+            {
+              "label": "MCP 投影",
+              "actions": [
+                "已写入 1 个 MCP server -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json"
+            },
+            {
+              "label": "模型投影",
+              "actions": [
+                "已写入模型 demo-model（availableModels 收窄为 [demo-model]）-> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "21 harness restore h1",
+      "method": "harnessRestore",
+      "params": {
+        "name": "h1"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "logs": [
+            "harness h1 没有可恢复的投影备份。"
+          ]
+        }
+      }
+    },
+    {
+      "label": "22 harness restore 无记录",
+      "method": "harnessRestore",
+      "params": {
+        "name": "no-such"
+      },
+      "result": {
+        "ok": false,
+        "error": "未找到 harness no-such 的投影记录。"
+      }
+    },
+    {
+      "label": "23 切换场景 general",
+      "method": "setScene",
+      "params": {
+        "scene": "general"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "activeScene": "general"
+        }
+      }
+    },
+    {
+      "label": "24 harness 缺场景 use",
+      "method": "harnessSetScene",
+      "params": {
+        "name": "h1",
+        "scene": "missing-scene"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "25 harness use h1（缺场景）",
+      "method": "harnessUse",
+      "params": {
+        "name": "h1",
+        "dryRun": false,
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "steps": [
+            {
+              "label": "切换场景",
+              "actions": [
+                "已切换到场景 missing-scene（harness h1）"
+              ]
+            },
+            {
+              "label": "技能视图同步",
+              "logs": [
+                "已备份全局视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills.bak.<TS>",
+                "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-alpha\\1.0.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-alpha",
+                "copy(symlink 不可用，已复制) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.skills-registry\\demo-beta\\0.1.0 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\.workbuddy\\skills\\demo-beta",
+                "已备份项目视图 -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills.bak.<TS>",
+                "(未 prune，保留) C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\skills\\demo-beta"
+              ],
+              "warnings": [],
+              "errors": []
+            },
+            {
+              "label": "MCP 投影",
+              "actions": [
+                "已备份 C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json.bak.<TS>",
+                "已写入 1 个 MCP server -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json",
+              "backup": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.mcp.json.bak.<TS>"
+            },
+            {
+              "label": "模型投影",
+              "actions": [
+                "已备份 C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json -> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json.bak.<TS>",
+                "已写入模型 demo-model（availableModels 收窄为 [demo-model]）-> C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json"
+              ],
+              "warnings": [],
+              "errors": [],
+              "target": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json",
+              "backup": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj\\.workbuddy\\models.json.bak.<TS>"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "26 移除 MCP demo-search",
+      "method": "mcpRemove",
+      "params": {
+        "name": "demo-search"
+      },
+      "result": {
+        "ok": true
+      }
+    },
+    {
+      "label": "27 移除不存在的 MCP",
+      "method": "mcpRemove",
+      "params": {
+        "name": "no-such"
+      },
+      "result": {
+        "ok": false,
+        "error": "MCP 定义 no-such 不存在。"
+      }
+    },
+    {
+      "label": "28 harnessList",
+      "method": "harnessList",
+      "params": {
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": {
+          "active": "h1",
+          "harnesses": [
+            {
+              "name": "h1",
+              "scene": "missing-scene",
+              "mcp": [
+                "demo-search"
+              ],
+              "model": "demo-model"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "29 mcpList",
+      "method": "mcpList",
+      "params": {
+        "projectRoot": "C:\\Users\\018720\\AppData\\Local\\Temp\\walkthrough-<R>\\proj"
+      },
+      "result": {
+        "ok": true,
+        "data": []
+      }
+    }
+  ],
+  "files": [
+    ".claude.json e0f59dc48b66a5da",
+    ".config/skills/.skills.lock 196bf207687bfb24",
+    ".config/skills/config.toml 613bb71a68534fbe",
+    ".config/skills/harness.lock 440cd5262ad6ff22",
+    ".skills-registry/demo-alpha/1.0.0/SKILL.md 7e2ca3e0814974dd",
+    ".skills-registry/demo-beta/0.1.0/SKILL.md c972a2fe7b98bcec",
+    ".workbuddy/skills.bak.<TS>/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills.bak.<TS>/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    ".workbuddy/skills.bak.<TS>/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    ".workbuddy/skills.bak.<TS>/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    ".workbuddy/skills.bak.<TS>/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    ".workbuddy/skills/demo-alpha/SKILL.md 7e2ca3e0814974dd",
+    ".workbuddy/skills/demo-beta/SKILL.md c972a2fe7b98bcec",
+    "proj/.mcp.json 98bca12948d3b098",
+    "proj/.mcp.json.bak.<TS> 98bca12948d3b098",
+    "proj/.skills.lock 3c3674a704403b1f",
+    "proj/.skills.toml 1f1b98bda9065e3c",
+    "proj/.workbuddy/models.json d94c932f3b1b46e0",
+    "proj/.workbuddy/models.json.bak.<TS> d94c932f3b1b46e0",
+    "proj/.workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    "proj/.workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    "proj/.workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    "proj/.workbuddy/skills.bak.<TS>/demo-beta/SKILL.md c972a2fe7b98bcec",
+    "proj/.workbuddy/skills/demo-beta/SKILL.md c972a2fe7b98bcec"
+  ]
+}

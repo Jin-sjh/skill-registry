@@ -41,3 +41,30 @@
 - 影响：删除过目标文件后再投影并恢复，会用旧内容覆盖用户的当前配置。触发条件是“目标文件被删除且投影记录未清理”，不常见，但后果是覆盖配置。
 - 范围外的原因：修复会改变 `harness restore` 的输出与行为，属于 harness 投影的修复，不属于“行为不变”的重构。
 - 补充：无。
+
+## I-004 桌面端 preload 以 ESM 编译，沙箱中加载失败，界面的 IPC 调用全部不可用
+
+- 状态：已修复，待提交（修复与抽取共享服务层分开提交）
+- 严重程度：高（桌面端功能全部不可用，但 CLI 与 IPC 层不受影响）
+- 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 检查点 C5，桌面端走查（任务 5.2）
+- 位置：`src/electron/preload.ts`（编译产物 `dist/electron/preload.js` 含 `import` 语句）；`src/electron/main.ts` 的 `webPreferences.preload` 指向 `preload.js`；`package.json` 中 `"type": "module"`
+- 现象：窗口能打开，导航可以切换，但除“初始化”页（不调用 IPC）外，其余页面渲染失败，面板停留在上一个页面的内容。`public/ui.js` 中 `window.api` 未定义，`call()` 抛出 TypeError，`render()` 因此没有更新面板。
+- 推断原因：Electron 33 默认开启沙箱（sandbox），沙箱中的 preload 必须是 CommonJS，不能是 ESM。编译后的 preload 使用 `import`，加载失败，`contextBridge.exposeInMainWorld(api, ...)` 没有执行。
+- 预期：preload 以 CJS 形式加载（例如编译为 `preload.cjs`，或为 preload 单独输出 CommonJS），`window.api.call` 可用。
+- 复现：`npm run app:dev` 启动后，点击“技能”，面板仍显示“初始化 / 吸入注册表”。读取 `dispatch` 的 IPC 层（`listSkills`、`getState` 等）在真实用户目录中均返回 ok，因此问题在渲染进程与 preload，不在服务层。
+- 影响：桌面端所有需要 IPC 的功能不可用，包括概览、技能、Harness、MCP、诊断。CLI 不受影响。
+- 范围外的原因：与抽取共享服务层无关，修复涉及构建配置与 main 的 preload 路径，需要单独的任务和测试。
+- 补充：已用探针确认原因：对同样的 ESM 写法加载时，控制台报 Cannot use import statement outside a module，window.api 为 undefined；对 CJS 的 preload.cjs，window.api 可用，getState、listSkills 返回 ok。修复：preload.ts 改名为 preload.cts，单独的 tsconfig.preload.json 以 CommonJS 输出为 dist/electron/preload.cjs，main.ts 指向 preload.cjs，package.json 的 build 增加第二步。
+
+## I-005 桌面端不识别已安装的 Agent，也不能切换，只能靠启动时的环境变量
+
+- 状态：待提交
+- 严重程度：中（桌面端对非默认 Agent 的用户基本不可用，CLI 可用 --agent 或 SKILLS_AGENT）
+- 发现于：2026-12-09，任务“抽取共享服务层”的阶段 4 检查点 C5，桌面端走查（任务 5.2）
+- 位置：`src/agent.ts`（Agent 只取自 `--agent`、`SKILLS_AGENT`，否则固定为 `workbuddy`）；`public/ui.js:32`（概览请求了 `getAgents` 但没有使用返回的 profiles）；`src/electron/api.ts` 的 `getAgents`（只返回 profile 名称列表，没有“是否已安装”的信息）
+- 现象：不设置环境变量启动桌面端时，“当前 Agent”固定显示 workbuddy，即使机器上装的是 Claude Code（存在 ~/.claude/skills）。界面没有 Agent 列表，也不能切换；其他 Agent（codebuddy、claude-code、codex、gemini、copilot、trae）都没有被识别。
+- 预期：桌面端能列出已知 Agent 及其是否已安装（例如检查各 profile 的 viewDir 的父目录是否存在），并允许选择；或至少把“当前 Agent 由环境变量决定”显示在界面上。
+- 复现：在没有 SKILLS_AGENT 的环境运行 `npm run app:dev`，看概览页。
+- 影响：用户看到的数据与实际使用的 Agent 不符，容易误以为数据缺失；在错误的 Agent 下操作还会写到该 Agent 的目录。
+- 范围外的原因：与抽取共享服务层无关，且 Agent 切换涉及模块加载时的路径常量（见 `agent.ts` 注释），修复需要单独设计。与 RFC-multi-agent 的未完成部分相关。
+- 补充：重构前后行为一致，已用真实用户目录下的只读调用比对。
