@@ -49,24 +49,24 @@
 
 ## 3. C3 桌面端启动顺序与重启
 
-- [ ] 3.1 `main.ts` 启动时确定 Agent、动态加载 `api.js`
+- [x] 3.1 `main.ts` 启动时确定 Agent、动态加载 `api.js`
   - Files: `src/electron/main.ts`
   - Steps: 去掉对 `./api.js` 的静态 import；顶层依次设置选择文件路径、`resolveStartupAgent`、`setStartupResolution`、非显式时写 `SKILLS_AGENT` 与 `SKILLS_AGENT_BY_APP`、`await import('./api.js')`，之后注册 IPC 与 `whenReady`
   - Verify: `npm run build` 通过；`grep -n "from './api.js'" src/electron/main.ts` 无结果；沙箱探针见 3.3
   - Depends on: 2.3
-- [ ] 3.2 `setAgent` 成功后重启
+- [x] 3.2 `setAgent` 成功后重启
   - Files: `src/electron/main.ts`
   - Steps: IPC 返回后若 `method === 'setAgent'` 且 `data.restart`，置 `restarting`，约 100 毫秒后 `app.relaunch()` 与 `app.exit(0)`；`window-all-closed` 在 `restarting` 为真时不 `quit`
   - Verify: `npm run build` 通过；真正重启由 3.3 与 4.3 在沙箱中验证
   - No test needed: `main.ts` 依赖 Electron 运行时，vitest 无法加载，行为由沙箱探针与手工走查验证
   - Depends on: 3.1
-- [ ] 3.3 沙箱探针脚本，自动检查启动取值
+- [x] 3.3 沙箱探针脚本，自动检查启动取值
   - Files: `.viberigor/changes/desktop-agent-detection/evidence/probe-startup.mjs`
   - Steps: 参照 `extract-shared-service/evidence/launch-sandbox.mjs` 建沙箱（同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`），隐藏窗口启动，分情形检查 `getState.agent`：(a) 只有 `.claude` 目录；(b) 选择文件为 `codex`；(c) 同时预设 `SKILLS_AGENT_BY_APP` 与 `SKILLS_AGENT` 为同一个值，仍按选择文件取值；(d) `--agent` 显式指定优先。只杀自己启动的子进程
   - Verify: `node .viberigor/changes/desktop-agent-detection/evidence/probe-startup.mjs` 四种情形均输出符合预期，输出存入 `evidence/probe-startup.txt`
   - No test needed: 本任务产出的是验证工具本身
   - Depends on: 3.2
-- [ ] 3.4 C3 检查点验证
+- [x] 3.4 C3 检查点验证
   - Files: 无
   - Steps: 构建、全量测试、CLI 基线，运行探针
   - Verify: `npm run build` 通过；`npm test` 无新增失败；CLI 基线 29 条无差异；3.3 的探针全部符合预期

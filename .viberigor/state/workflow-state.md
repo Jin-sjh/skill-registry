@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
 - 分支：main
-- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1（d1126d1）已提交；C2 已完成，待用户确认并提交；下一步 C3
+- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1（d1126d1）已提交；C2（4f2c7a4）已提交；C3 已完成，待用户确认并提交；下一步 C4
 - 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
 - 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
 - 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
@@ -203,3 +203,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09T03:35:09Z` S4-4 C1：profiles.ts 新增 builtinAgentNames；新增 src/service/agents.ts（explicitAgent、isInstalled、listAgents、读写选择、resolveStartupAgent、单例状态）及三个测试文件。验证：build 通过；npm test 116 通过、2 跳过（跳过数不变）；CLI 基线 29 条无差异；边界测试经故意引入 agent.js 的负向检查确认有效。tasks.md 1.1 至 1.5 已勾选。待用户确认并提交。
 
 - `2026-12-09T04:02:41Z` S4-5 C2：api.ts 的 getAgents 新增 source 与 agents（current、profiles 不变），新增 setAgent（规范名、显式来源拒绝、等于当前不写、写入返回 restart）；agents.ts 导出 orderedProfiles。新增 test/api-agents.test.ts（12 条）。验证：build 通过；npm test 128 通过、2 跳过；两个 api 特征测试文件未改动且通过；CLI 基线 29 条无差异。tasks.md 2.1 至 2.3 已勾选。待用户确认并提交。
+
+- `2026-12-09T04:10:04Z` S4-6 C3：main.ts 改为先确定 Agent（选择文件、resolveStartupAgent、非显式时写 SKILLS_AGENT 与 SKILLS_AGENT_BY_APP）再动态 import api.js；setAgent 成功后 100ms 重启，restarting 期间 window-all-closed 不退出。新增 evidence/probe-startup.mjs，真实启动 Electron（--remote-debugging-port 与 --user-data-dir，四个环境变量全部指向临时目录），7 个情形全部通过，含端到端的切换重启与重启后再次切换（输出见 evidence/probe-startup.txt）；探针结束后无残留进程与临时目录。build 通过；npm test 128 通过、2 跳过；CLI 基线 29 条无差异。待用户确认并提交。
