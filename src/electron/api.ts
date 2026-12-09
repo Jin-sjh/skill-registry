@@ -285,7 +285,7 @@ function setAgentApi(name: unknown): ApiResult {
     return { ok: false, error: `未知的 Agent: ${String(name)}` };
   }
   if (currentSource() === 'explicit') {
-    return { ok: false, error: '当前 Agent 由命令行参数或环境变量指定，无法在界面中切换。' };
+    return { ok: false, error: '当前 Agent 由命令行参数或环境变量指定，需要去掉该指定后才能在界面中切换。' };
   }
   if (name === AGENT_PROFILE.name) return { ok: true, data: { restart: false } };
   const file = getChoiceFile();

@@ -47,6 +47,8 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   ipcMain.handle('api', (_e: unknown, method: string, params: Record<string, unknown>) => {
+    // 已经在重启：不再接受新的切换，避免返回值与最终结果不一致。
+    if (method === 'setAgent' && restarting) return { ok: false, error: '正在重启应用，请稍候。' };
     const result = dispatch(method, params as Record<string, any>);
     if (method === 'setAgent' && result.ok && (result as any).data?.restart && !restarting) {
       restarting = true;

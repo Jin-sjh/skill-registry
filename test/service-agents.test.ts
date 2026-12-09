@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentProfile } from '../src/profiles.js';
 import {
@@ -75,6 +75,17 @@ describe('explicitAgent', () => {
     expect(explicitAgent(['node', 'x'], { SKILLS_AGENT: '' })).toBeUndefined();
   });
 
+  it('--agent 缺值时继续看环境变量（与 agent.ts 一致）', () => {
+    expect(explicitAgent(['node', 'x', '--agent'], { SKILLS_AGENT: 'trae' })).toBe('trae');
+    expect(explicitAgent(['node', 'x', '--agent'], {})).toBeUndefined();
+  });
+
+  it('--agent= 与 --agent "" 的空值视为没有参数，且第一个 --agent 决定结果', () => {
+    expect(explicitAgent(['node', 'x', '--agent='], { SKILLS_AGENT: 'trae' })).toBe('trae');
+    expect(explicitAgent(['node', 'x', '--agent', ''], {})).toBeUndefined();
+    expect(explicitAgent(['node', 'x', '--agent=', '--agent', 'codex'], {})).toBeUndefined();
+  });
+
   it('参数优先于环境变量', () => {
     expect(explicitAgent(['node', 'x', '--agent', 'codex'], { SKILLS_AGENT: 'trae' })).toBe('codex');
   });
@@ -107,6 +118,21 @@ describe('isInstalled / listAgents', () => {
     expect(isInstalled(p, { home })).toBe(false);
     mkdirSync(join(home, 'mytool-skills'));
     expect(isInstalled(p, { home })).toBe(true);
+  });
+
+  it('上级是磁盘根目录时改查视图目录自身', () => {
+    const root = parse(home).root;
+    const p = prof('rootish', join(root, 'skills-probe-xyz'));
+    const seen: string[] = [];
+    isInstalled(p, { home, exists: (x) => (seen.push(x), false) });
+    expect(seen).toEqual([p.viewDir]);
+  });
+
+  it.runIf(process.platform === 'win32')('Windows 上主目录比较不区分大小写', () => {
+    const p = prof('mixed', join(home.toUpperCase(), 'mytool-skills'));
+    const seen: string[] = [];
+    isInstalled(p, { home: home.toLowerCase(), exists: (x) => (seen.push(x), false) });
+    expect(seen).toEqual([p.viewDir]);
   });
 
   it('exists 可注入', () => {

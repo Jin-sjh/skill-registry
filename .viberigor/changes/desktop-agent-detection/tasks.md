@@ -101,9 +101,5 @@
   - Verify: `npm run build` 通过；`npm test` 无新增失败，跳过数不增加；CLI 基线 29 条无差异；验收 1 到 6 各有证据记入 `verification.md`
   - No test needed: 本任务只汇总前面任务的验证
   - Depends on: 4.3
-- [ ] 5.2 同步重构任务的 5b 界面走查
-  - Files: `.viberigor/changes/extract-shared-service/verification.md`、`.viberigor/changes/extract-shared-service/tasks.md`
-  - Steps: 在 4.3 同一次沙箱走查里补做 `extract-shared-service` 的 5b 项（场景、MCP、Harness 等页面的核对），结果写入该任务的 `verification.md`，勾选其 `tasks.md` 的 5.2
-  - Verify: `extract-shared-service/verification.md` 的 5b 有结果；其 `tasks.md` 的 5.2 已勾选
-  - No test needed: 验证与文档记录
-  - Depends on: 5.1
+
+> 原 5.2“同步重构任务的 5b 界面走查”已于 2026-12-09 经用户决定移出本变更：它属于 `extract-shared-service` 的收尾，5b 仍在那个变更里暂停，等用户逐项走查后再勾选其 5.2、5.3。

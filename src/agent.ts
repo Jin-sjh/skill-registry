@@ -13,8 +13,8 @@ function parseAgentArgv(): string | undefined {
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--agent') return argv[i + 1];
-    if (a.startsWith('--agent=')) return a.slice('--agent='.length);
+    if (a === '--agent') return argv[i + 1] || undefined;
+    if (a.startsWith('--agent=')) return a.slice('--agent='.length) || undefined;
   }
   return undefined;
 }

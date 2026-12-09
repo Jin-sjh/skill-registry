@@ -236,7 +236,7 @@ const USER: AgentProfile[] = loadUserProfiles();
 export function resolveProfile(name: string): AgentProfile {
   const lower = name.toLowerCase();
   const hit = [...USER, ...BUILTIN].find(
-    (x) => x.name === lower || x.aliases.some((a) => a.toLowerCase() === lower),
+    (x) => x.name.toLowerCase() === lower || x.aliases.some((a) => a.toLowerCase() === lower),
   );
   return hit ?? templateProfile(lower);
 }

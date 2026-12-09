@@ -77,7 +77,7 @@ function agentControls(info) {
   const opts = info.agents
     .map(
       (a) =>
-        `<option value="${esc(a.name)}" data-installed="${a.installed ? '1' : '0'}" ${a.current ? 'selected' : ''}>${esc(a.name)}（${a.installed ? '已检测到' : '未检测到目录'}）</option>`,
+        `<option value="${esc(a.name)}" data-installed="${a.installed ? '1' : '0'}" data-current="${a.current ? '1' : '0'}" ${a.current ? 'selected' : ''}>${esc(a.name)}（${a.installed ? '已检测到' : '未检测到目录'}）</option>`,
     )
     .join('');
   return `
@@ -302,19 +302,36 @@ async function onAction(e) {
     } else if (a === 'setAgent') {
       const sel = document.getElementById('ov_agent');
       const target = sel.value;
-      const installed = sel.selectedOptions[0]?.dataset.installed === '1';
-      let msg = `切换到 ${target} 并重启应用？\n不同 Agent 的技能与配置数据相互独立，切换后看到的是 ${target} 自己的数据。`;
-      if (!installed) msg += `\n\n注意：未检测到 ${target} 的目录，切换后可能是一份空白数据。`;
-      if (!confirm(msg)) return;
-      // 确认后立即禁用页面上的所有操作，避免重启过程中的误操作。
-      document.querySelectorAll('button, select, input').forEach((el) => { el.disabled = true; });
-      const tip = document.createElement('div');
-      tip.className = 'tip';
-      tip.textContent = '正在重启应用，请稍候…';
-      document.getElementById('panel').prepend(tip);
-      const r = await call('setAgent', { name: target });
-      if (r.ok && r.data && r.data.restart) return; // 保持禁用，等待应用重启
-      flash(r.ok ? '已是当前 Agent，无需切换' : `错误: ${r.error}`, r.ok ? 'o' : 'e');
+      if (sel.selectedOptions[0]?.dataset.current === '1') {
+        flash('已是当前 Agent，无需切换');
+      } else {
+        const installed = sel.selectedOptions[0]?.dataset.installed === '1';
+        let msg = `切换到 ${target} 并重启应用？
+不同 Agent 的技能与配置数据相互独立，切换后看到的是 ${target} 自己的数据。`;
+        if (!installed) msg += `
+
+注意：未检测到 ${target} 的目录，切换后可能是一份空白数据。`;
+        if (!confirm(msg)) return;
+        // 确认后立即禁用页面上的所有操作（含导航与项目目录），避免重启过程中的误操作；
+        // 没有重启（出错、无需切换）时再恢复，因为导航和项目目录不在会被重绘的面板里。
+        const locked = [...document.querySelectorAll('button, select, input')].filter((el) => !el.disabled);
+        locked.forEach((el) => { el.disabled = true; });
+        const tip = document.createElement('div');
+        tip.className = 'tip';
+        tip.textContent = '正在重启应用，请稍候…';
+        document.getElementById('panel').prepend(tip);
+        const unlock = () => { locked.forEach((el) => { el.disabled = false; }); tip.remove(); };
+        let r;
+        try {
+          r = await call('setAgent', { name: target });
+        } catch (err) {
+          unlock();
+          throw err;
+        }
+        if (r.ok && r.data && r.data.restart) return; // 保持禁用，等待应用重启
+        unlock();
+        flash(r.ok ? '已是当前 Agent，无需切换' : `错误: ${r.error}`, r.ok ? 'o' : 'e');
+      }
     } else if (a === 'init') {
       const r = await call('init', { apply: document.getElementById('init_apply').checked, projectOnly: document.getElementById('init_proj').checked });
       flash('初始化完成，见下方日志');

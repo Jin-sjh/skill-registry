@@ -38,12 +38,16 @@ export function explicitAgent(
   const args = argv.slice(2);
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === '--agent') return args[i + 1] || undefined;
-    if (a.startsWith('--agent=')) return a.slice('--agent='.length) || undefined;
+    // 与 agent.ts 一致：第一个 --agent 决定结果；值缺失或为空时视为没有参数，继续看环境变量。
+    if (a === '--agent') return args[i + 1] || fromEnv(env);
+    if (a.startsWith('--agent=')) return a.slice('--agent='.length) || fromEnv(env);
   }
-  const fromEnv = env.SKILLS_AGENT;
-  if (fromEnv && fromEnv !== env.SKILLS_AGENT_BY_APP) return fromEnv;
-  return undefined;
+  return fromEnv(env);
+}
+
+function fromEnv(env: Record<string, string | undefined>): string | undefined {
+  const v = env.SKILLS_AGENT;
+  return v && v !== env.SKILLS_AGENT_BY_APP ? v : undefined;
 }
 
 // 只调用 exists，不创建、不读取目录内容。
@@ -51,7 +55,10 @@ export function isInstalled(profile: AgentProfile, deps: DetectDeps = {}): boole
   const exists = deps.exists ?? existsSync;
   const home = deps.home ?? homedir();
   const parent = dirname(profile.viewDir);
-  const target = resolve(parent) === resolve(home) ? profile.viewDir : parent;
+  // 上级是主目录或磁盘根目录时，上级一定存在，改查视图目录自身；Windows 上路径比较不区分大小写。
+  const norm = (p: string) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
+  const isRoot = dirname(parent) === parent;
+  const target = isRoot || norm(parent) === norm(home) ? profile.viewDir : parent;
   return exists(target);
 }
 

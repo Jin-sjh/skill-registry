@@ -27,6 +27,11 @@ describe('explicitAgent 与 agent.ts 的解析一致', () => {
     { label: '--agent=x', args: ['--agent=gemini'] },
     { label: '只有环境变量', args: [], env: 'trae' },
     { label: '都没有', args: [] },
+    { label: '--agent 缺值但有环境变量', args: ['--agent'], env: 'trae' },
+    { label: '--agent 缺值且无环境变量', args: ['--agent'] },
+    { label: '--agent= 空值', args: ['--agent='], env: 'trae' },
+    { label: '--agent 空字符串', args: ['--agent', ''] },
+    { label: '--agent= 空值在前，后面还有 --agent', args: ['--agent=', '--agent', 'codex'] },
     { label: '两者都有', args: ['--agent', 'codex'], env: 'trae' },
   ];
 
@@ -41,10 +46,12 @@ describe('explicitAgent 与 agent.ts 的解析一致', () => {
   }
 });
 
-function importsOf(file: string): string[] {
+function importsOf(file: string, staticOnly = false): string[] {
   const text = readFileSync(file, 'utf8');
   const out: string[] = [];
-  const re = /(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+  const re = staticOnly
+    ? /(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g
+    : /(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) out.push(m[1] ?? m[2] ?? m[3]);
   return out;
@@ -77,5 +84,28 @@ describe('src/service/agents.ts 的依赖闭包', () => {
     for (const spec of external) {
       expect(spec.startsWith('node:') || spec === 'smol-toml', `意外的外部依赖 ${spec}`).toBe(true);
     }
+  });
+});
+
+describe('src/electron/main.ts 的静态依赖闭包', () => {
+  it('不静态引入 agent / config / api / index，否则 Agent 会在选择之前被固定', () => {
+    const seen = new Set<string>();
+    const walk = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const spec of importsOf(file, true)) {
+        if (!spec.startsWith('.')) continue;
+        walk(resolve(dirname(file), spec.replace(/\.js$/, '.ts')));
+      }
+    };
+    walk(join(SRC, 'electron', 'main.ts'));
+    const files = [...seen].map((f) => f.slice(SRC.length + 1).replace(/\\/g, '/')).sort();
+    for (const bad of ['agent.ts', 'config.ts', 'electron/api.ts', 'index.ts']) {
+      expect(files).not.toContain(bad);
+    }
+    expect(files).toContain('service/agents.ts');
+    // main.ts 通过动态 import 加载 api.js
+    expect(importsOf(join(SRC, 'electron', 'main.ts'))).toContain('./api.js');
+    expect(importsOf(join(SRC, 'electron', 'main.ts'), true)).not.toContain('./api.js');
   });
 });

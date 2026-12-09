@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
 - 分支：main
-- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1（d1126d1）已提交；C2（4f2c7a4）已提交；C3（3a2542b）已提交；C4（2b08622）已提交 4.1、4.2；4.3 走查（937c452）已提交；C5 的 5.1 已完成待提交，5.2 未勾选（5b 无逐项结果）
+- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1（d1126d1）已提交；C2（4f2c7a4）已提交；C3（3a2542b）已提交；C4（2b08622）已提交 4.1、4.2；4.3 走查（937c452）已提交；C5（a73d233）已提交；阶段 5 的 1 至 4 步已做完，待用户确认提交（5.2 已按用户决定移出本变更）
 - 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
 - 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
 - 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
@@ -224,7 +224,8 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 | 步骤 ID | 阶段 | 动作与完成条件 | 所用 Skill | 状态 | 产物与验证证据 | 下一动作 |
 |---|---|---|---|---|---|---|
 | S5-1 | 1. 需求与分级 | proposal.md 写成，等级与依据写明，用户确认范围与验收条件 | vr-spec-propose | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/proposal.md`、`change.yaml`（skip_specs: true） | 进入阶段 2（设计） |
-| S5-2 | 2. 方案 | design.md：主题变量、外壳、组件、六页版式、验证方式 | 主执行者；依 frontend-design、vr-frontend-ui-engineering 的思路 | 待确认 | `.viberigor/changes/desktop-ui-redesign/design.md`；L2 不做工程评审 | 用户确认后提交，进入阶段 3 |
+| S5-2 | 2. 方案 | design.md：主题变量、外壳、组件、六页版式、验证方式 | 主执行者；依 frontend-design、vr-frontend-ui-engineering 的思路 | 已完成（用户确认，5c9cd84） | `.viberigor/changes/desktop-ui-redesign/design.md`；L2 不做工程评审 | 进入阶段 3 |
+| S5-3 | 3. 规格与任务 | tasks.md：6 组 11 个任务；skip_specs，无规格变更 | 主执行者；依 vr-planning-and-task-breakdown | 已完成（用户确认，随本次提交） | `.viberigor/changes/desktop-ui-redesign/tasks.md` | 进入阶段 4 |
 
 ### 事件历史
 
@@ -232,3 +233,6 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 - `2026-12-09T05:41:13Z` S4-9 C5：5.1 全量回归通过（build；128 通过、2 跳过；CLI 基线 29 条无差异；特征测试未改；I-001 复现在），验收 1、2、3、5、6 通过，4 部分通过（自动化覆盖，缺人工点击证据），写入 verification.md。5.2：用户只答复“走查完成，可以的”，没有 5b 各页的逐项结果，因此不勾选 extract-shared-service 的 5.2，也不改其 verification.md。待用户确认并提交。
 - `2026-12-09` S5-2：design.md 写成，等待用户确认。设计中发现现有模板的内联 `style` 属性与 CSP 冲突（阶段 4 实测确认），重做时全部改 class；设计稿的 `--muted` 对比度不足，已加深；不加设计稿里的“技能数”卡与页面副标题，避免新增数据与文案。工作区另有 Agent 识别任务的 `src/` 未提交改动，本任务未触碰。
+- `2026-12-09` S5-2：用户确认设计。S5-3：tasks.md 写成。与设计预告相比顺序调整：走查脚本与改动前基准排在最前（必须在界面改动前采集），其后依次是主题外壳、概览初始化、技能 MCP 诊断、Harness、改后走查。Agent 识别任务已通知 `public/` 可用（a73d233）；阶段 4 开始前核对工作区里 `src/` 的未提交改动不涉及 `public/`。门禁自查：每个任务有 Files 与 Verify，依赖都在前，无循环，设计无未决问题。等待用户确认。
+
+- `2026-12-09T06:08:59Z` S5：阶段 5 完成待确认。规格一致性：1 个 CRITICAL（任务 5.2）按用户决定移出本变更，2 个 WARNING 已修。独立审查 6 条意见全部核实属实并已修（ui.js 恢复控件、--agent 空值解析对齐、自定义名大小写、main.ts 闭包测试、根目录与大小写检测、重启中拒绝 setAgent），7 条存疑项按理由不处理，另记 I-007。回归：build 通过；139 通过、2 跳过；CLI 基线 29 条无差异；探针 9 个情形通过。未覆盖：界面点击交互无人工证据。未解决：疑 2（固定当前 Agent 需切走再切回）待用户决定。
