@@ -9,6 +9,7 @@
 | 1.1 | `node evidence/walkthrough-ui.mjs --out <目录>` 连续运行两次，再用 `compare-walkthrough.mjs` 比对 | 30 步、缺失控件 0；两次逐步一致；退出后无残留 Electron 进程与临时目录 | 第一次比对发现路径与时间戳未归一化、确认框依赖 CDP 事件时序，已修后复测一致 |
 | 1.2 | `walkthrough-ui.mjs --out evidence/before --shots` | 30 步、缺失控件 0、24 张截图、溢出 0 | 基准采于 `public/ui.js`（blob `ca5532a`，含 Agent 识别任务尚未提交的 setAgent 改动）、`ui.css`（`668d6e2`）、`ui.html`（`32962c8`）的工作区状态；Agent 识别任务确认不再改 `public/`，其提交后 `ui.js` 内容应不变，阶段 5 前用 `git hash-object` 核对 |
 | 2.1 | `file public/ui.css`；`grep` 颜色字面量；`npm run build`；旧模板下 `walkthrough-ui.mjs --shots` 并与基准比对 | CRLF；颜色字面量只在变量块内（60 行之后无命中）；build 通过；30 步与基准一致，24 张截图溢出 0 | 旧模板配新样式已明显改善；浅色与深色截图目视检查了概览与 Harness |
+| 2.2 | `node --check public/ui.js`；`git diff public/ui.js` 的 `call(` 无增减；`file` 核对 CRLF；改后 `walkthrough-ui.mjs --shots` 与基准比对 | 语法通过；CRLF；30 步与基准一致；24 张截图溢出 0；`style="` 在 ui.html 已清零，ui.js 仍余 15 处（留给 3.x 至 5.x） | Agent 识别任务已提交（b31c4ff），`ui.js` 基线 blob 仍为 `ca5532a`，基准有效；`flash` 与 `render` 的包装合并为单层 `.log`，反馈文本不变 |
 
 ## 规格一致性
 

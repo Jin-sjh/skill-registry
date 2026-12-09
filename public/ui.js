@@ -19,7 +19,20 @@ async function call(method, params = {}) {
 }
 
 function flash(text, cls) {
-  state.pendingLog = `<span class="${cls || 'o'}">${esc(text)}</span>`;
+  state.pendingLog = `<div class="log flash"><span class="${cls || 'o'}">${esc(text)}</span></div>`;
+}
+
+// 导航图标：内联 SVG（stroke 取当前文字色），不引用外部资源。
+const ICONS = {
+  overview: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  init: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/>',
+  skills: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  harness: '<path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/>',
+  mcp: '<path d="M9 3v5"/><path d="M15 3v5"/><path d="M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v3"/>',
+  doctor: '<path d="M3 12h4l3 8 4-16 3 8h4"/>',
+};
+function icon(name) {
+  return `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 }
 
 function logLines(lines, cls) {
@@ -263,7 +276,7 @@ async function render() {
   const panel = document.getElementById('panel');
   let head = '';
   if (state.pendingLog) {
-    head = `<div class="log">${state.pendingLog}</div><div style="height:14px"></div>`;
+    head = state.pendingLog;
     state.pendingLog = null;
   }
   panel.innerHTML = head + (await VIEWS[state.view]());
@@ -439,7 +452,7 @@ function init() {
     ['doctor', '诊断'],
   ];
   const nav = document.getElementById('nav');
-  nav.innerHTML = navItems.map(([v, l]) => `<button data-view="${v}">${l}</button>`).join('');
+  nav.innerHTML = navItems.map(([v, l]) => `<button data-view="${v}">${icon(v)}<span>${l}</span></button>`).join('');
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-view]');
     if (!b) return;

@@ -24,7 +24,7 @@
   - Verify: `file public/ui.css` 显示 CRLF；`grep -nE "#[0-9a-fA-F]{3,8}" public/ui.css` 的命中全部位于变量定义块内；`npm run build` 通过
   - No test needed: 样式，由第 6 组走查与截图验证
   - Depends on: 1.2
-- [ ] 2.2 外壳：`ui.html`、`ICONS` 与导航、`render` 的反馈包装
+- [x] 2.2 外壳：`ui.html`、`ICONS` 与导航、`render` 的反馈包装
   - Files: `public/ui.html`、`public/ui.js`
   - Steps: `ui.html` 改成侧栏（品牌、导航、底部项目目录）加主区，`id`（`app`、`sidebar`、`nav`、`panel`、`projectRoot`）、占位文字、标题文字不变，CSP 不改；`ui.js` 增 `ICONS`（内联 SVG，`stroke="currentColor"`），导航按钮渲染加图标，`data-view` 与点击逻辑不变；`render()` 的 `head` 去掉内联 `style` 占位，改用 `.feedback`，`flash` 生成的 span 外加 `.log.flash`。不动 `onAction`
   - Verify: `git diff public/ui.js` 中 `call(` 的方法名与参数键无增减；`grep -n 'style="' public/ui.html public/ui.js` 为空（此任务范围内的两处已消除，其余在后续任务中消除，每个任务结束时该命令的命中数只减不增）；`npm run build` 通过；沙箱启动后能看到新外壳并能切换六个导航页
