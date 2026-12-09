@@ -95,7 +95,7 @@
 
 ## 5. C5 回归与验证记录
 
-- [ ] 5.1 全量回归
+- [x] 5.1 全量回归
   - Files: `.viberigor/changes/desktop-agent-detection/verification.md`
   - Steps: 运行构建、全量测试、CLI 基线、`grep -rn I-001 src/` 确认重构遗留的 I-001 复现仍在；逐条对照提案的 6 条验收
   - Verify: `npm run build` 通过；`npm test` 无新增失败，跳过数不增加；CLI 基线 29 条无差异；验收 1 到 6 各有证据记入 `verification.md`
