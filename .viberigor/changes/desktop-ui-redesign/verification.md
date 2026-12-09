@@ -15,6 +15,8 @@
 
 | 4.1、4.2 | `node --check`；`git diff -U0 public/ui.js` 无 `call(` 行增减；改后走查与基准比对 | 30 步一致，24 张截图溢出 0；目视检查技能页（浅色）与 MCP 页（深色 880×600） | `ui.js` 的 `style="` 命中从 15 降到 5（余下 5 处都在 Harness 页，留给 5.1）；MCP 新增表单改两列网格，字段与 `id` 不变 |
 
+| 5.1 | `node --check`；`git diff -U0 public/ui.js` 无 `call(` 行增减；`grep -c 'style="'` ui.html、ui.js 均为 0；改后走查与基准比对 | 30 步一致（含 Harness 的 11 步），24 张截图溢出 0；目视检查 880×600 浅色 Harness 页 | 卡片内编辑组按场景、模型、MCP 分组，底部操作栏“切换、回滚”在左，“删除”靠右；动态 `id` 与 `data-*` 不变 |
+
 ## 规格一致性
 
 待阶段 5。

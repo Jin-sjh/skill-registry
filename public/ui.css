@@ -207,3 +207,4 @@ td.sub { word-break: break-all; }
 .btn.sm { min-height: 26px; padding: 2px 10px; font-size: 12px; }
 td.end { text-align: right; width: 1%; white-space: nowrap; }
 .section table:last-child { margin-bottom: 0; }
+.harness-card:last-child { margin-bottom: 0; }

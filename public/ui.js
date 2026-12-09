@@ -202,16 +202,25 @@ async function viewHarness() {
       <div class="harness-card">
         <h4>${esc(h.name)} ${h.name === hl.data.active ? '<span class="tag on">激活</span>' : ''}</h4>
         <div class="sub">场景: ${esc(h.scene)} · 模型: ${h.model ? esc(h.model) : '（未设）'} · MCP: ${mcpTags || '（无）'}</div>
-        <div class="row" style="margin-top:10px">
-          <label class="field" style="min-width:150px">场景<select id="hscene_${esc(h.name)}">${sceneOpts}</select></label>
-          <button class="btn ghost" data-action="harnessSetScene" data-name="${esc(h.name)}">设场景</button>
-          <label class="field" style="min-width:150px">模型<input id="hmodel_${esc(h.name)}" value="${h.model ? esc(h.model) : ''}"/></label>
-          <button class="btn ghost" data-action="harnessSetModel" data-name="${esc(h.name)}">设模型</button>
-          <label class="field" style="min-width:150px">加 MCP<select id="hmcp_${esc(h.name)}">${mcpOpts}</select></label>
-          <button class="btn ghost" data-action="harnessAddMcp" data-name="${esc(h.name)}">添加</button>
+        <div class="row">
+          <div class="group">
+            <label class="field">场景<select id="hscene_${esc(h.name)}">${sceneOpts}</select></label>
+            <button class="btn ghost" data-action="harnessSetScene" data-name="${esc(h.name)}">设场景</button>
+          </div>
+          <div class="group">
+            <label class="field">模型<input id="hmodel_${esc(h.name)}" value="${h.model ? esc(h.model) : ''}"/></label>
+            <button class="btn ghost" data-action="harnessSetModel" data-name="${esc(h.name)}">设模型</button>
+          </div>
+          <div class="group">
+            <label class="field">加 MCP<select id="hmcp_${esc(h.name)}">${mcpOpts}</select></label>
+            <button class="btn ghost" data-action="harnessAddMcp" data-name="${esc(h.name)}">添加</button>
+          </div>
+        </div>
+        <div class="actions">
           <label class="inline"><input type="checkbox" id="hdry_${esc(h.name)}"/> dry-run</label>
           <button class="btn" data-action="harnessUse" data-name="${esc(h.name)}">切换</button>
           <button class="btn ghost" data-action="harnessRestore" data-name="${esc(h.name)}">回滚</button>
+          <span class="spacer"></span>
           <button class="btn danger" data-action="harnessRemove" data-name="${esc(h.name)}">删除</button>
         </div>
       </div>`;
@@ -222,14 +231,14 @@ async function viewHarness() {
     <div class="section">
       <h3>新建</h3>
       <div class="row">
-        <label class="field" style="min-width:160px">名称<input id="hn_name"/></label>
+        <label class="field wide">名称<input id="hn_name"/></label>
         <label class="field">场景<select id="hn_scene">${sceneOpts}</select></label>
         <button class="btn" data-action="harnessCreate">创建</button>
       </div>
     </div>
     <div class="section">
       <h3>现有（${harnesses.length}）</h3>
-      ${cards || '<div class="muted">暂无 harness</div>'}
+      ${cards || '<div class="empty muted">暂无 harness</div>'}
     </div>`;
 }
 

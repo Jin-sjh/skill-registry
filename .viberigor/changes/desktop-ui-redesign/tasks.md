@@ -63,7 +63,7 @@
 
 ## 5. Harness 页
 
-- [ ] 5.1 重写 `viewHarness` 的模板
+- [x] 5.1 重写 `viewHarness` 的模板
   - Files: `public/ui.js`
   - Steps: 按 D5.4：“新建”分区；每个 harness 一张卡片：头部（名称、“激活”标签、摘要行含带 × 的 MCP 标签）、三个编辑组（场景、模型、加 MCP）、底部操作栏（dry-run 勾选、“切换”主、“回滚”次、“删除”危险靠右）。动态 `id`（`hscene_<name>`、`hmodel_<name>`、`hmcp_<name>`、`hdry_<name>`）与 `data-name`、`data-mcp`、`data-action` 不变，名称仍经 `esc()`；无 harness 时空状态文案“暂无 harness”不变
   - Verify: `git diff` 仅 `viewHarness`；沙箱里创建两个 harness 后页面渲染正常，卡片在 880 宽下不溢出
