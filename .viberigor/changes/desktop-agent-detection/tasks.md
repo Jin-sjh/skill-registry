@@ -75,13 +75,13 @@
 
 ## 4. C4 概览页界面
 
-- [ ] 4.1 概览页 Agent 区块
+- [x] 4.1 概览页 Agent 区块
   - Files: `public/ui.js`
   - Steps: “当前 Agent”卡片显示名字与来源标签（已检测到（未固定）、你选择的、由环境变量或参数指定、默认）；快捷设置下新增 Agent 下拉框与“切换并重启”按钮；显式来源时禁用并显示原因；点击后 `confirm()`（文案说明数据相互独立，未检测到时额外提示），确认后禁用全部按钮并提示重启；`getAgents` 失败或缺少 `agents` 时降级
   - Verify: `node --check public/ui.js` 通过；沙箱中的界面走查见 4.3
   - No test needed: 前端脚本无单元测试设施，行为由 4.3 在沙箱中验证
   - Depends on: 3.4
-- [ ] 4.2 界面静态检查
+- [x] 4.2 界面静态检查
   - Files: `public/ui.js`
   - Steps: 逐条对照 `spec.md` 中“概览页的 Agent 区块”的四个场景检查实现
   - Verify: 每个场景在 `ui.js` 中能找到对应分支（显式禁用、取消不调用、确认后禁用、失败降级），结果记入 `verification.md`

@@ -29,15 +29,17 @@ function logLines(lines, cls) {
 // ---------- 视图 -----------
 
 async function viewOverview() {
-  const [st, ag] = await Promise.all([call('getState'), call('getAgents')]);
+  // getAgents 失败不影响其余内容：Agent 区块降级为只显示当前 Agent。
+  const [st, ag] = await Promise.all([call('getState'), call('getAgents').catch(() => null)]);
   const d = st.data;
+  const agentInfo = ag && ag.ok && ag.data && Array.isArray(ag.data.agents) ? ag.data : null;
   const sceneOpts = d.scenes.map((s) => `<option ${s === d.activeScene ? 'selected' : ''}>${esc(s)}</option>`).join('');
   const modeOpts = ['lenient', 'strict'].map((m) => `<option ${m === d.mode ? 'selected' : ''}>${esc(m)}</option>`).join('');
   const linkOpts = ['symlink', 'copy'].map((m) => `<option ${m === d.link ? 'selected' : ''}>${esc(m)}</option>`).join('');
   return `
     <h2 class="panel-h">概览</h2>
     <div class="cards">
-      <div class="card"><div class="k">当前 Agent</div><div class="v">${esc(d.agent)}</div></div>
+      <div class="card"><div class="k">当前 Agent</div><div class="v">${esc(d.agent)}</div>${agentInfo ? `<div class="k">${esc(SOURCE_LABELS[agentInfo.source] || '')}</div>` : ''}</div>
       <div class="card"><div class="k">当前场景</div><div class="v">${esc(d.activeScene)}</div></div>
       <div class="card"><div class="k">激活 Harness</div><div class="v">${d.activeHarness || '（无）'}</div></div>
       <div class="card"><div class="k">项目目录</div><div class="v">${d.projectRoot ? esc(d.projectRoot) : '（未检测到）'}</div></div>
@@ -57,7 +59,33 @@ async function viewOverview() {
         <label class="inline"><input type="checkbox" id="ov_share" ${d.shareRegistry ? 'checked' : ''}/> 共享注册表</label>
         <button class="btn ghost" data-action="setShare">设置</button>
       </div>
+      ${agentControls(agentInfo)}
     </div>`;
+}
+
+const SOURCE_LABELS = {
+  detected: '已检测到（未固定）',
+  remembered: '你选择的',
+  explicit: '由环境变量或参数指定',
+  default: '默认',
+};
+
+// Agent 切换区：显式指定时禁用并说明原因；没有 agents 列表时不显示。
+function agentControls(info) {
+  if (!info) return '';
+  const locked = info.source === 'explicit';
+  const opts = info.agents
+    .map(
+      (a) =>
+        `<option value="${esc(a.name)}" data-installed="${a.installed ? '1' : '0'}" ${a.current ? 'selected' : ''}>${esc(a.name)}（${a.installed ? '已检测到' : '未检测到目录'}）</option>`,
+    )
+    .join('');
+  return `
+      <div class="row">
+        <label class="field">Agent<select id="ov_agent" ${locked ? 'disabled' : ''}>${opts}</select></label>
+        <button class="btn" data-action="setAgent" ${locked ? 'disabled' : ''}>切换并重启</button>
+        ${locked ? '<span class="tip">当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。</span>' : ''}
+      </div>`;
 }
 
 async function viewInit() {
@@ -271,6 +299,22 @@ async function onAction(e) {
     } else if (a === 'setShare') {
       await call('setShareRegistry', { value: document.getElementById('ov_share').checked });
       flash('已更新共享注册表设置');
+    } else if (a === 'setAgent') {
+      const sel = document.getElementById('ov_agent');
+      const target = sel.value;
+      const installed = sel.selectedOptions[0]?.dataset.installed === '1';
+      let msg = `切换到 ${target} 并重启应用？\n不同 Agent 的技能与配置数据相互独立，切换后看到的是 ${target} 自己的数据。`;
+      if (!installed) msg += `\n\n注意：未检测到 ${target} 的目录，切换后可能是一份空白数据。`;
+      if (!confirm(msg)) return;
+      // 确认后立即禁用页面上的所有操作，避免重启过程中的误操作。
+      document.querySelectorAll('button, select, input').forEach((el) => { el.disabled = true; });
+      const tip = document.createElement('div');
+      tip.className = 'tip';
+      tip.textContent = '正在重启应用，请稍候…';
+      document.getElementById('panel').prepend(tip);
+      const r = await call('setAgent', { name: target });
+      if (r.ok && r.data && r.data.restart) return; // 保持禁用，等待应用重启
+      flash(r.ok ? '已是当前 Agent，无需切换' : `错误: ${r.error}`, r.ok ? 'o' : 'e');
     } else if (a === 'init') {
       const r = await call('init', { apply: document.getElementById('init_apply').checked, projectOnly: document.getElementById('init_proj').checked });
       flash('初始化完成，见下方日志');

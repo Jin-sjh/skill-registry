@@ -39,6 +39,41 @@ async function callApi(port, method, params = {}) {
   });
 }
 
+async function evalPage(port, expression) {
+  return cdp(port, async (send) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    return r.result?.result?.value;
+  });
+}
+
+// 等概览页渲染出 Agent 区块（或确认已渲染完成但没有该区块），返回页面快照
+async function overviewSnapshot(port) {
+  const end = Date.now() + 30000;
+  while (Date.now() < end) {
+    try {
+      const snap = await evalPage(port, `(() => {
+        const cards = document.querySelector('#panel .cards');
+        if (!cards) return null;
+        const sel = document.getElementById('ov_agent');
+        const btn = document.querySelector('[data-action="setAgent"]');
+        return {
+          cards: cards.querySelectorAll('.card').length,
+          agentCard: cards.querySelector('.card').innerText.replace(/\s+/g, ' '),
+          hasSelect: !!sel,
+          selectDisabled: sel ? sel.disabled : null,
+          buttonDisabled: btn ? btn.disabled : null,
+          options: sel ? [...sel.options].map((o) => o.text) : [],
+          selected: sel ? sel.value : null,
+          tip: document.querySelector('#panel .tip') ? document.querySelector('#panel .tip').innerText : '',
+        };
+      })()`);
+      if (snap) return snap;
+    } catch { /* 页面还没好 */ }
+    await sleep(500);
+  }
+  throw new Error('概览页没有渲染出来');
+}
+
 async function waitApi(port, method, pred, timeoutMs = 30000) {
   const end = Date.now() + timeoutMs;
   let last;
@@ -172,6 +207,29 @@ await scenario('(e) 在界面接口里切换：写选择文件、应用重启、
     return third.data.source === 'remembered'
       ? `OK claude-code(detected) -> codex -> claude-code，均为重启后生效，选择文件在 ${userData}`
       : `第二次重启后来源异常: ${third.data.source}`;
+  },
+});
+
+await scenario('(f) 概览页：检测到时显示来源与下拉框，可操作', {
+  dirs: ['.claude'],
+  body: async (port) => {
+    const x = await overviewSnapshot(port);
+    return x.cards === 7 && x.hasSelect && x.selectDisabled === false && x.buttonDisabled === false &&
+      x.selected === 'claude-code' && x.agentCard.includes('已检测到（未固定）') &&
+      x.options.includes('claude-code（已检测到）') && x.options.includes('gemini（未检测到目录）')
+      ? 'OK ' + JSON.stringify({ agentCard: x.agentCard, options: x.options.slice(0, 3) })
+      : '快照不符: ' + JSON.stringify(x);
+  },
+});
+
+await scenario('(g) 概览页：--agent 显式指定时下拉框与按钮禁用并有说明', {
+  args: ['--agent', 'codex'],
+  body: async (port) => {
+    const x = await overviewSnapshot(port);
+    return x.hasSelect && x.selectDisabled === true && x.buttonDisabled === true &&
+      x.agentCard.includes('由环境变量或参数指定') && x.tip.includes('命令行参数或环境变量')
+      ? 'OK ' + JSON.stringify({ agentCard: x.agentCard, tip: x.tip })
+      : '快照不符: ' + JSON.stringify(x);
   },
 });
 
