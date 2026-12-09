@@ -89,6 +89,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: 14px;
 }
 #nav button:hover { background: var(--hover); color: var(--text); }
+#nav button:disabled { opacity: 0.5; cursor: not-allowed; background: transparent; color: var(--muted); }
 #nav button.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; box-shadow: inset 2px 0 var(--accent); }
 .nav-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #sidebar > .field { margin-top: auto; padding: 10px 6px 0; }
@@ -109,7 +110,7 @@ input[type="text"], input:not([type]), select, textarea {
 .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--muted); }
 .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .field textarea { resize: vertical; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
-.field.wide { min-width: 240px; }
+.field.wide, .row .field.wide { min-width: 260px; }
 .field.grow { flex: 1 1 240px; }
 .row .field { min-width: 150px; }
 input[type="checkbox"] { width: 15px; height: 15px; min-height: 0; accent-color: var(--accent); margin: 0; }
@@ -139,7 +140,7 @@ label.inline { display: flex; align-items: center; gap: 7px; font-size: 13px; co
 .btn.ghost:hover { background: var(--hover); filter: none; }
 .btn.danger { background: var(--err-bg); border-color: transparent; color: var(--err); }
 .btn.danger:hover { filter: brightness(0.96); }
-.btn:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+.btn:disabled, .btn.danger:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
 
 /* ---------- 页面与卡片 ---------- */
 #panel { flex: 1; min-width: 0; padding: 26px 30px; overflow-y: auto; }
@@ -191,7 +192,6 @@ td.sub { word-break: break-all; }
 .log.flash:has(.o) { background: var(--ok-bg); border-left-color: var(--ok); }
 .log.flash:has(.e) { background: var(--err-bg); border-left-color: var(--err); }
 .log.flash:has(.w) { background: var(--warn-bg); border-left-color: var(--warn); }
-.feedback { margin-bottom: 16px; }
 
 /* ---------- Harness ---------- */
 .harness-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; background: var(--surface); }

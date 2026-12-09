@@ -84,7 +84,7 @@
   - Verify: 六页在三种条件下均无横向溢出，对比度全部达标，两种 Agent 状态渲染正确；截图齐全
   - No test needed: 验证与记录
   - Depends on: 6.1
-- [ ] 6.3 全量构建与测试、用户验收
+- [x] 6.3 全量构建与测试、用户验收
   - Files: `verification.md`
   - Steps: 运行 `npm run build`、`npm test`，对照基线（跳过数不增加）；把浅色深色截图发给用户，请用户在沙箱窗口中亲自看一遍并答复观感是否明显改善
   - Verify: `npm run build` 通过；`npm test` 无新增失败；用户答复已记入 `verification.md`
