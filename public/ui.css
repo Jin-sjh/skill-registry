@@ -199,3 +199,6 @@ td.sub { word-break: break-all; }
 .harness-card .row { margin-top: 12px; margin-bottom: 0; }
 .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .actions .spacer { flex: 1; }
+
+.row.divided { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.tip.flat { margin: 0; flex: 1 1 260px; }

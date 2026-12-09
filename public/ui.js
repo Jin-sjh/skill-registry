@@ -54,7 +54,7 @@ async function viewOverview() {
     <div class="cards">
       <div class="card"><div class="k">当前 Agent</div><div class="v">${esc(d.agent)}</div>${agentInfo ? `<div class="k">${esc(SOURCE_LABELS[agentInfo.source] || '')}</div>` : ''}</div>
       <div class="card"><div class="k">当前场景</div><div class="v">${esc(d.activeScene)}</div></div>
-      <div class="card"><div class="k">激活 Harness</div><div class="v">${d.activeHarness || '（无）'}</div></div>
+      <div class="card"><div class="k">激活 Harness</div><div class="v">${d.activeHarness ? esc(d.activeHarness) : '（无）'}</div></div>
       <div class="card"><div class="k">项目目录</div><div class="v">${d.projectRoot ? esc(d.projectRoot) : '（未检测到）'}</div></div>
       <div class="card"><div class="k">场景数</div><div class="v">${d.scenes.length}</div></div>
       <div class="card"><div class="k">Harness 数</div><div class="v">${Object.keys(d.harnesses).length}</div></div>
@@ -63,14 +63,22 @@ async function viewOverview() {
     <div class="section">
       <h3>快捷设置</h3>
       <div class="row">
-        <label class="field">场景<select id="ov_scene">${sceneOpts}</select></label>
-        <button class="btn" data-action="setScene">切换场景</button>
-        <label class="field">模式<select id="ov_mode">${modeOpts}</select></label>
-        <button class="btn" data-action="setMode">设置模式</button>
-        <label class="field">链接<select id="ov_link">${linkOpts}</select></label>
-        <button class="btn" data-action="setLink">设置链接</button>
-        <label class="inline"><input type="checkbox" id="ov_share" ${d.shareRegistry ? 'checked' : ''}/> 共享注册表</label>
-        <button class="btn ghost" data-action="setShare">设置</button>
+        <div class="group">
+          <label class="field">场景<select id="ov_scene">${sceneOpts}</select></label>
+          <button class="btn ghost" data-action="setScene">切换场景</button>
+        </div>
+        <div class="group">
+          <label class="field">模式<select id="ov_mode">${modeOpts}</select></label>
+          <button class="btn ghost" data-action="setMode">设置模式</button>
+        </div>
+        <div class="group">
+          <label class="field">链接<select id="ov_link">${linkOpts}</select></label>
+          <button class="btn ghost" data-action="setLink">设置链接</button>
+        </div>
+        <div class="group">
+          <label class="inline"><input type="checkbox" id="ov_share" ${d.shareRegistry ? 'checked' : ''}/> 共享注册表</label>
+          <button class="btn ghost" data-action="setShare">设置</button>
+        </div>
       </div>
       ${agentControls(agentInfo)}
     </div>`;
@@ -94,10 +102,12 @@ function agentControls(info) {
     )
     .join('');
   return `
-      <div class="row">
-        <label class="field">Agent<select id="ov_agent" ${locked ? 'disabled' : ''}>${opts}</select></label>
-        <button class="btn" data-action="setAgent" ${locked ? 'disabled' : ''}>切换并重启</button>
-        ${locked ? '<span class="tip">当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。</span>' : ''}
+      <div class="row divided">
+        <div class="group">
+          <label class="field wide">Agent<select id="ov_agent" ${locked ? 'disabled' : ''}>${opts}</select></label>
+          <button class="btn" data-action="setAgent" ${locked ? 'disabled' : ''}>切换并重启</button>
+        </div>
+        ${locked ? '<span class="tip flat">当前 Agent 由命令行参数或环境变量指定；去掉该指定后才能在这里切换。</span>' : ''}
       </div>`;
 }
 
@@ -105,10 +115,12 @@ async function viewInit() {
   return `
     <h2 class="panel-h">初始化 / 吸入注册表</h2>
     <div class="tip">扫描已安装的技能视图，将含 SKILL.md 的目录吸入统一注册表（真源）。预览模式不改动任何文件。</div>
-    <div class="row">
-      <label class="inline"><input type="checkbox" id="init_apply"/> 应用（不勾=预览）</label>
-      <label class="inline"><input type="checkbox" id="init_proj"/> 仅当前项目</label>
-      <button class="btn" data-action="init">运行</button>
+    <div class="section">
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="init_apply"/> 应用（不勾=预览）</label>
+        <label class="inline"><input type="checkbox" id="init_proj"/> 仅当前项目</label>
+        <button class="btn" data-action="init">运行</button>
+      </div>
     </div>`;
 }
 

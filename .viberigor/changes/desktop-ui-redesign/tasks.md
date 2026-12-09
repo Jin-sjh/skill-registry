@@ -33,13 +33,13 @@
 
 ## 3. 概览与初始化页
 
-- [ ] 3.1 重写 `viewOverview` 与 `agentControls` 的模板
+- [x] 3.1 重写 `viewOverview` 与 `agentControls` 的模板
   - Files: `public/ui.js`
   - Steps: 按设计 D5.1 排版：七张指标卡（Agent 卡含来源标签）、快捷设置按 `.group` 分组、Agent 切换组与显式指定时的说明 `.tip`。保留的行为（依据 `desktop-agent-detection` 的 spec“概览页的 Agent 区块”）：`SOURCE_LABELS` 来源标签、`ov_agent` 下拉的 `data-installed`、“切换并重启”按钮与确认框文案、确认后禁用全部操作并显示“正在重启应用，请稍候…”、显式指定时禁用并说明、`getAgents` 失败时降级为只显示当前 Agent。所有 `id`、`data-action`、按钮文案不变
   - Verify: `git diff public/ui.js` 中 `viewOverview`、`agentControls` 之外的函数无改动，`onAction` 无改动；对照 spec 的 Agent 区块各场景逐条静态核对并记入 `verification.md`；沙箱里概览页渲染正常，浅色与深色各看一遍
   - No test needed: 前端模板
   - Depends on: 2.2
-- [ ] 3.2 重写 `viewInit` 的模板
+- [x] 3.2 重写 `viewInit` 的模板
   - Files: `public/ui.js`
   - Steps: 按 D5.2：`.tip` 说明、分区内两个勾选（`init_apply`、`init_proj`）加主按钮“运行”。文案不变
   - Verify: `git diff` 仅 `viewInit`；沙箱里初始化页渲染正常，预览运行后页首出现日志
