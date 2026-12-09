@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 4（任务：桌面端 Agent 识别，需求目录 `.viberigor/changes/desktop-agent-detection/`）。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端界面走查）、5.3 未勾选
+- 活跃执行段：无进行中的段。段 4（桌面端 Agent 识别）已完成并归档到 `.viberigor/changes/archive/2026-12-09-desktop-agent-detection/`。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端 5b 界面走查，用户尚未给逐项结果）与 5.3 未做。另有界面重做任务（`.viberigor/changes/desktop-ui-redesign/`，由独立会话进行，I-006）。
 - 分支：main
-- 当前阶段与步骤：段 4 的 S4-1（4cd158e）、S4-2（设计）已确认；S4-3（规格与任务）已确认并提交；阶段 4 的 C1（d1126d1）已提交；C2（4f2c7a4）已提交；C3（3a2542b）已提交；C4（2b08622）已提交 4.1、4.2；4.3 走查（937c452）已提交；C5（a73d233）已提交；阶段 5 的 1 至 4 步已做完，待用户确认提交（5.2 已按用户决定移出本变更）
-- 当前需求及其目录：`.viberigor/changes/desktop-agent-detection/`（proposal.md、change.yaml）
+- 当前阶段与步骤：段 4 的阶段 1 至 7 全部完成（C1 d1126d1、C2 4f2c7a4、C3 3a2542b、C4 2b08622、走查记录 937c452、C5 a73d233、阶段 5 修复 b31c4ff、规格同步 4760196），已归档；推送、PR、合并、发布未做（用户决定暂不推送）。
+- 当前需求及其目录：无（段 4 已归档）。
 - 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
 - 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
-- 下一动作：用户确认规格与任务后提交，进入段 4 的阶段 4（C1）
+- 下一动作：由用户决定：(1) 是否推送，以及范围；(2) 段 3 的 5b 逐项走查与收尾（5.3、阶段 5 至 7）；(3) knowledge.md 里 5 条预防项是否写进项目规则；(4) I-001 至 I-007 是否提交到问题跟踪。
 - 最后更新时间：2026-12-09T01:41:15Z
 
 ## 安装结果
@@ -238,3 +238,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09T06:08:59Z` S5：阶段 5 完成待确认。规格一致性：1 个 CRITICAL（任务 5.2）按用户决定移出本变更，2 个 WARNING 已修。独立审查 6 条意见全部核实属实并已修（ui.js 恢复控件、--agent 空值解析对齐、自定义名大小写、main.ts 闭包测试、根目录与大小写检测、重启中拒绝 setAgent），7 条存疑项按理由不处理，另记 I-007。回归：build 通过；139 通过、2 跳过；CLI 基线 29 条无差异；探针 9 个情形通过。未覆盖：界面点击交互无人工证据。未解决：疑 2（固定当前 Agent 需切走再切回）待用户决定。
 
 - `2026-12-09T06:27:18Z` S6：规格同步完成（.viberigor/specs/desktop-agent-selection/spec.md，5 项需求、21 个场景；同步前按阶段 5 实际交付修订 delta 两处）；变更说明与交付一节写入 verification.md；I-005 标为已修复。推送、PR、合并、发布均未做，等用户当次同意；本地 main 领先 origin/main 33 个提交，含其他任务与界面重做会话的提交。待用户确认提交本阶段文档。
+
+- `2026-12-09T06:37:56Z` S7：knowledge.md 写成（预防项 5 条，待用户审核后决定是否写进项目规则）；用户决定暂不推送，交付一节记为未做；变更已归档到 .viberigor/changes/archive/2026-12-09-desktop-agent-detection/。段 4 完成。待用户确认提交。

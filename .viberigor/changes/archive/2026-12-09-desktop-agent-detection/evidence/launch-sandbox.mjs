@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 
-const repo = resolve(import.meta.dirname, '../../../..');
+const repo = resolve(import.meta.dirname, '../../../../..');
 const electronPath = createRequire(join(repo, 'package.json'))('electron');
 
 const sandbox = mkdtempSync(join(tmpdir(), 'skills-sandbox-'));
