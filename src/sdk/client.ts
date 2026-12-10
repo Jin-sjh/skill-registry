@@ -2,7 +2,7 @@
 //
 // 稳定性：agent / sync / settings 分组稳定；scene / registry / harness / mcp / doctor 为 @experimental，
 // 后续变更（scene-model、registry-foundation）会重写。links 分组（稳定）在 C5 加入。
-// 本文件不得 import legacy/compat.ts、agent.ts、profiles.ts（这些会在加载时固定 Agent）。
+// 本层不在加载时读取进程全局（守卫见 test/static-guards.test.ts）。
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

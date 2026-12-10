@@ -1,12 +1,15 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { describe, expect, it } from 'vitest';
 import { projectMcp, projectModel } from '../src/harness.js';
 import { readHarnessLock, writeHarnessLock, writeLock } from '../src/lock.js';
-import { resolveProfile } from '../src/profiles.js';
+import { profileFor } from '../src/adapters/load.js';
 import type { MCPDefinition } from '../src/types.js';
+
+// 旧 profiles.ts 的 resolveProfile（按真实 home 计算路径，只读不写）
+const resolveProfile = (name: string) => profileFor(name, homedir());
 
 describe('harness lock 损坏', () => {
   const DEFINITIONS: Record<string, MCPDefinition> = {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultConfig } from '../src/config.js';
 import { doctor } from '../src/doctor.js';
 import { ensureRegistry, getSkill, listSkills, migrateLegacyRegistries, planMigrate, runMigrate } from '../src/registry.js';
-import type { AgentProfile } from '../src/profiles.js';
+import type { AgentProfile } from '../src/adapters/schema.js';
 import { normalizer } from './_norm.js';
 
 let root: string;

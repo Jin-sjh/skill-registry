@@ -5,13 +5,16 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { projectMcp, projectModel, harnessRestore } from '../src/harness.js';
 import { readHarnessLock } from '../src/lock.js';
-import { resolveProfile } from '../src/profiles.js';
+import { profileFor } from '../src/adapters/load.js';
 import type { MCPDefinition } from '../src/types.js';
+
+// 旧 profiles.ts 的 resolveProfile（按真实 home 计算路径，只读不写）
+const resolveProfile = (name: string) => profileFor(name, homedir());
 
 const DEFINITIONS: Record<string, MCPDefinition> = {
   search: {

@@ -1,7 +1,7 @@
 // Agent 检测、默认 Agent 取值与记住的选择（命令行与桌面端共用）。
 //
 // 硬约束（叶子模块）：本模块的全部传递依赖只能是 adapters/*（描述数据、加载、检测、类型）、
-// smol-toml 与 Node 内置模块，不得 import agent.ts / config.ts / sdk/* / api.ts / index.ts 或任何会引入它们的模块，
+// smol-toml 与 Node 内置模块，不得 import config.ts / sdk/* / api.ts / index.ts 或任何会引入它们的模块，
 // 否则 Agent 会在 main.ts 完成选择之前就被固定（见 test/agent-resolve-boundary.test.ts）。
 // sdk/index.ts 可以 re-export 它，但 main.ts 与 cli/entry.ts 必须直接 import 本文件，不经 barrel。
 
@@ -193,7 +193,7 @@ export function resolveDefaultAgent(opts: ResolveDefaultOptions = {}): StartupRe
   });
 }
 
-// 全部已知 Agent（用户 + 内置，用户覆盖同名内置），旧的 AgentProfile 形态；顺序与 profiles.ts 的 allProfiles() 相同。
+// 全部已知 Agent（用户 + 内置，用户覆盖同名内置），旧的 AgentProfile 形态；用户描述在前，其余内置按固定顺序。
 export function knownProfiles(home: string = homedir()): AgentProfile[] {
   return allAdapters(home).map((a) => toLegacyProfile(a, home));
 }

@@ -1,50 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { explicitAgent } from '../src/service/agents.js';
+import { describe, expect, it } from 'vitest';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
-describe('explicitAgent 与 agent.ts 的解析一致', () => {
-  const origArgv = process.argv;
-  const origEnv = { ...process.env };
-
-  beforeEach(() => {
-    vi.resetModules();
-    delete process.env.SKILLS_AGENT;
-    delete process.env.SKILLS_AGENT_BY_APP;
-  });
-  afterEach(() => {
-    process.argv = origArgv;
-    for (const k of Object.keys(process.env)) if (!(k in origEnv)) delete process.env[k];
-    Object.assign(process.env, origEnv);
-    vi.resetModules();
-  });
-
-  const cases: Array<{ label: string; args: string[]; env?: string }> = [
-    { label: '--agent x', args: ['--agent', 'codex'] },
-    { label: '--agent=x', args: ['--agent=gemini'] },
-    { label: '只有环境变量', args: [], env: 'trae' },
-    { label: '都没有', args: [] },
-    { label: '--agent 缺值但有环境变量', args: ['--agent'], env: 'trae' },
-    { label: '--agent 缺值且无环境变量', args: ['--agent'] },
-    { label: '--agent= 空值', args: ['--agent='], env: 'trae' },
-    { label: '--agent 空字符串', args: ['--agent', ''] },
-    { label: '--agent= 空值在前，后面还有 --agent', args: ['--agent=', '--agent', 'codex'] },
-    { label: '两者都有', args: ['--agent', 'codex'], env: 'trae' },
-  ];
-
-  for (const c of cases) {
-    it(c.label, async () => {
-      process.argv = ['node', 'x', ...c.args];
-      if (c.env) process.env.SKILLS_AGENT = c.env;
-      const mod = await import('../src/agent.js');
-      const expected = explicitAgent(process.argv, process.env) ?? 'workbuddy';
-      expect(mod.AGENT_NAME).toBe(expected);
-    });
-  }
-});
+// C6：agent.ts 已删除，“与 agent.ts 解析一致”的对照测试随之删除；explicitAgent 的规则（含 SKILLS_AGENT_BY_APP）
+// 由 service-agents.test.ts 继续覆盖。
 
 function importsOf(text: string, staticOnly = false): string[] {
   const out: string[] = [];

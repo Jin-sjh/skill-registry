@@ -1,12 +1,15 @@
 // C0 特征测试：projectMcp / projectModel / harnessRestore 每个输出分支的整句文字（agent-adapter-sdk 任务 1.3）。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { harnessRestore, projectMcp, projectModel } from '../src/harness.js';
-import type { AgentProfile } from '../src/profiles.js';
-import { resolveProfile } from '../src/profiles.js';
+import type { AgentProfile } from '../src/adapters/schema.js';
+import { profileFor } from '../src/adapters/load.js';
 import type { MCPDefinition } from '../src/types.js';
+
+// 旧 profiles.ts 的 resolveProfile（按真实 home 计算路径，只读不写）
+const resolveProfile = (name: string) => profileFor(name, homedir());
 import { normalizeDeep, normalizer } from './_norm.js';
 
 let root: string;

@@ -207,33 +207,33 @@
 
 ## 7. C6 收尾
 
-- [ ] 7.1 删除加载期副作用与兼容层
+- [x] 7.1 删除加载期副作用与兼容层
   - Files: `src/agent.ts`、`src/config.ts`、`src/legacy/compat.ts`、使用旧签名的测试
   - Steps: 删 `agent.ts` 的加载期读取与 `AGENT_NAME`/`AGENT_PROFILE`、`config.ts` 的路径常量与 `legacy/compat.ts`；旧测试改用新签名；删除已无意义的闭包与一致性测试，保留 `SKILLS_AGENT_BY_APP` 自锁测试
   - Verify: `npm run build`；`npm test`；`grep -rn "AGENT_PROFILE\|AGENT_NAME\|CONFIG_PATH\|VIEW_DIR" src` 无命中
   - Depends on: 6.6
-- [ ] 7.2 `main.ts` 在运行期构造 client
+- [x] 7.2 `main.ts` 在运行期构造 client
   - Files: `src/electron/main.ts`
   - Steps: 保留“选择后重启”的产品行为；改为运行期经 `resolveDefaultAgent` 构造 client
   - Verify: `node .viberigor/changes/archive/2026-12-09-desktop-agent-detection/evidence/probe-startup.mjs` 9 个情形通过
   - Depends on: 7.1
-- [ ] 7.3 对外导出与类型声明
+- [x] 7.3 对外导出与类型声明
   - Files: `package.json`、`tsconfig.json`、`test/sdk-exports-smoke.test.ts`
   - Steps: 新增 `exports`、`declaration: true`，`files` 排除 `dist/electron/**/*.d.ts`；`main`、`bin` 不动；烟雾测试从包入口调用 `createClient` 并检查实验性标注
   - Verify: `npm run build`；`npm test -- sdk-exports-smoke`；`npm run app:dev` 冒烟启动；`tsconfig.preload.json` 构建通过
   - Depends on: 7.1
-- [ ] 7.4 静态守卫零例外
+- [x] 7.4 静态守卫零例外
   - Files: `test/static-guards.test.ts`
   - Steps: `process.cwd()`、`homedir()`、对 `process.env` 的直接读取只允许出现在 `src/cli/entry.ts` 与 `src/electron/main.ts`（及其调用的 `findProjectRoot` 默认参数）
   - Verify: `npm test -- static-guards`
   - Depends on: 7.2
-- [ ] 7.5 文档与规格同步材料
+- [x] 7.5 文档与规格同步材料
   - Files: `README.md`、`.viberigor/changes/agent-adapter-sdk/verification.md`
   - Steps: README 记录 SDK 入口、`--json`、`link = auto`、默认 Agent 按检测选择及用 `--agent`/`SKILLS_AGENT` 固定的说明；verification.md 汇总验收 1 至 8 的证据与未做项（真机门禁、Codex 实机、CodeBuddy 原页复核）
   - Verify: 验收 1 至 8 逐条有证据；`npm run build`
   - No test needed: 文档与验证记录
   - Depends on: 7.3, 7.4
-- [ ] 7.6 C6 检查点与交付准备
+- [x] 7.6 C6 检查点与交付准备
   - Files: 无
   - Steps: 全量 `npm run build`、`npm test`；基线与补充基线 diff；规格校验（`vr-spec-verify`）；提交一次；推送与 PR 须经用户明确同意
   - Verify: 验收 1 至 8 全部有证据；`probe-startup` 9 个情形通过；静态守卫零例外

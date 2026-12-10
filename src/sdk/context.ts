@@ -3,7 +3,7 @@
 // buildContext 是纯函数：只读取传入的参数（缺省时才读 process.env / os.homedir / process.platform），
 // 不读 process.cwd()，不读取任何会改变路径的环境变量（CODEX_HOME / CLAUDE_CONFIG_DIR /
 // CODEBUDDY_CONFIG_DIR 只在 agent.info() 里作告警，由后续任务实现）。
-// 本文件不得 import config.ts / agent.ts / profiles.ts（避免把 Agent 在选择之前固定）。
+// 本文件不得 import config.ts。
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';

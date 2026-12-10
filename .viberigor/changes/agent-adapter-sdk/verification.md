@@ -112,3 +112,42 @@
 8. 命令行没有新增 `links` 命令（任务未要求）；`client.links.status` 可经 SDK 调用。
 
 **真机验证门禁（不阻塞合入）**：要把默认 `link` 改为 `auto`，或把 `claude-code`/`codex` 的 `link.style` 改为 `dir`，仍需用户在自己的机器上对 `zz-link-probe` 一类的临时技能做 symlink、junction、复制三种落地，并在该 Agent 新会话中确认能列出和调用。本变更没有做这一步，也不修改任何默认值。
+
+## C6 收尾（2026-12-10）
+
+- **删除加载期副作用与兼容层（7.1）**：删除 `src/agent.ts`、`src/profiles.ts`、`src/legacy/compat.ts`。`profiles.ts` 也删了，因为它在模块加载时读取 `homedir()` 与 `agents.toml`；需要旧 `AgentProfile` 形态的地方改用 `adapters/load.ts` 新增的 `profileFor(name, home)` 与 `agents/resolve.ts` 的 `knownProfiles(home)`、`builtinOrder()`。测试迁移：
+  - `legacy-compat` 整个删除；`service-agents-boundary` 删除“与 agent.ts 解析一致”的对照（`explicitAgent` 规则含 `SKILLS_AGENT_BY_APP` 自锁仍由 `service-agents` 覆盖）；`context-paths` 删除“与旧常量逐项相等”的对照。
+  - `config-paths-contract` 改由 `buildContext` 取同一组路径，**C0 冻结的快照未改即通过**，说明九个 Agent 的路径契约不变；“CODEX_HOME 等不改变路径”改为向 `buildContext` 注入这三个变量。
+  - `profiles-snapshot`、`profiles-custom-case`、`detect-equivalence` 改为显式 home 的等价调用，**快照未改即通过**；`profiles` 改在临时 home 下计算（原先 `loadConfig()` 会读取真实配置文件，只读）。
+  - `harness`、`harness-text-branches`、`lock` 用 `profileFor(name, homedir())`，与原 `resolveProfile` 等价。
+  - 核对：`grep -rn "AGENT_PROFILE\|AGENT_NAME\|CONFIG_PATH\|VIEW_DIR" src` 无命中。
+- **`main.ts` 运行期确定 Agent（7.2）**：改为 `resolveDefaultAgent({ argv, env, choiceFile })`，结果交给 `api.ts`，`api.ts` 首次调用时构造 client。没有模块在加载时读取 Agent 之后，`main.ts` 不再写 `SKILLS_AGENT` / `SKILLS_AGENT_BY_APP` 环境变量；旧版本留下的标记仍按原规则识别。“选择后重启”不变。探针 9/9 通过，包括 (c2) 用户自己设置的 `SKILLS_AGENT`、(e) 界面切换后重启生效并可再次切换。
+- **对外导出（7.3）**：`package.json` 新增 `exports`（`.` → `dist/sdk/index.js` 与 `.d.ts`）、`types`，`files` 排除 `dist/electron/**/*.d.ts`；`main`、`bin` 未动；`tsconfig.json` 开启 `declaration`，预加载脚本的构建（`tsconfig.preload.json`）通过。`test/sdk-exports-smoke`（4）：入口字段、导出函数、稳定性标注、经包名自引用调用 `createClient`。仓库根目录 `node -e "import('skill-registry-cli')"` 得到 11 个导出。桌面端冒烟：探针真实启动 Electron 9 次均正常。
+- **静态守卫（7.4）**：`static-guards` 新增四条并改写两条。src 与 test 都不再 import 已删除的模块；进程全局（`process.cwd()`、`homedir()`、`process.env`、`process.argv`）只在入口文件读取，其他文件只能作为可选参数的缺省值读取，且任何非入口文件都不在模块加载时读取；每条都有虚拟违规的反向检查。
+- **文档（7.5）**：README 补充 `link = auto` 与原子复制、链接感知备份；多 Agent 一节改为内置七个、默认按检测选择及用 `--agent`/`SKILLS_AGENT` 固定；新增第 17 节 `--json` 与 SDK。
+- **检查点（7.6）**：`npm run build` 通过（先清空 `dist`，确认没有旧产物残留）；`npm test` 34 个文件，297 通过、2 跳过、0 失败；30 条基线与 21 个补充基线逐字节一致；探针 9/9；真实链接脚本两个运行时各 6 项通过。
+
+**与 tasks 的出入**
+
+1. **7.4 的允许范围比任务文字宽**：任务写的是只允许 `cli/entry.ts`、`electron/main.ts` 与 `findProjectRoot` 的缺省参数。实际允许读取的入口文件还包括 `index.ts`（一行把 `process.argv` 交给 `runCli`）和 `electron/api.ts`（桌面端主进程的接口层：项目根缺省用 `process.cwd()`、测试时没有启动结果的兜底、Agent 来源显示）。作为缺省参数读取的还有 `sdk/context.ts`、`sdk/index.ts`、`agents/resolve.ts`、`adapters/detect.ts`：它们是公开函数，调用方不传 `home`/`env` 时需要一个缺省值。守卫保证这些读取只出现在 `?? 缺省值` 或参数缺省值的位置，且不在加载时发生。
+2. **规格校验没有单独运行 `vr-spec-verify`**：按下表逐条核对了验收 1 至 8 的证据，没有另起一轮独立的规格校验。
+
+**验收 1 至 8 的证据汇总**
+
+| 验收 | 证据 |
+|---|---|
+| 1 构建与测试 | 每个检查点 `npm run build` 通过；C6 为 297 通过、2 跳过（基数不变）、0 失败 |
+| 2 CLI 基线 | 30 条基线（C4 起无参帮助一句已更新）与 21 个补充基线在 C1 至 C6 每个检查点逐字节一致 |
+| 3 两个 client 互不串扰 | `sdk-client`“两个 client 交错调用互不串扰”、`two-agents-isolation`、`context-paths`“两个 context 互不影响” |
+| 4 适配描述与自定义 Agent | `adapters/builtin/{claude-code,codex,codebuddy}.ts`；`adapter-evidence`、`profiles-snapshot`（快照未变）、`profiles-custom-case` 与 `context-paths`（只靠 `agents.toml` 接入的 `MyAgent`） |
+| 5 链接 | C5：`link-strategy`、`atomic-copy`、`link-backup`、`real-links.windows`，以及 `scripts/real-links-electron.mjs` 在 Node 与 Electron 运行时的输出（`evidence-real-links.txt`）；默认 `symlink` 下基线不变 |
+| 6 `--json` | `cli-json`：38 条命令都输出合法 JSON，`data` 与 SDK 返回值一致 |
+| 7 默认 Agent | `cli-default-agent`：只有 `.claude` 时为 `claude-code`，来源为 `detected`（`--json` 的 `agent.source`） |
+| 8 导出入口与入口文件 | `exports` 与类型声明（`sdk-exports-smoke`）；`grep -n "materialize\|lock\|harness" src/index.ts src/electron/api.ts` 没有 import 命中；`static-guards` 守住入口只经 SDK |
+
+**未做项**
+
+- **真机验证门禁**：把默认 `link` 改为 `auto`，或把 `claude-code`/`codex` 改为整目录链接之前，需要用户在自己的机器上确认对应 Agent 能识别。本变更不修改默认值。
+- **Codex 实机验证**：Codex 的技能目录与 junction 支持仍按文档与推断标注。
+- **CodeBuddy 原页复核**：新增声明的证据为二手来源，标为待复核。
+- **推送与 PR**：未推送，等用户明确同意。

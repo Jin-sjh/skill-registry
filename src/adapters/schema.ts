@@ -1,7 +1,7 @@
 // Agent 适配描述的类型（纯类型，无运行时代码，不依赖任何本项目模块）。
 //
-// 本文件同时是 AgentProfile 等“旧形态”类型的定义处：profiles.ts 重新导出它们，
-// 使 adapters/* 与 agents/resolve.ts 不必依赖 profiles.ts（见 test/agent-resolve-boundary.test.ts）。
+// 本文件同时是 AgentProfile 等“旧形态”类型的定义处（profiles.ts 已在 C6 删除），
+// adapters/* 与 agents/resolve.ts 直接从这里取类型（见 test/agent-resolve-boundary.test.ts）。
 
 export type ViewFormat = 'native' | 'projection' | 'concat';
 

@@ -156,8 +156,12 @@ global = ["docx-to-wiki-ingest", "web-to-wiki-ingest", "llm-wiki-init", "markdow
 |---|---|
 | `active_scene` | 当前统一场景；全局和当前项目都读它决定暴露哪些技能 |
 | `mode` | `lenient` 或 `strict` |
-| `link` | `symlink`（默认，省空间）或 `copy`（跨文件系统/Windows 兜底） |
+| `link` | `symlink`（默认，省空间）、`copy`（跨文件系统/Windows 兜底）或 `auto`（可选，见下） |
 | `scenes.<name>.global` | 该全局场景的技能订阅列表（技能名，可带版本如 `foo@1.0.0`） |
+
+`link = "auto"` 按各 Agent 描述里的顺序依次尝试：Windows 上为 symlink → junction → 复制（`codex` 不使用 junction），其他平台为 symlink → 复制。junction 不需要管理员权限。实际采用的方式会写在 `sync` 的输出里（如 `junction …`、`copy(symlink、junction 不可用，已复制) …`）。默认仍是 `symlink`：要把默认改为 `auto`，需要先在自己的机器上确认对应 Agent 能识别 junction 方式放置的技能。
+
+整目录复制先写到点开头的临时目录，成功后再替换旧条目；中途失败时旧条目保留，其余技能照常处理。视图里有链接时，自动备份只记录“条目 → 目标”（备份目录内的 `.skills-links.json`），不复制目标内容，`sync --restore` 会重建这些链接。
 
 **lenient 模式的关键规则**：全局场景订阅为**空**时，解析结果 = **全部技能**（安全兜底）。一旦订阅非空，则只解析这些种子及其 `depends_on` 闭包（现有技能普遍未声明 `depends_on`，即闭包通常为空）。
 
@@ -488,7 +492,7 @@ A：项目技能正文也在全局 registry，但只在 `<project>/.workbuddy/sk
 
 ## 14. 多 Agent 支持（`--agent`）
 
-工具通过统一的全局选项 `--agent` 支持多个 agent（当前内置 `workbuddy` 与 `codebuddy`）。每个 agent 拥有**完全独立**的 registry、视图与全局配置，互不干扰，可分别纳管各自的技能集合。
+工具通过统一的全局选项 `--agent` 支持多个 agent（内置 `workbuddy`、`codebuddy`、`claude-code`、`codex`、`gemini`、`copilot`、`trae`，可在 `~/.config/skills/agents.toml` 自定义）。每个 agent 拥有**完全独立**的 registry、视图与全局配置，互不干扰，可分别纳管各自的技能集合。
 
 ### 14.1 路径约定
 
@@ -512,6 +516,8 @@ skills --agent codebuddy sync --prune
 ```
 
 等价于设置环境变量 `SKILLS_AGENT=codebuddy`（之后所有不带 `--agent` 的调用都作用于该 agent）。
+
+**不指定时按检测选择**：既没有 `--agent` 也没有 `SKILLS_AGENT` 时，按内置顺序（workbuddy、codebuddy、claude-code、codex、gemini、copilot、trae）选第一个在本机检测到的 Agent（依据是它的技能目录是否存在），一个都没检测到时用 `workbuddy`。已经有 `~/.workbuddy` 的机器上结果仍是 workbuddy。想固定目标时，用 `--agent` 或 `SKILLS_AGENT`。`--json` 输出里的 `agent.source` 会说明这次是怎么选的（`explicit`、`detected`、`default`）。
 
 ### 14.3 CodeBuddy 接入流程（示例）
 
@@ -679,6 +685,43 @@ npm run app      # 先 tsc 编译，再启动桌面窗口（首次需先 npm ins
 使用须知：
 
 - **项目目录**：Electron 进程的当前目录是应用本身而非你的工程，因此在左侧「项目目录」输入框填写你的项目根路径（留空则自动向上探测 `.skills.toml` / `.git`）。所有涉及项目级视图与 harness 投影的操作都以此为准。
-- 后端实现在 `src/electron/api.ts`（纯函数 + JSON 接口），主进程 `src/electron/main.ts`、预加载 `src/electron/preload.ts`，前端为 `public/ui.html`、`public/ui.css`、`public/ui.js`。未引入额外运行时依赖，仅开发依赖 `electron`。
+- 后端实现在 `src/electron/api.ts`（经 SDK client 调用，JSON 接口），主进程 `src/electron/main.ts`、预加载 `src/electron/preload.ts`，前端为 `public/ui.html`、`public/ui.css`、`public/ui.js`。未引入额外运行时依赖，仅开发依赖 `electron`。
 - 桌面端的「切换场景 / 同步 / harness use」等操作与 CLI 行为完全一致，同样遵循合并重建、dry-run 零副作用、harness.lock 回滚等安全边界。
 
+---
+
+## 17. 机器可读输出（`--json`）与 SDK
+
+### 17.1 `--json`
+
+所有命令都接受全局选项 `--json`（与 `--agent` 一样可放在任意位置），输出一个 JSON 对象而不是文字：
+
+```bash
+skills --json list
+skills --agent claude-code --json sync --dry-run
+```
+
+- 成功：`{ "ok": true, "agent": { "name", "source" }, "command", "data" }`，`data` 与 SDK 对应方法的返回值相同。
+- 业务上的失败（技能不存在、重名、参数用法错误等）也在 `data` 里（例如 `"status": "usage"`），退出码为 0。
+- 未处理的异常（如配置文件无法解析）：`{ "ok": false, "error": { "code", "message" } }`，退出码 1。`code` 取值：`CONFIG_PARSE`、`PROJECT_CONFIG_PARSE`、`LOCK_CORRUPT`、`PATH_UNSAFE`、`INTERNAL`。
+- 动作条目形如 `{ "code", "message" }`：`message` 是与文字模式相同的句子，程序请以 `code` 为准（如 `link.symlink`、`link.junction`、`link.copy-fallback`、`prune.removed`）。
+
+### 17.2 SDK
+
+包入口（`exports`）是一个进程内的 TypeScript SDK，命令行与桌面端都经它调用：
+
+```ts
+import { createClient, resolveDefaultAgent } from 'skill-registry-cli';
+
+const agent = resolveDefaultAgent().name; // 与命令行相同的默认 Agent 规则
+const client = createClient({ agent, projectRoot: '/path/to/project' });
+
+client.sync.run({ prune: false, dryRun: true }); // { actions: [{ code, message }], summary, ... }
+client.links.status(); // 每个技能：link / dangling / copy / copy-stale / foreign / missing
+client.settings.get();
+```
+
+- `createClient({ agent, home?, env?, platform?, projectRoot? })` 不读取当前目录；项目根需要显式给出（可用 `findProjectRoot(cwd)`）。
+- 稳定分组：`agent`、`sync`、`links`、`settings`，以及 `createClient`、`detectAgents`、`resolveDefaultAgent`。
+- 实验性分组（`@experimental`，后续变更可能重写）：`scene`、`registry`、`harness`、`mcp`、`doctor`。
+- 方法同步执行、返回结构化结果，不向终端输出文字。

@@ -36,8 +36,20 @@ const AGENTS = ['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'cop
 
 describe('config.ts 路径常量', () => {
   it.each(AGENTS)('%s', async (agent) => {
-    process.env.SKILLS_AGENT = agent;
-    const c = await import('../src/legacy/compat.js');
+    // C6 起旧常量已删除：同一组路径改由 buildContext 给出，快照保持不变即说明路径契约未变
+    const { buildContext } = await import('../src/sdk/context.js');
+    const p = buildContext({ agent, home, env: {} }).paths;
+    const c = {
+      REGISTRY_DIR: p.registryDir,
+      VIEW_DIR: p.viewDir,
+      CONFIG_DIR: p.configDir,
+      CONFIG_PATH: p.configFile,
+      LOCK_PATH: p.lockFile,
+      HARNESS_LOCK_PATH: p.harnessLockFile,
+      PROJECT_VIEW_NAME: p.projectViewName,
+      SKILL_MARKER: p.skillMarker,
+      SHARED_REGISTRY_DIR: p.sharedRegistryDir,
+    };
     const norm = normalizer({ '<HOME>': home });
     const snap = Object.fromEntries(
       Object.entries({
@@ -56,12 +68,9 @@ describe('config.ts 路径常量', () => {
   });
 
   it('CODEX_HOME 等环境变量不改变路径（现状）', async () => {
-    process.env.SKILLS_AGENT = 'codex';
-    const a = await import('../src/legacy/compat.js');
-    const before = a.VIEW_DIR;
-    vi.resetModules();
-    process.env.CODEX_HOME = join(home, 'elsewhere');
-    const b = await import('../src/legacy/compat.js');
-    expect(b.VIEW_DIR).toBe(before);
+    const { buildContext } = await import('../src/sdk/context.js');
+    const before = buildContext({ agent: 'codex', home, env: {} }).paths.viewDir;
+    const env = { CODEX_HOME: join(home, 'elsewhere'), CLAUDE_CONFIG_DIR: join(home, 'c2'), CODEBUDDY_CONFIG_DIR: join(home, 'b2') };
+    expect(buildContext({ agent: 'codex', home, env }).paths.viewDir).toBe(before);
   });
 });

@@ -28,7 +28,7 @@ export interface ApiResult {
 // ---- 当前 Agent ----
 
 // 请求的名字（可能是别名或大小写不同的写法，原样显示）：main.ts 设置的启动结果优先；
-// 未设置时（测试等）与改造前的 agent.ts 相同：--agent 参数 > SKILLS_AGENT > workbuddy。
+// 未设置时（只有测试会这样）按显式规则：--agent 参数 > SKILLS_AGENT > workbuddy。
 function currentAgentName(): string {
   return getStartupResolution()?.name ?? explicitAgent(process.argv, process.env) ?? process.env.SKILLS_AGENT ?? DEFAULT_AGENT;
 }

@@ -1,4 +1,5 @@
-// buildContext 的派生值必须与 config.ts 的路径常量逐项相等（agent-adapter-sdk 任务 2.4）。
+// buildContext 的独立性与派生规则（agent-adapter-sdk 任务 2.4）。与旧常量逐项相等的检查已随常量在 C6 删除，
+// 路径契约由 config-paths-contract 的快照继续守住。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,24 +33,6 @@ afterEach(() => {
 });
 
 const AGENTS = ['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'copilot', 'trae', 'MyAgent', 'unknown-one'];
-
-describe('buildContext 与 config.ts 常量', () => {
-  it.each(AGENTS)('%s：路径逐项相等', async (agent) => {
-    process.env.SKILLS_AGENT = agent;
-    const c = await import('../src/legacy/compat.js');
-    const { buildContext } = await import('../src/sdk/context.js');
-    const ctx = buildContext({ agent, home });
-    expect(ctx.paths.registryDir).toBe(c.REGISTRY_DIR);
-    expect(ctx.paths.viewDir).toBe(c.VIEW_DIR);
-    expect(ctx.paths.configDir).toBe(c.CONFIG_DIR);
-    expect(ctx.paths.configFile).toBe(c.CONFIG_PATH);
-    expect(ctx.paths.lockFile).toBe(c.LOCK_PATH);
-    expect(ctx.paths.harnessLockFile).toBe(c.HARNESS_LOCK_PATH);
-    expect(ctx.paths.projectViewName).toBe(c.PROJECT_VIEW_NAME);
-    expect(ctx.paths.skillMarker).toBe(c.SKILL_MARKER);
-    expect(ctx.paths.sharedRegistryDir).toBe(c.SHARED_REGISTRY_DIR);
-  });
-});
 
 describe('buildContext 的独立性', () => {
   it('注入的 home 决定全部路径；两个 context 互不影响', async () => {

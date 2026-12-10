@@ -1,7 +1,7 @@
 // 适配描述的加载与派生：内置描述 + agents.toml 自定义描述 → AgentAdapter；
 // AgentAdapter → 旧形态 AgentProfile（toLegacyProfile，输出须与改造前逐字段一致）。
 //
-// 本模块只依赖 node、smol-toml 与 adapters/*，不得依赖 config.ts / agent.ts / profiles.ts / sdk/*
+// 本模块只依赖 node、smol-toml 与 adapters/*，不得依赖 config.ts / sdk/*
 // （见 test/agent-resolve-boundary.test.ts），保证 Agent 的选择可以发生在这些模块求值之前。
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ export function agentsTomlPath(home: string): string {
 
 const USER_EVIDENCE: Evidence = { level: 'unverified', source: 'agents.toml（用户自定义）' };
 
-// agents.toml 格式见 profiles.ts 顶部注释与 docs/RFC-multi-agent-extension.md；现有键含义不变，新增键全部可省略。
+// agents.toml 格式见 README 与 docs/RFC-multi-agent-extension.md；现有键含义不变，新增键全部可省略。
 export function loadUserAdapters(home: string): AgentAdapter[] {
   const file = agentsTomlPath(home);
   if (!existsSync(file)) return [];
@@ -153,6 +153,11 @@ export function resolveAdapter(name: string, home: string): AgentAdapter {
     (x) => x.name.toLowerCase() === lower || x.aliases.some((al) => al.toLowerCase() === lower),
   );
   return hit ?? templateAdapter(lower);
+}
+
+// 按名字解析旧的 AgentProfile 形态（用户 > 内置 > 模板），home 由调用方给出。
+export function profileFor(name: string, home: string): AgentProfile {
+  return toLegacyProfile(resolveAdapter(name, home), home);
 }
 
 // 全部已知描述（用户 + 内置，用户覆盖同名内置）。

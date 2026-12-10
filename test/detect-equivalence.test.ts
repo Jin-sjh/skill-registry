@@ -31,9 +31,9 @@ async function detect(dirs: string[], customToml = ''): Promise<Record<string, b
     writeFileSync(join(home, '.config', 'skills', 'agents.toml'), customToml);
     vi.resetModules();
   }
-  const { allProfiles } = await import('../src/profiles.js');
+  const { knownProfiles } = await import('../src/agents/resolve.js');
   const { listAgents } = await import('../src/service/agents.js');
-  const entries = listAgents(allProfiles(), 'workbuddy', { home });
+  const entries = listAgents(knownProfiles(home), 'workbuddy', { home });
   return Object.fromEntries(entries.map((e) => [e.name, e.installed]));
 }
 

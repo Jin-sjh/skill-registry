@@ -35,7 +35,7 @@ export interface ProjectConfig {
 }
 
 // 路径不再是模块常量：由调用方从 AgentContext（sdk/context.ts）取得后传入。
-// 旧的“无参 + 模块常量”写法集中在 legacy/compat.ts，迁移期使用，C6 删除。
+// 旧的“无参 + 模块常量”写法与迁移期兼容层已在 C6 删除。
 
 export function projectConfigPath(projectRoot: string): string {
   return join(projectRoot, '.skills.toml');

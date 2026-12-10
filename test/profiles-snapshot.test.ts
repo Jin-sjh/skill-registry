@@ -47,7 +47,7 @@ view_dir = "~/.codex-override/skills"
 
 describe('profile 字段快照', () => {
   it('内置 Agent（无 agents.toml）', async () => {
-    const { allProfiles, builtinAgentNames, resolveProfile } = await import('../src/profiles.js');
+    const { allProfiles, builtinAgentNames, resolveProfile } = await loadProfiles();
     const norm = normalizer({ '<HOME>': home });
     expect(normalizeDeep({ order: builtinAgentNames(), profiles: allProfiles() }, norm)).toMatchSnapshot();
     // 别名与大小写解析
@@ -59,10 +59,21 @@ describe('profile 字段快照', () => {
   it('含自定义与同名覆盖的 agents.toml', async () => {
     mkdirSync(join(home, '.config', 'skills'), { recursive: true });
     writeFileSync(join(home, '.config', 'skills', 'agents.toml'), CUSTOM_TOML);
-    const { allProfiles, builtinAgentNames, resolveProfile } = await import('../src/profiles.js');
+    const { allProfiles, builtinAgentNames, resolveProfile } = await loadProfiles();
     const norm = normalizer({ '<HOME>': home });
     expect(normalizeDeep({ order: builtinAgentNames(), profiles: allProfiles() }, norm)).toMatchSnapshot();
     expect(resolveProfile('my').name).toBe('MyAgent');
     expect(normalizeDeep(resolveProfile('codex'), norm).viewDir).toBe('<HOME>/.codex-override/skills');
   });
 });
+
+// 旧 profiles.ts 的三个函数，改为显式 home 的等价调用
+async function loadProfiles() {
+  const { profileFor } = await import('../src/adapters/load.js');
+  const { builtinOrder, knownProfiles } = await import('../src/agents/resolve.js');
+  return {
+    allProfiles: () => knownProfiles(home),
+    builtinAgentNames: () => builtinOrder(),
+    resolveProfile: (n: string) => profileFor(n, home),
+  };
+}
