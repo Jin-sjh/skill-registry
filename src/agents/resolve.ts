@@ -192,3 +192,34 @@ export function resolveDefaultAgent(opts: ResolveDefaultOptions = {}): StartupRe
     deps: { home, exists: opts.exists },
   });
 }
+
+// 全部已知 Agent（用户 + 内置，用户覆盖同名内置），旧的 AgentProfile 形态；顺序与 profiles.ts 的 allProfiles() 相同。
+export function knownProfiles(home: string = homedir()): AgentProfile[] {
+  return allAdapters(home).map((a) => toLegacyProfile(a, home));
+}
+
+// 内置 Agent 的默认顺序（检测与界面列表按此排序）。
+export function builtinOrder(): string[] {
+  return [...BUILTIN_ORDER];
+}
+
+// ---- 桌面端的启动状态（由 main.ts 在启动时设置，api.ts 读取）----
+// 放在叶子模块里，使 api.ts 不必为此引入服务层；service/agents.ts 重新导出同一份状态。
+let startupResolution: StartupResolution | undefined;
+let choiceFilePath: string | undefined;
+
+export function setStartupResolution(res: StartupResolution | undefined): void {
+  startupResolution = res;
+}
+export function getStartupResolution(): StartupResolution | undefined {
+  return startupResolution;
+}
+export function setChoiceFile(path: string | undefined): void {
+  choiceFilePath = path;
+}
+export function getChoiceFile(): string | undefined {
+  return choiceFilePath;
+}
+
+// 供桌面端使用的类型（旧的 AgentProfile 形态）
+export type { AgentProfile } from '../adapters/schema.js';

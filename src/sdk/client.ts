@@ -42,8 +42,8 @@ import {
   whySkill,
 } from '../service/registry.js';
 import type { EffectiveResult, InitResult, Orphan, SkillOverview, WhyHit } from '../service/registry.js';
-import { getSettings, setSettings } from '../service/settings.js';
-import type { Settings } from '../service/settings.js';
+import { getSettings, setSettings, stateOverview } from '../service/settings.js';
+import type { Settings, StateOverview } from '../service/settings.js';
 import {
   addGlobal,
   addProject,
@@ -136,11 +136,8 @@ function withActions(r: SyncResult): SyncRunResult {
 
 // ---- harness ----
 
-export interface ProjectionResult {
-  actions: Action[];
-  warnings: string[];
-  errors: string[];
-}
+// harness 投影的结果：与低层 ProjectResult 同字段（target、backup 等），只是 actions 为结构化条目。
+export type ProjectionResult = Omit<ProjectResult, 'actions'> & { actions: Action[] };
 
 export type ClientHarnessStep =
   | Extract<HarnessStep, { kind: 'scene' } | { kind: 'mcp-skipped' }>
@@ -150,7 +147,7 @@ export type ClientHarnessStep =
 export type HarnessUseResult = { status: 'missing' } | { status: 'ok'; steps: ClientHarnessStep[] };
 
 function projection(r: ProjectResult): ProjectionResult {
-  return { actions: toActions(r.actions), warnings: r.warnings, errors: r.errors };
+  return { ...r, actions: toActions(r.actions) };
 }
 
 function clientStep(step: HarnessStep): ClientHarnessStep {
@@ -182,6 +179,9 @@ export interface Client {
   /** 本 client 的上下文（只读）。 */
   readonly context: AgentContext;
 
+  /** 稳定：同一个 Agent、换一个项目根的 client（不重新读取 agents.toml）。 */
+  withProjectRoot(projectRoot: string | undefined): Client;
+
   /** 稳定 */
   agent: {
     info(): AgentInfo;
@@ -198,6 +198,8 @@ export interface Client {
   settings: {
     get(): Settings;
     set(patch: Partial<Settings>): Settings;
+    /** @experimental 状态概览（含场景、harness、MCP 数量），供桌面端首页使用。 */
+    overview(): StateOverview;
   };
 
   /** @experimental scene-model 变更会重写场景与订阅的模型。 */
@@ -208,7 +210,8 @@ export interface Client {
     create(name: string): AddSceneResult;
     delete(name: string): void;
     add(skill: string, opts?: { project?: boolean; scene?: string }): SubscriptionResult;
-    remove(skill: string, opts?: { project?: boolean; scene?: string }): SubscriptionResult;
+    /** alwaysSave：场景不存在时也写回配置（桌面端的现有行为）。 */
+    remove(skill: string, opts?: { project?: boolean; scene?: string; alwaysSave?: boolean }): SubscriptionResult;
     effective(): EffectiveResult;
     overview(): SkillOverview;
     why(skill: string): WhyHit[];
@@ -258,13 +261,13 @@ export function clientFor(ctx: AgentContext): Client {
   function subscription(
     action: 'add' | 'remove',
     skill: string,
-    o: { project?: boolean; scene?: string } = {},
+    o: { project?: boolean; scene?: string; alwaysSave?: boolean } = {},
   ): SubscriptionResult {
     const scene = o.scene ?? readConfig(ctx).active_scene;
     if (o.project) {
       if (!root) return { status: 'no-project-root' };
       if (action === 'add') addProject(root, skill, scene);
-      else removeProject(root, skill, scene);
+      else removeProject(root, skill, scene, { alwaysSave: o.alwaysSave });
       return {
         status: 'ok',
         scene,
@@ -273,7 +276,7 @@ export function clientFor(ctx: AgentContext): Client {
       };
     }
     if (action === 'add') addGlobal(ctx, skill, scene);
-    else removeGlobal(ctx, skill, scene);
+    else removeGlobal(ctx, skill, scene, { alwaysSave: o.alwaysSave });
     return {
       status: 'ok',
       scene,
@@ -284,6 +287,7 @@ export function clientFor(ctx: AgentContext): Client {
 
   return {
     context: ctx,
+    withProjectRoot: (projectRoot) => (projectRoot === root ? clientFor(ctx) : clientFor(atRoot(ctx, projectRoot))),
     agent: {
       info: () => agentInfo(ctx),
       detect: () => detectAdapters(allAdapters(ctx.home), { home: ctx.home, platform: ctx.platform, env: ctx.env }),
@@ -303,6 +307,7 @@ export function clientFor(ctx: AgentContext): Client {
     settings: {
       get: () => getSettings(ctx),
       set: (patch) => setSettings(ctx, patch),
+      overview: () => stateOverview(ctx),
     },
     scene: {
       list: () => {

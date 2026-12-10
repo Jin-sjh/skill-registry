@@ -49,7 +49,7 @@ describe('createClient：分组与稳定性标注', () => {
     mkdirSync(home);
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(Object.keys(c).sort()).toEqual(
-      ['agent', 'context', 'doctor', 'harness', 'mcp', 'registry', 'scene', 'settings', 'sync'].sort(),
+      ['agent', 'context', 'doctor', 'harness', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
     );
   });
 

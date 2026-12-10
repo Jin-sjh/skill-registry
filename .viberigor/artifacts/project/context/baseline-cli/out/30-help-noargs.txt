@@ -1,5 +1,5 @@
 技能注册表 CLI (pnpm 范式 · 全局/项目/场景三维管理 + harness 环境预设)
-全局选项: --agent <name>  指定目标 agent（默认 workbuddy）
+全局选项: --agent <name>  指定目标 agent（默认按检测选择，兜底 workbuddy）
 已内置 agent: workbuddy, codebuddy, claude-code, codex, gemini, copilot, trae
 自定义 agent: 在 ~/.config/skills/agents.toml 注册（见 docs/RFC-multi-agent-extension.md）
 命令:

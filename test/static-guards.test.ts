@@ -2,7 +2,11 @@
 // - src/service/* 与 src/sdk/* 不得 import 兼容层、agent.ts、profiles.ts（这些会在加载时按进程参数固定 Agent），
 //   也不得经由传递依赖引入它们；
 // - 这两层不得读 process.cwd()、不得直接输出文字（console.*）。
-// C4 起收紧到入口与桌面端（任务 5.5），C6 零例外（任务 7.4）。
+// C4 起（任务 5.5）：
+// - 命令行（src/index.ts、src/cli/*）与桌面端接口（src/electron/api.ts）的直接 import 只能来自 SDK 入口、
+//   默认 Agent 叶子模块、命令行内部的渲染层、纯类型的 types.ts 与 Node 内置模块；
+// - 运行期入口（index.ts、electron/main.ts、electron/api.ts）的传递闭包不含兼容层与 agent.ts。
+// C6 零例外（任务 7.4）。
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,5 +91,69 @@ describe('静态守卫：服务层与 SDK 层', () => {
       if (/\bconsole\.\w+\s*\(/.test(code)) bad.push(`${rel(file)}: console`);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+// ---- C4 起：入口只经 SDK ----
+
+const ENTRY_FILES = (): string[] => [
+  join(SRC, 'index.ts'),
+  join(SRC, 'electron', 'api.ts'),
+  ...readdirSync(join(SRC, 'cli')).filter((f) => f.endsWith('.ts')).map((f) => join(SRC, 'cli', f)),
+  ...readdirSync(join(SRC, 'cli', 'render')).filter((f) => f.endsWith('.ts')).map((f) => join(SRC, 'cli', 'render', f)),
+];
+const ALLOWED_DEPS = ['sdk/index.ts', 'agents/resolve.ts', 'types.ts'];
+
+function entryViolations(sources: Record<string, string> = {}): string[] {
+  const bad: string[] = [];
+  for (const file of ENTRY_FILES()) {
+    const text = sources[rel(file)] ?? readFileSync(file, 'utf8');
+    for (const spec of importsOf(text)) {
+      if (spec.startsWith('node:')) continue;
+      const dep = resolveLocal(file, spec);
+      const r = dep ? rel(dep) : spec;
+      if (ALLOWED_DEPS.includes(r) || r.startsWith('cli/')) continue;
+      bad.push(`${rel(file)} -> ${r}`);
+    }
+  }
+  return bad;
+}
+
+describe('静态守卫：命令行与桌面端接口（C4 起）', () => {
+  it('直接 import 只来自 SDK 入口、默认 Agent 叶子模块、命令行渲染层、types.ts 与 Node 内置', () => {
+    expect(entryViolations()).toEqual([]);
+  });
+
+  it('守卫本身有效：入口直接 import 底层模块会报出', () => {
+    const file = 'electron/api.ts';
+    const text = readFileSync(join(SRC, file), 'utf8') + "\nimport { materialize } from '../materialize.js';\n";
+    expect(entryViolations({ [file]: text })).toEqual(['electron/api.ts -> materialize.ts']);
+  });
+
+  it('运行期入口的传递闭包不含兼容层与 agent.ts', () => {
+    const bad: string[] = [];
+    for (const entry of ['index.ts', 'electron/main.ts', 'electron/api.ts']) {
+      for (const [dep, chain] of closureOf(join(SRC, entry))) {
+        if (['legacy/compat.ts', 'agent.ts'].includes(rel(dep))) bad.push(chain.join(' -> '));
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('只有测试引用兼容层：src 下除兼容层自身外没有文件 import 它', () => {
+    const users: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (p.endsWith('.ts') && rel(p) !== 'legacy/compat.ts') {
+          for (const spec of importsOf(readFileSync(p, 'utf8'))) {
+            if (rel(resolveLocal(p, spec) ?? '') === 'legacy/compat.ts') users.push(rel(p));
+          }
+        }
+      }
+    };
+    walk(SRC);
+    expect(users).toEqual([]);
   });
 });

@@ -67,3 +67,23 @@
 3. 新服务函数的返回结构测试通过 client 快照覆盖（每个 client 方法都调用了对应的服务函数），没有为每个服务函数另写测试。
 4. `service/agents.ts` 没有改：它只剩重新导出与桌面端单例状态，没有路径依赖。
 5. 命令行在配置损坏时的未捕获异常，堆栈第一行从解析器的错误名变为 `SdkError`，消息文字不变。基线不含此路径；退出码仍为 1。
+
+## C4 入口切换、--json、默认 Agent 检测（2026-12-10）
+
+- **命令行渲染层**：`src/index.ts` 只剩一行调用 `cli/entry.ts` 的 `runCli`；`cli/entry.ts` 只做参数解析、确定 Agent、调用 client、选择渲染器或输出 JSON；`cli/render/{io,sync,registry,harness,mcp}.ts` 负责文字，句子从改造前的 `index.ts` 逐字搬来，动作原样输出 `message`（带 `label` 的用两参数形式）。I-001 的 `forEach(log)` 在 `renderSync`（恢复视图）、`renderInit`（`--apply`）、`renderHarnessRestore` 里保留并带注释；I-008 的“来源配置: (未知)”改为在 `renderWhy` 里固定输出，SDK 结果与 `--json` 里有真实来源。
+- **默认 Agent**：命令行调用叶子模块的 `resolveDefaultAgent`（不传选择文件）：显式（`--agent`、`SKILLS_AGENT`）> 按内置顺序第一个已检测到 > `workbuddy`；`SKILLS_AGENT_BY_APP` 规则不变。命令行与桌面端的运行期闭包都不再包含 `agent.ts`。无参帮助改为“默认按检测选择，兜底 workbuddy”，`out/30-help-noargs.txt` 随之更新（diff 只有这一行）。
+- **--json**：全局选项，与 `--agent` 同样在入口剥离。成功输出 `{ ok: true, agent: { name, source }, command, data }`，`data` 是 SDK 返回值；业务失败（不存在、重名、用法错误 `status: 'usage'`、参数无效 `status: 'invalid'`）也在 `data` 里，退出码 0；未处理异常输出 `{ ok: false, error: { code, message } }`，退出码 1，stderr 为空。不带 `--json` 时异常照旧抛出。
+- **桌面端改走 client**：`electron/api.ts` 的 `dispatch` 全部经 client 调用，IPC 方法名与 `{ ok, data }` 结构不变（三组 IPC 特征测试未改即通过）。当前 Agent 取 `main.ts` 设置的启动结果，没有时（测试）与改造前的 `agent.ts` 同规则；client 与 Agent 列表各在首次使用时构造一次并缓存（与改造前相同，进程内只解析一次 `agents.toml`）。桌面端启动状态（启动结果、选择文件路径）移到叶子模块 `agents/resolve.ts`，`service/agents.ts` 只重新导出，`main.ts` 未改。
+- **client 增补**：`withProjectRoot(root)`（同一个 Agent 换项目根，不重读 `agents.toml`）、`settings.overview()`（`@experimental`，桌面端首页状态）、`scene.remove` 的 `alwaysSave`（桌面端现有行为）；harness 投影结果保留低层的 `target`、`backup` 等字段（桌面端原先就把它们传给界面），`sdk-client` 快照因此多出 4 行 `target`，已核对后更新。
+- **静态守卫收紧**：`index.ts`、`cli/*`、`electron/api.ts` 的直接 import 只能来自 `sdk/index.ts`、`agents/resolve.ts`、命令行渲染层、`types.ts`（仅类型）与 Node 内置；三个运行期入口（含 `main.ts` 动态 import 的 `api.ts`）的传递闭包不含兼容层与 `agent.ts`；`src` 下除兼容层自身外没有文件 import 兼容层（只剩测试引用）。每条守卫都用虚拟违规 import 验证过会失败。验收 8 的 grep 核对：入口文件没有底层模块 import。
+- **新增测试**：`cli-default-agent`（9：兜底、只有 `.claude`、已有 `.workbuddy`、显式两种写法、`SKILLS_AGENT_BY_APP`、无选择文件一级、检测结果决定读写路径、别名原样显示、无参帮助）、`cli-json`（5：38 条命令依次带 `--json` 运行、`data` 与 SDK 返回值一致、`sync --dry-run` 的动作都有 `code`、配置损坏输出 `CONFIG_PARSE` 且退出码 1、不带 `--json` 时照旧抛出）、`static-guards` 增加 4 条。
+- **基线**：30 条基线（含更新后的无参帮助）与 21 个补充基线逐字节一致。
+- **探针**：`probe-startup.mjs` 9 个情形（真实 Electron）通过，失败 0。
+- **整体**：`npm run build` 通过；`npm test` 29 个文件，287 通过、2 跳过（基数不变）、0 失败。
+
+**与 tasks / design 的出入，以及发现的问题**
+
+1. **C3 引入、C4 修复的回归**：C3 让命令行 `list` 的第一行与桌面端 `getState` 的 `agent` 改为输出规范名（`--agent claude` 显示 `claude-code`，改造前显示 `claude`；大小写不同的写法同理）。基线不含别名，所以 C3 检查点没有发现。C4 的入口改为显示请求的名字，`cli-default-agent` 增加了别名与大小写两条回归测试。`4a67cb6` 单独回退时会带回这个问题。
+2. 文字输出改为命令执行完后一次渲染（改造前边执行边输出）。正常路径输出相同；只有命令中途抛出未处理异常时，改造前已打印的前半段现在不会打印。基线不含此路径。
+3. 无参帮助没有加入 `--json` 的说明：规格要求无参帮助只有“默认 Agent”一句变化。`--json` 的说明留给文档（C6 的 7.5）。
+4. `main.ts` 仍 import `profiles.ts` 与 `service/agents.ts`（过渡形态，C6 的 7.2 改为运行期构造 client）。

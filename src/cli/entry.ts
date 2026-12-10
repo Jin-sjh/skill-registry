@@ -1,0 +1,305 @@
+// 命令行入口（design D4、D5）：只做参数解析、确定 Agent、调用 SDK client、选择渲染器或输出 JSON。
+//
+// - 业务能力只来自 ../sdk/index.js；默认 Agent 直接用叶子模块 ../agents/resolve.js（不经 barrel）。
+// - 默认 Agent：显式（--agent、SKILLS_AGENT）> 按内置顺序第一个已检测到 > workbuddy；命令行没有“记住的选择”。
+// - --json：只向标准输出写一份 JSON。成功为 { ok: true, agent, command, data }，data 是 SDK 的返回值
+//   （业务失败也在 data 里，以 status 区分，退出码 0）；未处理的异常为 { ok: false, error: { code, message } }，退出码 1。
+// - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
+
+import { resolveDefaultAgent } from '../agents/resolve.js';
+import type { AgentSource } from '../agents/resolve.js';
+import { createClient, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
+import type { Client } from '../sdk/index.js';
+import type { MCPDefinition } from '../types.js';
+import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
+import { err, log } from './render/io.js';
+import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
+import { renderDoctor, renderInit, renderList, renderOrphans, renderWhy } from './render/registry.js';
+import { renderSubscription, renderSync, renderUse } from './render/sync.js';
+
+export interface RunOptions {
+  env?: Record<string, string | undefined>;
+  home?: string;
+  cwd?: string;
+}
+
+// 一条命令的执行结果：data 给 --json，render 给文字输出。
+interface Outcome {
+  data: unknown;
+  render: () => void;
+}
+
+// 业务上的“用法错误”：文字模式打印到 stderr，JSON 模式作为 status=usage 的数据（退出码 0，与文字模式一致）。
+function usage(...lines: string[]): Outcome {
+  return { data: { status: 'usage', usage: lines }, render: () => lines.forEach((l) => err(l)) };
+}
+
+function flagVal(args: string[], flag: string): string | undefined {
+  const i = args.indexOf(flag);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+
+function firstPositional(flags: string[]): string | undefined {
+  return flags.find((flag) => !flag.startsWith('--'));
+}
+
+// 剥离全局选项（--agent 及其值、--json），避免其值被误判为命令或名称。
+export function parseGlobal(rawArgs: string[]): { args: string[]; json: boolean } {
+  const args: string[] = [];
+  let json = false;
+  for (let i = 0; i < rawArgs.length; i++) {
+    if (rawArgs[i] === '--agent') {
+      i++;
+      continue;
+    }
+    if (rawArgs[i].startsWith('--agent=')) continue;
+    if (rawArgs[i] === '--json') {
+      json = true;
+      continue;
+    }
+    args.push(rawArgs[i]);
+  }
+  return { args, json };
+}
+
+interface Session {
+  agent: { name: string; source: AgentSource };
+  client: () => Client; // 按需创建：帮助等命令不需要 client
+}
+
+// --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
+function sceneArg(flags: string[], c: Client): string {
+  const i = flags.indexOf('--scene');
+  return i >= 0 ? String(flags[i + 1]) : c.scene.list().active;
+}
+
+function subscription(s: Session, action: 'add' | 'remove', name: string | undefined, flags: string[]): Outcome {
+  if (!name) {
+    return usage(`用法: skills ${action} <name> [--project] [--scene <scene>]`);
+  }
+  const c = s.client();
+  const project = flags.includes('--project');
+  const scene = sceneArg(flags, c);
+  const result = action === 'add' ? c.scene.add(name, { project, scene }) : c.scene.remove(name, { project, scene });
+  return { data: result, render: () => renderSubscription(action, name, result) };
+}
+
+function harnessCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
+  const name = args[0];
+  const rest = args.slice(1);
+  switch (sub) {
+    case 'list': {
+      const r = s.client().harness.list();
+      return { data: r, render: () => renderHarnessList(r) };
+    }
+    case 'use': {
+      if (!name) return usage('用法: skills harness use <name> [--dry-run]');
+      const dryRun = rest.includes('--dry-run');
+      const c = s.client();
+      const r = c.harness.use(name, { dryRun });
+      return { data: r, render: () => renderHarnessUse(name, r, dryRun, c.context.adapter.name) };
+    }
+    case 'add': {
+      if (!name) return usage('用法: skills harness add <name> [--scene <s>]');
+      const r = s.client().harness.add(name, { scene: flagVal(rest, '--scene') });
+      return { data: r, render: () => renderHarnessAdd(name, r) };
+    }
+    case 'remove': {
+      if (!name) return usage('用法: skills harness remove <name>');
+      const r = s.client().harness.remove(name);
+      return { data: r, render: () => renderHarnessEdit(name, r, `已删除 harness ${name}（MCP 定义库与 scene 不受影响）`) };
+    }
+    case 'set-model': {
+      const model = rest[0];
+      if (!name || !model) return usage('用法: skills harness set-model <name> <model>');
+      const r = s.client().harness.setModel(name, model);
+      return { data: r, render: () => renderHarnessEdit(name, r, `harness ${name} 模型设为 ${model}`) };
+    }
+    case 'set': {
+      if (!name) return usage('用法: skills harness set <name> --scene <s>');
+      const scene = flagVal(rest, '--scene');
+      if (!scene) return usage('用法: skills harness set <name> --scene <s>');
+      const r = s.client().harness.setScene(name, scene);
+      return { data: r, render: () => renderHarnessEdit(name, r, `harness ${name} 绑定场景设为 ${scene}`) };
+    }
+    case 'add-mcp': {
+      if (!name) return usage('用法: skills harness add-mcp <name> --mcp <m>');
+      const mcpName = flagVal(rest, '--mcp');
+      if (!mcpName) return usage('用法: skills harness add-mcp <name> --mcp <m>');
+      const r = s.client().harness.addMcp(name, mcpName);
+      return { data: r, render: () => renderHarnessAddMcp(name, mcpName, r) };
+    }
+    case 'remove-mcp': {
+      if (!name) return usage('用法: skills harness remove-mcp <name> --mcp <m>');
+      const mcpName = flagVal(rest, '--mcp');
+      if (!mcpName) return usage('用法: skills harness remove-mcp <name> --mcp <m>');
+      const r = s.client().harness.removeMcp(name, mcpName);
+      return {
+        data: r,
+        render: () => renderHarnessEdit(name, r, `harness ${name} 已移除 MCP server ${mcpName}（下次 harness use 生效）`),
+      };
+    }
+    case 'restore': {
+      if (!name) return usage('用法: skills harness restore <name>');
+      const r = s.client().harness.restore(name);
+      return { data: r, render: () => renderHarnessRestore(name, r) };
+    }
+    default:
+      return { data: { status: 'help', topic: 'harness' }, render: renderHarnessHelp };
+  }
+}
+
+function mcpAdd(s: Session, name: string | undefined, args: string[]): Outcome {
+  if (!name) {
+    return usage(
+      '用法: skills mcp add <name> --type stdio --command npx --args a,b [--env K=V,K2=V2] [--description <desc>]',
+      '       skills mcp add <name> --type remote --url <url>',
+    );
+  }
+  const c = s.client();
+  // 先查重名，再校验参数（与原实现的错误优先级一致）
+  const duplicate = () => ({
+    data: { status: 'duplicate' },
+    render: () => err(`MCP 定义 ${name} 已存在。`),
+  });
+  if (c.mcp.list().some((d) => d.name === name)) return duplicate();
+  const type = flagVal(args, '--type') === 'remote' ? 'remote' : 'stdio';
+  const def: MCPDefinition = { name, type };
+  const invalid = (message: string): Outcome => ({ data: { status: 'invalid', message }, render: () => err(message) });
+  if (type === 'remote') {
+    def.url = flagVal(args, '--url');
+    if (!def.url) return invalid('remote 类型需要 --url。');
+  } else {
+    def.command = flagVal(args, '--command');
+    if (!def.command) return invalid('stdio 类型需要 --command。');
+    const argsStr = flagVal(args, '--args');
+    if (argsStr) def.args = argsStr.split(',').map((x) => x.trim()).filter(Boolean);
+  }
+  const envStr = flagVal(args, '--env');
+  if (envStr) {
+    def.env = {};
+    for (const pair of envStr.split(',')) {
+      const eq = pair.indexOf('=');
+      if (eq <= 0) continue;
+      def.env[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
+    }
+  }
+  const desc = flagVal(args, '--description');
+  if (desc) def.description = desc;
+  const result = c.mcp.add(def);
+  if (result.status === 'duplicate') return duplicate();
+  return { data: result, render: () => log(`已注册 MCP 定义 ${name}（type=${type}）`) };
+}
+
+function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
+  switch (sub) {
+    case 'add':
+      return mcpAdd(s, args[0], args.slice(1));
+    case 'list': {
+      const r = s.client().mcp.list();
+      return { data: r, render: () => renderMcpList(r) };
+    }
+    case 'remove': {
+      const name = args[0];
+      if (!name) return usage('用法: skills mcp remove <name>');
+      const r = s.client().mcp.remove(name);
+      return { data: r, render: () => renderMcpRemove(name, r.status) };
+    }
+    default:
+      return { data: { status: 'help', topic: 'mcp' }, render: renderMcpHelp };
+  }
+}
+
+function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome {
+  const name = firstPositional(flags);
+  switch (command) {
+    case 'init': {
+      const apply = flags.includes('--apply');
+      const r = s.client().registry.init({ apply, projectOnly: flags.includes('--project') });
+      return { data: r, render: () => renderInit(r, apply) };
+    }
+    case 'use': {
+      if (!name) return usage('用法: skills use <scene>');
+      const r = s.client().scene.use(name);
+      return { data: r, render: () => renderUse(name, r) };
+    }
+    case 'sync': {
+      const c = s.client();
+      const projectOnly = flags.includes('--project');
+      const restore = flags.includes('--restore') ? flags[flags.indexOf('--restore') + 1] : undefined;
+      const r = restore
+        ? c.sync.restore(restore, projectOnly ? 'project' : 'global')
+        : c.sync.run({
+            prune: flags.includes('--prune'),
+            dryRun: flags.includes('--dry-run'),
+            globalOnly: flags.includes('--global'),
+            projectOnly,
+          });
+      return { data: r, render: () => renderSync(r) };
+    }
+    case 'add':
+    case 'remove':
+      return subscription(s, command, name, flags);
+    case 'list': {
+      const r = s.client().scene.effective();
+      return { data: r, render: () => renderList(s.agent.name, r) };
+    }
+    case 'why': {
+      if (!name) return usage('用法: skills why <name>');
+      const r = s.client().scene.why(name);
+      return { data: r, render: () => renderWhy(name, r) };
+    }
+    case 'doctor': {
+      const r = s.client().doctor.run();
+      return { data: r, render: () => renderDoctor(r) };
+    }
+    case 'store': {
+      if (flags[0] !== 'prune') return usage('用法: skills store prune [--dry-run]');
+      const dryRun = flags.includes('--dry-run');
+      const orphans = s.client().registry.orphans();
+      return { data: { orphans, dryRun }, render: () => renderOrphans(orphans, dryRun) };
+    }
+    case 'harness':
+      return harnessCommand(s, flags[0], flags.slice(1));
+    case 'mcp':
+      return mcpCommand(s, flags[0], flags.slice(1));
+    default: {
+      const agents = knownAgents({ home });
+      return { data: { status: 'help', agents }, render: () => renderHelp(agents) };
+    }
+  }
+}
+
+// 返回退出码。文字模式下的未处理异常照旧抛出（由 Node 打印堆栈并以 1 退出）。
+export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
+  const env = opts.env ?? process.env;
+  const { args, json } = parseGlobal(rawArgs);
+  const command = args[0] ?? '';
+  const flags = args.slice(1);
+  try {
+    const resolved = resolveDefaultAgent({ argv: ['node', 'skills', ...rawArgs], env, home: opts.home });
+    let client: Client | undefined;
+    const session: Session = {
+      agent: { name: resolved.name, source: resolved.source },
+      client: () =>
+        (client ??= createClient({
+          agent: resolved.name,
+          projectRoot: findProjectRoot(opts.cwd ?? process.cwd()),
+          home: opts.home,
+          env: { ...env },
+        })),
+    };
+    const outcome = dispatch(session, command, flags, opts.home);
+    if (json) {
+      console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
+    } else {
+      outcome.render();
+    }
+    return 0;
+  } catch (e) {
+    if (!json) throw e;
+    const error = toSdkError(e);
+    console.log(JSON.stringify({ ok: false, error: { code: error.code, message: error.message } }, null, 2));
+    return 1;
+  }
+}

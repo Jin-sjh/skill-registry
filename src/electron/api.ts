@@ -1,49 +1,22 @@
-// UI 后端 API 层：复用底层纯函数，向渲染进程暴露 JSON 接口。
-// 不直接 import index.ts（其 main() 会在加载时执行），所有命令逻辑在此基于
-// config / registry / resolver / materialize / lock / harness / profiles 重新组合。
+// UI 后端 API 层：把渲染进程的 IPC 调用映射到 SDK client，返回 { ok, data } 结构。
+// 业务能力只来自 ../sdk/index.js；Agent 的取值与桌面端启动状态来自叶子模块 ../agents/resolve.js。
+// IPC 方法名与返回结构保持不变（见 api-characterization / api-harness-characterization / api-agents）。
 
 import { existsSync } from 'node:fs';
-import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
-import { findProjectRoot } from '../config.js';
-// 迁移期：默认上下文来自兼容层（按 agent.ts 解析出的 Agent 构造；C4 切换到 SDK client 后不再引用）
-import { defaultContext } from '../legacy/compat.js';
-import { allProfiles, builtinAgentNames } from '../profiles.js';
-import type { AgentContext } from '../sdk/context.js';
 import {
+  DEFAULT_AGENT,
+  builtinOrder,
   explicitAgent,
   getChoiceFile,
   getStartupResolution,
+  knownProfiles,
   listAgents,
   orderedProfiles,
   writeChoice,
-} from '../service/agents.js';
-import type { AgentSource } from '../service/agents.js';
-import { syncScene } from '../service/sync.js';
-import type { SyncResult } from '../service/sync.js';
-import { restoreHarness, useHarness } from '../service/harness.js';
-import {
-  addHarness,
-  addHarnessMcp,
-  listHarnesses,
-  removeHarness,
-  removeHarnessMcp,
-  setHarnessModel,
-  setHarnessScene,
-} from '../service/harness-admin.js';
-import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
-import type { HarnessStep } from '../service/harness.js';
-import { atRoot } from '../service/context.js';
-import { findOrphans, initRegistry, runDoctor, skillOverview, whySkill } from '../service/registry.js';
-import { setSettings, stateOverview } from '../service/settings.js';
-import {
-  addGlobal,
-  addProject,
-  addScene,
-  removeGlobal,
-  removeProject,
-  removeScene,
-  setActiveScene,
-} from '../service/subscriptions.js';
+} from '../agents/resolve.js';
+import type { AgentProfile, AgentSource } from '../agents/resolve.js';
+import { createClient, findProjectRoot } from '../sdk/index.js';
+import type { Client, ClientHarnessStep, SyncRunResult } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 
 export interface ApiResult {
@@ -52,16 +25,32 @@ export interface ApiResult {
   error?: string;
 }
 
-// ---- 胶水工具（复刻 index.ts 的 cmd 逻辑，但不碰 console） ----
+// ---- 当前 Agent ----
 
-// 当前 Agent 的上下文；项目根按每次调用的参数给出（服务层不读 cwd）。
-function ctxAt(root?: string): AgentContext {
-  return atRoot(defaultContext(), root);
+// 请求的名字（可能是别名或大小写不同的写法，原样显示）：main.ts 设置的启动结果优先；
+// 未设置时（测试等）与改造前的 agent.ts 相同：--agent 参数 > SKILLS_AGENT > workbuddy。
+function currentAgentName(): string {
+  return getStartupResolution()?.name ?? explicitAgent(process.argv, process.env) ?? process.env.SKILLS_AGENT ?? DEFAULT_AGENT;
 }
+
+// 首次使用时构造并缓存（与改造前一样，进程内只解析一次 Agent 与 agents.toml）。
+let baseClient: Client | undefined;
+function client(root?: string): Client {
+  baseClient ??= createClient({ agent: currentAgentName() });
+  return baseClient.withProjectRoot(root);
+}
+
+let profilesCache: AgentProfile[] | undefined;
+function profiles(): AgentProfile[] {
+  profilesCache ??= knownProfiles();
+  return profilesCache;
+}
+
+// ---- 胶水工具 ----
 
 function resolveRoot(p?: string): string | undefined {
   if (p && existsSync(p)) return p;
-  return findProjectRoot();
+  return findProjectRoot(process.cwd());
 }
 
 interface SyncOutput {
@@ -71,18 +60,10 @@ interface SyncOutput {
   summary: string;
 }
 
-// 视图同步：业务逻辑在 service/sync.ts，这里只把结果映射为 IPC 返回结构。
-function runSyncApi(
-  opts: { prune: boolean; dryRun: boolean; globalOnly?: boolean; projectOnly?: boolean; restore?: string },
-  root?: string,
-): SyncOutput {
-  return syncOutputApi(syncScene(ctxAt(root), opts));
-}
-
-function syncOutputApi(r: SyncResult): SyncOutput {
+function syncOutputApi(r: SyncRunResult): SyncOutput {
   const out: SyncOutput = { logs: [], warnings: r.warnings, errors: [], summary: '' };
   if (r.restore) {
-    out.logs = [...r.restore.lines];
+    out.logs = r.actions.map((a) => a.message);
     out.summary = `已从 ${r.restore.from} 恢复视图`;
     return out;
   }
@@ -94,7 +75,7 @@ function syncOutputApi(r: SyncResult): SyncOutput {
     out.errors.push(...r.errors, '存在错误，未物化任何视图。');
     return out;
   }
-  out.logs = r.logs.map((entry) => (Array.isArray(entry) ? `${entry[0]} ${entry[1]}` : entry));
+  out.logs = r.actions.map((a) => a.message);
   const sm = r.summary!;
   out.summary =
     `已同步场景 ${sm.scene}` +
@@ -107,42 +88,25 @@ function syncOutputApi(r: SyncResult): SyncOutput {
 // ---- 命令实现 ----
 
 function getState(root?: string) {
-  return stateOverview(ctxAt(resolveRoot(root)));
+  return { ...client(resolveRoot(root)).settings.overview(), agent: currentAgentName() };
 }
 
-function listSkillsApi(root?: string) {
-  return skillOverview(ctxAt(root));
-}
-
-function addSkillApi(name: string, project: boolean, scene: string, root?: string) {
-  if (project) {
-    const r = resolveRoot(root);
-    if (!r) return { error: '当前目录未识别到项目根目录。' };
-    addProject(r, name, scene);
-    return { logs: ['已添加 ' + name + ' 到项目场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
-  }
-  addGlobal(defaultContext(), name, scene);
-  return { logs: ['已添加 ' + name + ' 到全局场景 ' + scene], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
-}
-
-function removeSkillApi(name: string, project: boolean, scene: string, root?: string) {
-  if (project) {
-    const r = resolveRoot(root);
-    if (!r) return { error: '当前目录未识别到项目根目录。' };
-    removeProject(r, name, scene, { alwaysSave: true });
-    return { logs: ['已从项目场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, projectOnly: true }, r) };
-  }
-  removeGlobal(defaultContext(), name, scene, { alwaysSave: true });
-  return { logs: ['已从全局场景 ' + scene + ' 移除 ' + name], sync: runSyncApi({ prune: false, dryRun: false, globalOnly: true }) };
-}
-
-function whyApi(name: string, root?: string) {
-  return { hits: whySkill(ctxAt(root), name) };
+function subscriptionApi(action: 'add' | 'remove', name: string, project: boolean, scene: string, root?: string) {
+  // 全局订阅的同步不带项目根（改造前就是如此）；项目订阅用解析出的项目根
+  const r = project ? resolveRoot(root) : undefined;
+  if (project && !r) return { error: '当前目录未识别到项目根目录。' };
+  const c = client(r);
+  const result =
+    action === 'add' ? c.scene.add(name, { project, scene }) : c.scene.remove(name, { project, scene, alwaysSave: true });
+  if (result.status === 'no-project-root') return { error: '当前目录未识别到项目根目录。' };
+  const where = project ? '项目' : '全局';
+  const log = action === 'add' ? '已添加 ' + name + ' 到' + where + '场景 ' + scene : '已从' + where + '场景 ' + scene + ' 移除 ' + name;
+  return { logs: [log], sync: syncOutputApi(result.sync) };
 }
 
 function initApi(apply: boolean, projectOnly: boolean, root?: string) {
   const r = projectOnly ? resolveRoot(root) : undefined;
-  const result = initRegistry(ctxAt(r), { apply, projectOnly });
+  const result = client(r).registry.init({ apply, projectOnly });
   if (result.status === 'no-project-root') return { error: '当前目录未识别到项目根目录。' };
   const { source, plans, registry: reg } = result;
   const logs: string[] = [];
@@ -167,7 +131,7 @@ function initApi(apply: boolean, projectOnly: boolean, root?: string) {
 
 type ApiHarnessStep = { label: string; actions?: string[]; warnings?: string[]; errors?: string[]; logs?: string[] };
 
-function toHarnessApiStep(step: HarnessStep, name: string): ApiHarnessStep {
+function toHarnessApiStep(step: ClientHarnessStep, name: string): ApiHarnessStep {
   switch (step.kind) {
     case 'scene':
       return {
@@ -181,20 +145,19 @@ function toHarnessApiStep(step: HarnessStep, name: string): ApiHarnessStep {
     case 'mcp-skipped':
       return { label: 'MCP 投影', warnings: [`agent ${step.agent} 未配置 MCP 投影路径，跳过`], actions: [] };
     case 'mcp':
-      return { label: 'MCP 投影', ...step.result };
     case 'model':
-      return { label: '模型投影', ...step.result };
+      return {
+        label: step.kind === 'mcp' ? 'MCP 投影' : '模型投影',
+        ...step.result,
+        actions: step.result.actions.map((a) => a.message),
+      };
   }
 }
 
 function harnessUseApi(name: string, dryRun: boolean, root?: string) {
-  const steps: ApiHarnessStep[] = [];
-  const result = useHarness(ctxAt(root), name, {
-    dryRun,
-    onStep: (step) => steps.push(toHarnessApiStep(step, name)),
-  });
+  const result = client(root).harness.use(name, { dryRun });
   if (result.status === 'missing') return { error: `harness ${name} 不存在。` };
-  return { steps };
+  return { steps: result.steps.map((s) => toHarnessApiStep(s, name)) };
 }
 
 function mcpAddApi(def: any) {
@@ -208,7 +171,7 @@ function mcpAddApi(def: any) {
     headers: def.headers,
     description: def.description,
   };
-  const result = addDefinition(defaultContext(), out);
+  const result = client().mcp.add(out);
   if (result.status === 'duplicate') return { error: `MCP 定义 ${def.name} 已存在。` };
   return { ok: true, def: result.def };
 }
@@ -221,29 +184,32 @@ function currentSource(): AgentSource {
 }
 
 function getAgentsInfo() {
-  const profiles = allProfiles();
+  const all = profiles();
   return {
-    current: AGENT_NAME,
-    profiles: profiles.map((p) => p.name),
+    current: currentAgentName(),
+    profiles: all.map((p) => p.name),
     source: currentSource(),
-    agents: listAgents(orderedProfiles(profiles, builtinAgentNames()), AGENT_PROFILE.name),
+    agents: listAgents(orderedProfiles(all, builtinOrder()), client().context.adapter.name),
   };
 }
 
 // 校验顺序：规范名 -> 显式来源拒绝 -> 等于当前不写 -> 写入并要求重启。
 function setAgentApi(name: unknown): ApiResult {
-  if (typeof name !== 'string' || !allProfiles().some((p) => p.name === name)) {
+  if (typeof name !== 'string' || !profiles().some((p) => p.name === name)) {
     return { ok: false, error: `未知的 Agent: ${String(name)}` };
   }
   if (currentSource() === 'explicit') {
     return { ok: false, error: '当前 Agent 由命令行参数或环境变量指定，需要去掉该指定后才能在界面中切换。' };
   }
-  if (name === AGENT_PROFILE.name) return { ok: true, data: { restart: false } };
+  if (name === client().context.adapter.name) return { ok: true, data: { restart: false } };
   const file = getChoiceFile();
   if (!file) return { ok: false, error: '未设置记住选择的文件路径。' };
   writeChoice(file, name);
   return { ok: true, data: { restart: true } };
 }
+
+// 业务结果里“不存在”的统一报错
+const missingHarness = (name: unknown): ApiResult => ({ ok: false, error: `harness ${name} 不存在。` });
 
 export function dispatch(method: string, params: Record<string, any> = {}): ApiResult {
   try {
@@ -256,99 +222,92 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
       case 'setAgent':
         return setAgentApi(params.name);
       case 'setScene':
-        return { ok: true, data: { activeScene: setActiveScene(defaultContext(), params.scene) } };
+        return { ok: true, data: { activeScene: client().scene.setActive(params.scene) } };
       case 'addScene':
-        if (addScene(defaultContext(), params.name).status === 'duplicate') {
+        if (client().scene.create(params.name).status === 'duplicate') {
           return { ok: false, error: `场景 ${params.name} 已存在。` };
         }
         return { ok: true };
       case 'removeScene':
-        removeScene(defaultContext(), params.name);
+        client().scene.delete(params.name);
         return { ok: true };
       case 'setMode':
-        setSettings(defaultContext(), { mode: params.mode === 'strict' ? 'strict' : 'lenient' });
+        client().settings.set({ mode: params.mode === 'strict' ? 'strict' : 'lenient' });
         return { ok: true };
       case 'setLink':
-        setSettings(defaultContext(), { link: params.link === 'copy' ? 'copy' : 'symlink' });
+        client().settings.set({ link: params.link === 'copy' ? 'copy' : 'symlink' });
         return { ok: true };
       case 'setShareRegistry':
-        setSettings(defaultContext(), { shareRegistry: Boolean(params.value) });
+        client().settings.set({ shareRegistry: Boolean(params.value) });
         return { ok: true };
       case 'init':
         return { ok: true, data: initApi(Boolean(params.apply), Boolean(params.projectOnly), root) };
       case 'listSkills':
-        return { ok: true, data: listSkillsApi(root) };
+        return { ok: true, data: client(root).scene.overview() };
       case 'addSkill': {
-        const r = addSkillApi(params.name, Boolean(params.project), params.scene ?? 'general', root) as any;
+        const r = subscriptionApi('add', params.name, Boolean(params.project), params.scene ?? 'general', root) as any;
         if (r.error) return { ok: false, error: r.error };
         return { ok: true, data: r };
       }
       case 'removeSkill':
-        return { ok: true, data: removeSkillApi(params.name, Boolean(params.project), params.scene ?? 'general', root) };
-      case 'sync':
-        return {
-          ok: true,
-          data: runSyncApi(
-            {
+        return { ok: true, data: subscriptionApi('remove', params.name, Boolean(params.project), params.scene ?? 'general', root) };
+      case 'sync': {
+        const c = client(root);
+        const restore = params.restore as string | undefined;
+        const result = restore
+          ? c.sync.restore(restore, params.projectOnly ? 'project' : 'global')
+          : c.sync.run({
               prune: Boolean(params.prune),
               dryRun: Boolean(params.dryRun),
               globalOnly: Boolean(params.globalOnly),
               projectOnly: Boolean(params.projectOnly),
-              restore: params.restore as string | undefined,
-            },
-            root,
-          ),
-        };
+            });
+        return { ok: true, data: syncOutputApi(result) };
+      }
       case 'why':
-        return { ok: true, data: whyApi(params.name, root) };
+        return { ok: true, data: { hits: client(root).scene.why(params.name) } };
       case 'doctor':
-        return { ok: true, data: { findings: runDoctor(defaultContext()) } };
+        return { ok: true, data: { findings: client().doctor.run() } };
       case 'storePrune':
         return {
           ok: true,
-          data: { orphans: findOrphans(ctxAt(resolveRoot(root))), dryRun: Boolean(params.dryRun) },
+          data: { orphans: client(resolveRoot(root)).registry.orphans(), dryRun: Boolean(params.dryRun) },
         };
       case 'harnessList':
-        return { ok: true, data: listHarnesses(defaultContext()) };
+        return { ok: true, data: client().harness.list() };
       case 'harnessUse': {
         const r = harnessUseApi(params.name, Boolean(params.dryRun), root) as any;
         if (r.error) return { ok: false, error: r.error };
         return { ok: true, data: r };
       }
       case 'harnessAdd':
-        if (addHarness(defaultContext(), params.name, params.scene ?? undefined).status === 'duplicate') {
+        if (client().harness.add(params.name, { scene: params.scene ?? undefined }).status === 'duplicate') {
           return { ok: false, error: `harness ${params.name} 已存在。` };
         }
         return { ok: true };
       case 'harnessRemove':
-        if (removeHarness(defaultContext(), params.name).status === 'missing') {
-          return { ok: false, error: `harness ${params.name} 不存在。` };
-        }
-        return { ok: true };
+        return client().harness.remove(params.name).status === 'missing' ? missingHarness(params.name) : { ok: true };
       case 'harnessSetModel':
-        if (setHarnessModel(defaultContext(), params.name, params.model).status === 'missing') {
-          return { ok: false, error: `harness ${params.name} 不存在。` };
-        }
-        return { ok: true };
+        return client().harness.setModel(params.name, params.model).status === 'missing'
+          ? missingHarness(params.name)
+          : { ok: true };
       case 'harnessSetScene':
-        if (setHarnessScene(defaultContext(), params.name, params.scene).status === 'missing') {
-          return { ok: false, error: `harness ${params.name} 不存在。` };
-        }
-        return { ok: true };
+        return client().harness.setScene(params.name, params.scene).status === 'missing'
+          ? missingHarness(params.name)
+          : { ok: true };
       case 'harnessAddMcp': {
         // 桌面端：MCP 未注册时拒绝且不写配置（命令行则提示后照样加入）
-        const r = addHarnessMcp(defaultContext(), params.name, params.mcpName, { requireDefined: true });
-        if (r.status === 'missing') return { ok: false, error: `harness ${params.name} 不存在。` };
+        const r = client().harness.addMcp(params.name, params.mcpName, { requireDefined: true });
+        if (r.status === 'missing') return missingHarness(params.name);
         if (r.status === 'undefined-mcp') return { ok: false, error: `MCP 定义 ${params.mcpName} 未注册，请先 mcp add。` };
         return { ok: true };
       }
       case 'harnessRemoveMcp':
-        if (removeHarnessMcp(defaultContext(), params.name, params.mcpName).status === 'missing') {
-          return { ok: false, error: `harness ${params.name} 不存在。` };
-        }
-        return { ok: true };
+        return client().harness.removeMcp(params.name, params.mcpName).status === 'missing'
+          ? missingHarness(params.name)
+          : { ok: true };
       case 'harnessRestore': {
-        const r = restoreHarness(defaultContext(), params.name);
+        const r = client().harness.restore(params.name);
         if (r.status === 'lock-error') return { ok: false, error: r.message };
         if (r.status === 'not-found') return { ok: false, error: `未找到 harness ${params.name} 的投影记录。` };
         const logs = r.restoredFiles.flat();
@@ -356,16 +315,12 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         return { ok: true, data: { logs } };
       }
       case 'mcpList':
-        return {
-          ok: true,
-          data: listDefinitions(defaultContext()).map((d) => ({ name: d.name, type: d.type, detail: d.detail })),
-        };
+        return { ok: true, data: client().mcp.list().map((d) => ({ name: d.name, type: d.type, detail: d.detail })) };
       case 'mcpAdd':
         return { ok: true, data: mcpAddApi(params) };
-      case 'mcpRemove': {
-        if (removeDefinition(defaultContext(), params.name).status === 'missing') return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
+      case 'mcpRemove':
+        if (client().mcp.remove(params.name).status === 'missing') return { ok: false, error: `MCP 定义 ${params.name} 不存在。` };
         return { ok: true };
-      }
       default:
         return { ok: false, error: `未知方法: ${method}` };
     }

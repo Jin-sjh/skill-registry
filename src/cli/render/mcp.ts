@@ -1,0 +1,48 @@
+// mcp 子命令与无参帮助的文字输出（与改造前 index.ts 逐字相同；无参帮助只改了“默认 Agent”一句）。
+import type { Client } from '../../sdk/index.js';
+import { err, log } from './io.js';
+
+type McpList = ReturnType<Client['mcp']['list']>;
+
+export function renderMcpList(defs: McpList): void {
+  if (defs.length === 0) {
+    log('（MCP 定义库为空。用 skills mcp add <name> 注册。）');
+    return;
+  }
+  for (const d of defs) log(`${d.name}  [${d.type}]  ${d.detail}`);
+}
+
+export function renderMcpRemove(name: string, status: 'ok' | 'missing'): void {
+  if (status === 'missing') {
+    err(`MCP 定义 ${name} 不存在。`);
+    return;
+  }
+  log(`已删除 MCP 定义 ${name}（引用它的 harness 需同步调整）`);
+}
+
+export function renderMcpHelp(): void {
+  log('mcp 子命令:');
+  log('  add <name> --type stdio --command npx [--args a,b] [--env K=V]');
+  log('  add <name> --type remote --url <url>');
+  log('  list                   列出 MCP 定义库');
+  log('  remove <name>          删除 MCP 定义');
+}
+
+export function renderHelp(agents: string[]): void {
+  log('技能注册表 CLI (pnpm 范式 · 全局/项目/场景三维管理 + harness 环境预设)');
+  log(`全局选项: --agent <name>  指定目标 agent（默认按检测选择，兜底 workbuddy）`);
+  log(`已内置 agent: ${agents.join(', ')}`);
+  log(`自定义 agent: 在 ~/.config/skills/agents.toml 注册（见 docs/RFC-multi-agent-extension.md）`);
+  log('命令:');
+  log('  init [--project]       预览/吸入技能到全局 registry');
+  log('  use <scene>            统一切换 active_scene 并 sync');
+  log('  sync [--global|--project] [--prune] [--dry-run]');
+  log('  add <name> [--project] [--scene <scene>]');
+  log('  remove <name> [--project] [--scene <scene>]');
+  log('  list                   显示 global/project/effective 三组');
+  log('  why <name>             解释技能来源与依赖');
+  log('  doctor                 扫描未声明的 depends_on');
+  log('  store prune [--dry-run] 预览当前配置未引用版本');
+  log('  harness ...            环境预设切换（harness list 查看子命令）');
+  log('  mcp ...                MCP 定义库管理（mcp list 查看子命令）');
+}

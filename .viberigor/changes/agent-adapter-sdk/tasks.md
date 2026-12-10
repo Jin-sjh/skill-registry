@@ -139,32 +139,32 @@
 
 ## 5. C4 入口切换、--json、默认 Agent 检测
 
-- [ ] 5.1 拆出命令行渲染层
+- [x] 5.1 拆出命令行渲染层
   - Files: `src/cli/render/*.ts`、`src/cli/entry.ts`
   - Steps: 每个命令一个渲染函数，原样输出动作的 `message`；`harness restore`、`init --apply`、`sync --restore` 里的带下标输出以带注释的 `forEach(log)` 保留（I-001）；入口只剩参数解析、调用 client、选择渲染器
   - Verify: 基线 29 条与补充基线逐字节一致；逐分支文本快照通过
   - Depends on: 4.6
-- [ ] 5.2 默认 Agent 检测接入命令行与帮助文字
+- [x] 5.2 默认 Agent 检测接入命令行与帮助文字
   - Files: `src/cli/entry.ts`、`src/agents/resolve.ts`、`test/cli-default-agent.test.ts`
   - Steps: 先写测试（只有 `.claude` 时默认 `claude-code`；已有 `.workbuddy` 时仍 `workbuddy`；显式指定优先；来源可查询）→ 入口调用叶子模块，`choiceFile` 传空；无参帮助改为“默认按检测选择，兜底 workbuddy”，并更新 1.1 的无参帮助基线
   - Verify: `npm test -- cli-default-agent`；无参帮助基线仅这一句的差异
   - Depends on: 5.1
-- [ ] 5.3 `--json` 全命令支持
+- [x] 5.3 `--json` 全命令支持
   - Files: `src/cli/entry.ts`、`test/cli-json.test.ts`
   - Steps: 先写测试（每个命令带 `--json` 输出合法 JSON、字段与 SDK 返回值一致；配置损坏时输出 `ok:false` 与 `error.code=CONFIG_PARSE` 且退出码 1；不带 `--json` 输出不变）→ 入口剥离全局选项并实现
   - Verify: `npm test -- cli-json`；验收 6
   - Depends on: 5.1
-- [ ] 5.4 桌面端接口改走 client
+- [x] 5.4 桌面端接口改走 client
   - Files: `src/electron/api.ts`、`src/electron/main.ts`
   - Steps: `dispatch` 经 client 调用，IPC 方法名与 `{ ok, data }` 结构不变；`main.ts` 保持“先定 Agent 再动态 import”的过渡形态
   - Verify: `npm test -- api-characterization api-harness-characterization api-agents`
   - Depends on: 4.6
-- [ ] 5.5 静态守卫收紧（C4 起）
+- [x] 5.5 静态守卫收紧（C4 起）
   - Files: `test/static-guards.test.ts`
   - Steps: `cli/*`、`electron/api.ts` 只允许从 `../sdk/index.js` 与 `../agents/resolve.js` import 业务能力，读取 import 语句核对；运行期代码不得 import `legacy/compat.ts`
   - Verify: `npm test -- static-guards`；`grep -rn "materialize\|lock\|harness" src/index.ts src/electron/api.ts` 无底层 import（验收 8）
   - Depends on: 5.1, 5.4
-- [ ] 5.6 C4 检查点
+- [x] 5.6 C4 检查点
   - Files: 无
   - Steps: `npm run build`、`npm test`；基线 29 条与补充基线 diff；提交一次
   - Verify: 基线一致（无参帮助仅一句差异）；验收 6、7、8 的测试通过；用户确认后进入第 6 组

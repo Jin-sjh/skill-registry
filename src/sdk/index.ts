@@ -28,7 +28,15 @@ export type { SdkErrorCode } from './errors.js';
 export { actionCode } from './result.js';
 export type { Action, ActionCode } from './result.js';
 export { resolveDefaultAgent } from '../agents/resolve.js';
+export type { AgentSource, StartupResolution } from '../agents/resolve.js';
+export { findProjectRoot } from '../config.js';
+export type { Settings, StateOverview } from '../service/settings.js';
 export type { AgentDetection } from '../adapters/detect.js';
+
+/** 稳定：全部已知 Agent 的名称（用户在 agents.toml 定义的在前，其后是内置）。 */
+export function knownAgents(opts: { home?: string } = {}): string[] {
+  return allAdapters(opts.home ?? homedir()).map((a) => a.name);
+}
 
 /** 稳定：按内置顺序检测本机已有的 Agent（只检查目录是否存在，不执行程序）。 */
 export function detectAgents(
