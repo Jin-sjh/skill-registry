@@ -7,7 +7,6 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { parse } from 'smol-toml';
-import { HARNESS_LOCK_PATH, LOCK_PATH } from './config.js';
 import type { HarnessLock, LockEntry, Mode, Scope } from './types.js';
 
 // TOML 基本字符串转义：反斜杠、双引号与控制字符（Windows 路径含反斜杠）。
@@ -23,7 +22,7 @@ export function writeLock(
   entries: LockEntry[],
   scene: string,
   mode: Mode,
-  path: string = LOCK_PATH,
+  path: string,
   scope?: Scope,
   projectRoot?: string,
 ): void {
@@ -55,7 +54,7 @@ export function writeLock(
 
 // lock 不存在返回 undefined；存在但无法读取或解析则抛错（带路径），
 // 避免把损坏的 lock 当成「没有记录」而误改用户配置或丢失受管 server 集合。
-export function readHarnessLock(path: string = HARNESS_LOCK_PATH): HarnessLock | undefined {
+export function readHarnessLock(path: string): HarnessLock | undefined {
   if (!existsSync(path)) return undefined;
   try {
     const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
@@ -78,7 +77,7 @@ export function readHarnessLock(path: string = HARNESS_LOCK_PATH): HarnessLock |
   }
 }
 
-export function writeHarnessLock(lock: HarnessLock, path: string = HARNESS_LOCK_PATH): void {
+export function writeHarnessLock(lock: HarnessLock, path: string): void {
   const lines: string[] = [
     'schema = "1"',
     `harness = ${q(lock.harness)}`,

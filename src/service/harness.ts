@@ -4,10 +4,10 @@
 // 因此损坏时的报错时机不变（D7）。
 import { join } from 'node:path';
 import { AGENT_PROFILE } from '../agent.js';
-import { loadConfig, saveConfig } from '../config.js';
-import { harnessRestore, projectMcp, projectModel } from '../harness.js';
+import { harnessRestore } from '../harness.js';
 import type { ProjectResult } from '../harness.js';
-import { readHarnessLock } from '../lock.js';
+// 迁移期：C3 改为接收 AgentContext 后不再引用兼容层
+import { loadConfig, projectMcp, projectModel, readHarnessLock, saveConfig } from '../legacy/compat.js';
 import type { AgentProfile } from '../profiles.js';
 import { hasProjectConfig } from './context.js';
 import { syncScene } from './sync.js';

@@ -274,3 +274,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-10` S6-3（agent-adapter-sdk C0 冻结基线）：任务 1.1 至 1.5 完成，只加脚本与测试，业务代码未改。基线 29 条在旧、新脚本下均与已提交基线一致，另加无参帮助（第 30 条）；三个 Agent 的补充基线 21 个文件连采两次稳定；新增 4 个特征测试文件共 31 个用例（profile 与路径快照、材料化与 harness 逐分支文本、检测等价）；`npm test` 170 通过、2 跳过（基数），build 通过。详见 verification.md。未提交、未推送。等待用户确认 C0 检查点后进入 C1。
 
 - `2026-12-10` S6-4（agent-adapter-sdk C1 上下文与适配描述）：任务 2.1 至 2.7 完成，纯加法：适配描述类型与证据等级、三份内置描述加 4 个未验证条目、`toLegacyProfile` 派生 `profiles.ts`、`buildContext`、检测模块、`agents/resolve.ts` 叶子模块与改写后的边界测试。快照未更新即通过；30 条基线与 21 个补充基线与 C0 逐字节一致；探针 9/9；`npm test` 210 通过、2 跳过、0 失败。与设计的两处差异：叶子模块闭包放行整个 `adapters/*`（需要 load/detect），`AgentProfile` 等类型移到 `adapters/schema.ts`；新增 `vitest.config.ts` 放宽超时（冷启动偶发超时）。详见 verification.md。等待提交与用户确认后进入 C2。
+
+- `2026-12-10` S6-5（agent-adapter-sdk C2 低层参数化）：任务 3.1 至 3.6 完成。七个低层模块改为显式路径，旧签名与常量集中到 `src/legacy/compat.ts`，入口与服务层只改了 import 来源。快照未更新即通过；双上下文隔离测试（验收 3）通过；30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 220 通过、2 跳过、0 失败。等待用户确认后进入 C3（服务层改接 ctx、补齐流程、建立 createClient）。

@@ -10,8 +10,8 @@ export interface DoctorFinding {
 
 // 静态扫描：对每个技能正文，找出"出现但未在 depends_on 声明"的其他技能名。
 // 这是 best-effort（动态字符串调 Skill 会漏检），用于产出补全建议，人工 review 兜底。
-export function doctor(): DoctorFinding[] {
-  const all = listSkills();
+export function doctor(registryDir: string): DoctorFinding[] {
+  const all = listSkills(registryDir);
   const names = all.map((s) => s.name);
   const findings: DoctorFinding[] = [];
   for (const s of all) {

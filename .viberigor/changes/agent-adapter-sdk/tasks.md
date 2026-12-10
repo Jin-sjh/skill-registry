@@ -71,32 +71,32 @@
 
 ## 3. C2 低层参数化与双 client 隔离
 
-- [ ] 3.1 兼容层文件与惰性默认上下文
+- [x] 3.1 兼容层文件与惰性默认上下文
   - Files: `src/legacy/compat.ts`、`test/legacy-compat.test.ts`
   - Steps: 先写测试（旧无参签名与 `defaultContext()` 求值结果一致，且首次调用时才读 `process.argv`/`process.env`）→ 建立 `legacy/compat.ts`，作为旧签名薄包装的唯一落点
   - Verify: `npm test -- legacy-compat`
   - Depends on: 2.4
-- [ ] 3.2 `config`、`lock` 参数化
+- [x] 3.2 `config`、`lock` 参数化
   - Files: `src/config.ts`、`src/lock.ts`、`test/config.test.ts`、`test/lock.test.ts`
   - Steps: 增加接受 `ctx` 的实现；旧签名移入兼容层；现有测试通过兼容层不变
   - Verify: `npm test -- config lock`
   - Depends on: 3.1
-- [ ] 3.3 `registry`、`doctor` 参数化
+- [x] 3.3 `registry`、`doctor` 参数化
   - Files: `src/registry.ts`、`src/doctor.ts`、相关测试
   - Steps: `migrateLegacyRegistries` 与 `KNOWN_AGENT_NAMES` 等加载期依赖改为由 `ctx` 取得；旧签名入兼容层
   - Verify: `npm test`；registry、doctor 现无专门测试，先补特征测试再参数化
   - Depends on: 3.2
-- [ ] 3.4 `materialize`（含 `isSkillEntry`、备份、恢复）与 `harness` 参数化
+- [x] 3.4 `materialize`（含 `isSkillEntry`、备份、恢复）与 `harness` 参数化
   - Files: `src/materialize.ts`、`src/harness.ts`、相关测试
   - Steps: 增加接受 `ctx` 的实现，输出文字保持原样；旧签名入兼容层
   - Verify: `npm test -- materialize harness materialize-text-branches harness-text-branches`
   - Depends on: 3.2
-- [ ] 3.5 双 client 隔离测试
+- [x] 3.5 双 client 隔离测试
   - Files: `test/two-agents-isolation.test.ts`
   - Steps: 用两个家目录、两个 Agent，交错调用同步、添加订阅、harness 增删，覆盖全部写入路径，断言文件只落在各自目录、另一个目录的内容哈希不变；停止条件第二项在此检查
   - Verify: `npm test -- two-agents-isolation`
   - Depends on: 3.3, 3.4
-- [ ] 3.6 C2 检查点
+- [x] 3.6 C2 检查点
   - Files: 无
   - Steps: `npm run build`、`npm test`；基线与补充基线 diff；确认低层模块除 `legacy/compat.ts` 外不再读取路径常量（grep）；提交一次
   - Verify: 基线零差异；grep 无命中；验收 3 的测试通过；用户确认后进入第 4 组

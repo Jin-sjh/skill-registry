@@ -1,4 +1,4 @@
-// C0 特征测试：记录 config.ts 在每个 Agent 下由 profile 派生的路径常量，
+// C0 特征测试：记录 config.ts 在每个 Agent 下由 profile 派生的路径常量（C2 起这些常量移到 legacy/compat.ts，快照不变），
 // 后续 buildContext 的派生值必须与它们逐项相等（agent-adapter-sdk 任务 1.2）。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +37,7 @@ const AGENTS = ['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'cop
 describe('config.ts 路径常量', () => {
   it.each(AGENTS)('%s', async (agent) => {
     process.env.SKILLS_AGENT = agent;
-    const c = await import('../src/config.js');
+    const c = await import('../src/legacy/compat.js');
     const norm = normalizer({ '<HOME>': home });
     const snap = Object.fromEntries(
       Object.entries({
@@ -57,11 +57,11 @@ describe('config.ts 路径常量', () => {
 
   it('CODEX_HOME 等环境变量不改变路径（现状）', async () => {
     process.env.SKILLS_AGENT = 'codex';
-    const a = await import('../src/config.js');
+    const a = await import('../src/legacy/compat.js');
     const before = a.VIEW_DIR;
     vi.resetModules();
     process.env.CODEX_HOME = join(home, 'elsewhere');
-    const b = await import('../src/config.js');
+    const b = await import('../src/legacy/compat.js');
     expect(b.VIEW_DIR).toBe(before);
   });
 });

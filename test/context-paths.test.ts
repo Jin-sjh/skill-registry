@@ -36,7 +36,7 @@ const AGENTS = ['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'cop
 describe('buildContext 与 config.ts 常量', () => {
   it.each(AGENTS)('%s：路径逐项相等', async (agent) => {
     process.env.SKILLS_AGENT = agent;
-    const c = await import('../src/config.js');
+    const c = await import('../src/legacy/compat.js');
     const { buildContext } = await import('../src/sdk/context.js');
     const ctx = buildContext({ agent, home });
     expect(ctx.paths.registryDir).toBe(c.REGISTRY_DIR);

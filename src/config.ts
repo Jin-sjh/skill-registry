@@ -4,10 +4,8 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
-import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
 import type { HarnessConfig, LinkMode, MCPDefinition, Mode } from './types.js';
 
 export interface Scene {
@@ -35,25 +33,15 @@ export interface ProjectConfig {
   scenes: Record<string, ProjectScene>;
 }
 
-const AGENT = AGENT_NAME;
-
-// ---- profile 驱动路径（AGENT_PROFILE 来自 agent.ts，先于本模块求值）----
-export const REGISTRY_DIR = AGENT_PROFILE.registryDir; // 专属 registry（share_registry=false 时使用）
-export const VIEW_DIR = AGENT_PROFILE.viewDir;
-export const CONFIG_DIR = AGENT_PROFILE.configDir;
-export const CONFIG_PATH = join(CONFIG_DIR, 'config.toml');
-export const LOCK_PATH = join(CONFIG_DIR, '.skills.lock');
-export const HARNESS_LOCK_PATH = join(CONFIG_DIR, 'harness.lock');
-export const PROJECT_VIEW_NAME = AGENT_PROFILE.projectViewName;
-export const SKILL_MARKER = AGENT_PROFILE.skillMarker;
-export const SHARED_REGISTRY_DIR = join(homedir(), '.skills-registry');
+// 路径不再是模块常量：由调用方从 AgentContext（sdk/context.ts）取得后传入。
+// 旧的“无参 + 模块常量”写法集中在 legacy/compat.ts，迁移期使用，C6 删除。
 
 export function projectConfigPath(projectRoot: string): string {
   return join(projectRoot, '.skills.toml');
 }
 
-export function projectViewDir(projectRoot: string): string {
-  return join(projectRoot, PROJECT_VIEW_NAME, 'skills');
+export function projectViewDir(projectRoot: string, projectViewName: string): string {
+  return join(projectRoot, projectViewName, 'skills');
 }
 
 export function projectLockPath(projectRoot: string): string {
@@ -87,11 +75,15 @@ export function defaultConfig(): SkillsConfig {
 }
 
 // 解析当前生效的 registry 目录：
-// - share_registry 默认开启（true）→ 全部 agent 共用 SHARED_REGISTRY_DIR；
-// - 显式 share_registry = false → 退回当前 agent 的专属 REGISTRY_DIR。
-export function resolveRegistryDir(cfg?: SkillsConfig): string {
-  const c = cfg ?? loadConfig();
-  return c.share_registry === false ? REGISTRY_DIR : SHARED_REGISTRY_DIR;
+// - share_registry 默认开启（true）→ 全部 agent 共用共享 registry（<home>/.skills-registry）；
+// - 显式 share_registry = false → 退回当前 agent 的专属 registry。
+export interface RegistryDirs {
+  registryDir: string;
+  sharedRegistryDir: string;
+}
+
+export function resolveRegistryDir(dirs: RegistryDirs, cfg: SkillsConfig): string {
+  return cfg.share_registry === false ? dirs.registryDir : dirs.sharedRegistryDir;
 }
 
 function stringList(value: unknown): string[] {
@@ -144,7 +136,7 @@ function parseHarnesses(parsed: Record<string, any>): Record<string, HarnessConf
   return harnesses;
 }
 
-export function loadConfig(path: string = CONFIG_PATH): SkillsConfig {
+export function loadConfig(path: string): SkillsConfig {
   if (!existsSync(path)) return defaultConfig();
   const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
   const rawScenes = parsed.scenes && typeof parsed.scenes === 'object'
@@ -188,7 +180,7 @@ function quoteList(items: string[]): string {
   return `[${items.map((s) => `"${tomlStr(s)}"`).join(', ')}]`;
 }
 
-export function saveConfig(cfg: SkillsConfig, path: string = CONFIG_PATH): void {
+export function saveConfig(cfg: SkillsConfig, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const lines: string[] = [
     `active_scene = "${cfg.active_scene}"`,

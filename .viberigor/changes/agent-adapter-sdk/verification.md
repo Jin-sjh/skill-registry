@@ -32,3 +32,14 @@
 - **探针**：`probe-startup.mjs` 9 个情形通过，失败 0（真实 Electron，沙箱四个环境变量覆盖）。
 - **测试**：`npm run build` 通过；`npm test` 21 个文件，210 通过、2 跳过（基数不变）、0 失败。
   - 新增 `vitest.config.ts`（`testTimeout`/`hookTimeout` 30 秒）：刚构建完的冷启动下，`vi.resetModules()` 后重新加载模块链的用例偶发超过默认 5 秒而失败（观察到一次 4 条超时，复跑与放宽后全部通过）；只放宽判定，不改断言。
+
+## C2 低层参数化与双上下文隔离（2026-12-10）
+
+- **低层模块改为显式路径**：`config.ts` 不再 import `agent.ts`，路径常量删除；`loadConfig`/`saveConfig` 的路径、`resolveRegistryDir(dirs, cfg)`、`projectViewDir(root, projectViewName)` 改为显式参数。`lock.ts`、`materialize.ts`（视图目录必填，`marker` 默认 `'SKILL.md'` 字面量）、`harness.ts`（`lockPath` 必填）、`registry.ts`（全部函数显式接收 registry 目录，`migrateLegacyRegistries(dryRun, cfg, shared, profiles)`）、`doctor.ts`（`doctor(registryDir)`）、`resolver.ts`（技能列表改为必传，不再自己读 registry）同样处理。
+- **兼容层**：新增 `src/legacy/compat.ts`，旧的路径常量与无参签名全部集中在此，按 `agent.ts` 解析出的 Agent 构造一个默认上下文（首次调用时构造并缓存）。`index.ts`、`electron/api.ts`、`service/*` 把这些名字的 import 改到兼容层，调用代码本身没改。兼容层的常量仍是加载时求值（由 `agent.ts` 决定 Agent，与改造前一致），所以没有做“惰性求值”的测试，改为测试常量与默认上下文逐项相等、默认上下文只构造一次。
+- **守卫**：`grep` 核对 `config/lock/registry/doctor/materialize/harness/resolver` 七个低层文件不再引用任何路径常量、`agent.ts`、`allProfiles` 或兼容层（唯一命中是一行注释）。
+- **快照未更新**：`config-paths-contract`、`context-paths`、`profiles.test` 改为从兼容层取常量，C0 的 9 条路径快照**未更新即通过**。
+- **新增测试**：`legacy-compat`（5）、`registry`（4，registry 与 doctor 此前没有专门测试；旧的专属 registry 为扁平结构 `<name>/SKILL.md`，测试按实际结构写）、`two-agents-isolation`（1，验收 3：`claude-code` 与 `codex` 两个主目录，交错四轮调用配置、registry、视图备份与物化、锁、MCP 与模型投影、harness.lock 的全部写入路径，每轮前后对另一个主目录做内容指纹比对，完全不变）。
+- **基线**：30 条基线与 21 个补充基线与 C0 逐字节一致。
+- **探针**：`probe-startup.mjs` 9 个情形通过，失败 0。
+- **测试**：`npm run build` 通过；`npm test` 24 个文件，220 通过、2 跳过（基数不变）、0 失败；IPC 特征测试（`api-characterization`、`api-harness-characterization`、`api-agents`）全部通过。

@@ -1,7 +1,9 @@
 // 场景与订阅的增删（D3）。服务层只读写配置，不输出文字。
 // 入口负责渲染与同步：CLI 与桌面端的差异（例如 setScene 不同步）由入口决定。
 // 写入顺序与原实现保持一致：先改配置，再由入口输出或同步。
-import { loadConfig, loadProjectConfig, saveConfig, saveProjectConfig } from '../config.js';
+import { loadProjectConfig, saveProjectConfig } from '../config.js';
+// 迁移期：C3 改为接收 AgentContext 后不再引用兼容层
+import { loadConfig, saveConfig } from '../legacy/compat.js';
 import { syncScene } from './sync.js';
 import type { SyncContext, SyncResult } from './sync.js';
 

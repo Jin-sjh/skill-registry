@@ -2,9 +2,18 @@
 // 入口（CLI 与桌面端）负责渲染。写入顺序与原 runSync / runSyncApi 保持一致：
 // 配置只读 → 全局视图（备份、物化）→ 全局锁 → 项目视图（备份、物化）→ 项目锁。
 import { AGENT_PROFILE } from '../agent.js';
-import { loadConfig, LOCK_PATH, projectLockPath, projectViewDir, VIEW_DIR } from '../config.js';
-import { writeLock } from '../lock.js';
-import { backupView, materialize, restoreView } from '../materialize.js';
+import { projectLockPath } from '../config.js';
+// 迁移期：C3 改为接收 AgentContext 后不再引用兼容层
+import {
+  backupView,
+  loadConfig,
+  LOCK_PATH,
+  materialize,
+  projectViewDir,
+  restoreView,
+  VIEW_DIR,
+  writeLock,
+} from '../legacy/compat.js';
 import type { ResolvedSkill } from '../types.js';
 import { computeContext, hasProjectConfig, lockEntries } from './context.js';
 

@@ -10,7 +10,6 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SKILL_MARKER, VIEW_DIR } from './config.js';
 import type { ResolvedSkill } from './types.js';
 
 function isSymlink(p: string): boolean {
@@ -22,7 +21,7 @@ function isSymlink(p: string): boolean {
 }
 
 // sync 前备份当前视图（复制，不破坏原目录）
-export function backupView(viewDir: string = VIEW_DIR): string {
+export function backupView(viewDir: string): string {
   if (!existsSync(viewDir)) return '';
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
   const bak = `${viewDir}.bak.${ts}`;
@@ -40,8 +39,8 @@ export function materialize(
   link: 'symlink' | 'copy',
   prune: boolean,
   dryRun: boolean,
-  viewDir: string = VIEW_DIR,
-  marker: string = SKILL_MARKER,
+  viewDir: string,
+  marker: string = 'SKILL.md',
   linkStyle: 'dir' | 'contents' = 'dir',
 ): string[] {
   const actions: string[] = [];
@@ -134,7 +133,7 @@ export function materialize(
 }
 
 // 从备份恢复视图
-export function restoreView(bakPath: string, viewDir: string = VIEW_DIR): string[] {
+export function restoreView(bakPath: string, viewDir: string): string[] {
   const actions: string[] = [];
   if (!existsSync(bakPath)) {
     actions.push(`备份不存在: ${bakPath}`);

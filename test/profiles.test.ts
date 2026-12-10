@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AGENT_NAME, AGENT_PROFILE } from '../src/agent.js';
 import { builtinAgentNames, resolveProfile } from '../src/profiles.js';
-import { PROJECT_VIEW_NAME, REGISTRY_DIR, SHARED_REGISTRY_DIR, VIEW_DIR, loadConfig, resolveRegistryDir } from '../src/config.js';
+import { PROJECT_VIEW_NAME, REGISTRY_DIR, SHARED_REGISTRY_DIR, VIEW_DIR, loadConfig, resolveRegistryDir } from '../src/legacy/compat.js';
 
 const HOME = homedir();
 

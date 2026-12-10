@@ -6,26 +6,28 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AGENT_NAME, AGENT_PROFILE } from '../agent.js';
 import {
-  CONFIG_PATH,
-  VIEW_DIR,
   findProjectRoot,
-  loadConfig,
   loadProjectConfig,
   projectConfigPath,
-  projectViewDir,
-  resolveRegistryDir,
-  saveConfig,
   saveProjectConfig,
 } from '../config.js';
+// 迁移期：旧的无参签名与路径常量来自兼容层（C4 切换到 SDK client 后不再引用）
 import {
+  CONFIG_PATH,
+  VIEW_DIR,
+  doctor,
   ensureRegistry,
   listSkills,
+  loadConfig,
   migrateLegacyRegistries,
   planMigrate,
+  projectViewDir,
+  resolveContext,
+  resolveRegistryDir,
   runMigrate,
-} from '../registry.js';
+  saveConfig,
+} from '../legacy/compat.js';
 import { allProfiles, builtinAgentNames } from '../profiles.js';
-import { resolveContext } from '../resolver.js';
 import {
   explicitAgent,
   getChoiceFile,
@@ -42,7 +44,6 @@ import { addDefinition, removeDefinition } from '../service/mcp.js';
 import type { HarnessStep } from '../service/harness.js';
 import { computeContext, hasProjectConfig } from '../service/context.js';
 import { addGlobal, addProject, removeGlobal, removeProject, setActiveScene } from '../service/subscriptions.js';
-import { doctor } from '../doctor.js';
 import type { MCPDefinition } from '../types.js';
 
 export interface ApiResult {
