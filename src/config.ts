@@ -6,6 +6,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
+import { SdkError } from './sdk/errors.js';
 import type { HarnessConfig, LinkMode, MCPDefinition, Mode } from './types.js';
 
 export interface Scene {
@@ -136,9 +137,19 @@ function parseHarnesses(parsed: Record<string, any>): Record<string, HarnessConf
   return harnesses;
 }
 
+// 解析失败时抛 SdkError（错误码区分全局与项目配置），message 保持解析器原文，与改造前一致。
+function parseToml(path: string, code: 'CONFIG_PARSE' | 'PROJECT_CONFIG_PARSE'): Record<string, any> {
+  const text = readFileSync(path, 'utf8');
+  try {
+    return parse(text) as Record<string, any>;
+  } catch (e) {
+    throw new SdkError(code, e instanceof Error ? e.message : String(e), { path, cause: e });
+  }
+}
+
 export function loadConfig(path: string): SkillsConfig {
   if (!existsSync(path)) return defaultConfig();
-  const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
+  const parsed = parseToml(path, 'CONFIG_PARSE');
   const rawScenes = parsed.scenes && typeof parsed.scenes === 'object'
     ? parsed.scenes
     : { general: {} };
@@ -224,7 +235,7 @@ export function defaultProjectConfig(): ProjectConfig {
 export function loadProjectConfig(projectRoot: string): ProjectConfig {
   const path = projectConfigPath(projectRoot);
   if (!existsSync(path)) return defaultProjectConfig();
-  const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
+  const parsed = parseToml(path, 'PROJECT_CONFIG_PARSE');
   const rawScenes = parsed.scenes && typeof parsed.scenes === 'object' ? parsed.scenes : {};
   const scenes: Record<string, ProjectScene> = Object.fromEntries(
     Object.entries(rawScenes).map(([name, value]: [string, any]) => [

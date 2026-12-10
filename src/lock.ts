@@ -8,6 +8,7 @@ import {
 import { dirname } from 'node:path';
 import { parse } from 'smol-toml';
 import type { HarnessLock, LockEntry, Mode, Scope } from './types.js';
+import { SdkError } from './sdk/errors.js';
 
 // TOML 基本字符串转义：反斜杠、双引号与控制字符（Windows 路径含反斜杠）。
 function q(value: string): string {
@@ -73,7 +74,10 @@ export function readHarnessLock(path: string): HarnessLock | undefined {
     };
   } catch (e) {
     const reason = e instanceof Error ? e.message.split('\n')[0] : String(e);
-    throw new Error(`harness lock 无法读取或解析: ${path}（${reason}）。请修复或删除该文件后重试。`);
+    throw new SdkError('LOCK_CORRUPT', `harness lock 无法读取或解析: ${path}（${reason}）。请修复或删除该文件后重试。`, {
+      path,
+      cause: e,
+    });
   }
 }
 

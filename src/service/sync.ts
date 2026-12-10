@@ -1,21 +1,13 @@
 // 视图同步的共享服务（D5–D8）。服务层只返回数据，不输出文字；
 // 入口（CLI 与桌面端）负责渲染。写入顺序与原 runSync / runSyncApi 保持一致：
 // 配置只读 → 全局视图（备份、物化）→ 全局锁 → 项目视图（备份、物化）→ 项目锁。
-import { AGENT_PROFILE } from '../agent.js';
+// 从 C3 起接收 AgentContext：路径来自 ctx.paths，项目根来自 ctx.projectRoot。
 import { projectLockPath } from '../config.js';
-// 迁移期：C3 改为接收 AgentContext 后不再引用兼容层
-import {
-  backupView,
-  loadConfig,
-  LOCK_PATH,
-  materialize,
-  projectViewDir,
-  restoreView,
-  VIEW_DIR,
-  writeLock,
-} from '../legacy/compat.js';
+import { writeLock } from '../lock.js';
+import { backupView, materialize, restoreView } from '../materialize.js';
+import type { AgentContext } from '../sdk/context.js';
 import type { ResolvedSkill } from '../types.js';
-import { computeContext, hasProjectConfig, lockEntries } from './context.js';
+import { computeContext, hasProjectConfig, lockEntries, projectViewOf, readConfig } from './context.js';
 
 export interface SyncOptions {
   prune: boolean;
@@ -23,10 +15,6 @@ export interface SyncOptions {
   globalOnly?: boolean;
   projectOnly?: boolean;
   restore?: string;
-}
-
-export interface SyncContext {
-  root?: string; // 项目根由调用方显式传入，服务层不从 cwd 推断
 }
 
 // 日志条目：普通文字，或 [标签, 值]。后者对应 console.log(标签, 值) 的两参数形式，
@@ -44,6 +32,7 @@ export interface SyncResult {
 }
 
 function viewLogs(
+  ctx: AgentContext,
   skills: ResolvedSkill[],
   viewDir: string,
   link: 'symlink' | 'copy',
@@ -56,23 +45,23 @@ function viewLogs(
     const backup = backupView(viewDir);
     if (backup) logs.push([`已备份${label}视图 ->`, backup]);
   }
-  for (const action of materialize(skills, link, prune, dryRun, viewDir, AGENT_PROFILE.skillMarker, AGENT_PROFILE.linkStyle)) {
+  for (const action of materialize(skills, link, prune, dryRun, viewDir, ctx.paths.skillMarker, ctx.profile.linkStyle)) {
     logs.push(action);
   }
   return logs;
 }
 
-export function syncScene(opts: SyncOptions, ctx: SyncContext = {}): SyncResult {
-  const root = ctx.root;
+export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
+  const root = ctx.projectRoot;
   const result: SyncResult = { missingProjectConfig: false, blocked: false, warnings: [], errors: [], logs: [] };
 
   if (opts.restore) {
-    const target = opts.projectOnly && root ? projectViewDir(root) : VIEW_DIR;
+    const target = opts.projectOnly && root ? projectViewOf(ctx, root) : ctx.paths.viewDir;
     result.restore = { lines: restoreView(opts.restore, target), from: opts.restore };
     return result;
   }
 
-  const cfg = loadConfig();
+  const cfg = readConfig(ctx);
   const shouldGlobal = !opts.projectOnly;
   const shouldProject = !opts.globalOnly && hasProjectConfig(root);
 
@@ -81,7 +70,7 @@ export function syncScene(opts: SyncOptions, ctx: SyncContext = {}): SyncResult 
     return result;
   }
 
-  const context = computeContext(cfg, root);
+  const context = computeContext(ctx, cfg);
   result.warnings.push(...context.warnings);
   if (context.errors.length) {
     result.errors.push(...context.errors);
@@ -90,14 +79,14 @@ export function syncScene(opts: SyncOptions, ctx: SyncContext = {}): SyncResult 
   }
 
   if (shouldGlobal) {
-    result.logs.push(...viewLogs(context.globalSkills, VIEW_DIR, cfg.link, opts.prune, opts.dryRun, '全局'));
+    result.logs.push(...viewLogs(ctx, context.globalSkills, ctx.paths.viewDir, cfg.link, opts.prune, opts.dryRun, '全局'));
     if (!opts.dryRun) {
-      writeLock(lockEntries(context.globalSkills, cfg.active_scene), cfg.active_scene, cfg.mode, LOCK_PATH, 'global');
+      writeLock(lockEntries(context.globalSkills, cfg.active_scene), cfg.active_scene, cfg.mode, ctx.paths.lockFile, 'global');
     }
   }
 
   if (shouldProject && root) {
-    result.logs.push(...viewLogs(context.projectSkills, projectViewDir(root), cfg.link, opts.prune, opts.dryRun, '项目'));
+    result.logs.push(...viewLogs(ctx, context.projectSkills, projectViewOf(ctx, root), cfg.link, opts.prune, opts.dryRun, '项目'));
     if (!opts.dryRun) {
       writeLock(
         lockEntries(context.projectSkills, cfg.active_scene),

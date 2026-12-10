@@ -1,0 +1,597 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`每个 client 方法的返回结构 > claude-code，在临时主目录与项目中依次调用全部方法 1`] = `
+{
+  "doctor.run": [
+    {
+      "skill": "alpha",
+      "suggested": [
+        "beta",
+      ],
+      "version": "1.0.0",
+    },
+  ],
+  "harness.add": {
+    "scene": "work",
+    "status": "ok",
+  },
+  "harness.add.dup": {
+    "status": "duplicate",
+  },
+  "harness.addMcp": {
+    "status": "ok",
+    "unregistered": false,
+  },
+  "harness.addMcp.undefined": {
+    "status": "undefined-mcp",
+  },
+  "harness.list": {
+    "active": null,
+    "harnesses": [
+      {
+        "mcp": [
+          "search",
+        ],
+        "model": "sonnet",
+        "name": "dev",
+        "scene": "work",
+      },
+    ],
+  },
+  "harness.remove": {
+    "status": "ok",
+  },
+  "harness.remove.missing": {
+    "status": "missing",
+  },
+  "harness.removeMcp": {
+    "status": "ok",
+  },
+  "harness.restore": {
+    "projectionFiles": [
+      "<PROJ>/.mcp.json",
+      "<PROJ>/.claude/settings.json",
+    ],
+    "restored": false,
+    "restoredFiles": [],
+    "status": "ok",
+  },
+  "harness.setModel": {
+    "status": "ok",
+  },
+  "harness.setScene": {
+    "status": "ok",
+  },
+  "harness.use": {
+    "status": "ok",
+    "steps": [
+      {
+        "dryRun": false,
+        "harness": "dev",
+        "kind": "scene",
+        "scene": "work",
+        "sceneMissing": false,
+      },
+      {
+        "dryRun": false,
+        "kind": "sync",
+        "result": {
+          "actions": [
+            {
+              "code": "backup.created",
+              "label": "已备份全局视图 ->",
+              "message": "已备份全局视图 -> <HOME>/.claude/skills.bak.<ts>",
+              "path": "<HOME>/.claude/skills.bak.<ts>",
+            },
+            {
+              "code": "link.copy",
+              "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+            },
+            {
+              "code": "backup.created",
+              "label": "已备份项目视图 ->",
+              "message": "已备份项目视图 -> <PROJ>/.claude/skills.bak.<ts>",
+              "path": "<PROJ>/.claude/skills.bak.<ts>",
+            },
+            {
+              "code": "link.copy",
+              "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+            },
+          ],
+          "blocked": false,
+          "errors": [],
+          "logs": [
+            [
+              "已备份全局视图 ->",
+              "<HOME>/.claude/skills.bak.<ts>",
+            ],
+            "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+            [
+              "已备份项目视图 ->",
+              "<PROJ>/.claude/skills.bak.<ts>",
+            ],
+            "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+          ],
+          "missingProjectConfig": false,
+          "summary": {
+            "dryRun": false,
+            "globalCount": 1,
+            "projectCount": 1,
+            "scene": "work",
+          },
+          "warnings": [],
+        },
+      },
+      {
+        "kind": "mcp",
+        "result": {
+          "actions": [
+            {
+              "code": "mcp.written",
+              "message": "已写入 1 个 MCP server -> <PROJ>/.mcp.json",
+            },
+          ],
+          "errors": [],
+          "warnings": [],
+        },
+      },
+      {
+        "kind": "model",
+        "result": {
+          "actions": [
+            {
+              "code": "model.field.set",
+              "message": "已设置 <PROJ>/.claude/settings.json 的 model = sonnet",
+            },
+          ],
+          "errors": [],
+          "warnings": [],
+        },
+      },
+    ],
+  },
+  "harness.use.dry": {
+    "status": "ok",
+    "steps": [
+      {
+        "dryRun": true,
+        "harness": "dev",
+        "kind": "scene",
+        "scene": "work",
+        "sceneMissing": false,
+      },
+      {
+        "dryRun": true,
+        "kind": "sync",
+        "result": {
+          "actions": [
+            {
+              "code": "link.dry-run",
+              "message": "[dry-run] 将 copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+            },
+            {
+              "code": "link.dry-run",
+              "message": "[dry-run] 将 copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+            },
+          ],
+          "blocked": false,
+          "errors": [],
+          "logs": [
+            "[dry-run] 将 copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+            "[dry-run] 将 copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+          ],
+          "missingProjectConfig": false,
+          "summary": {
+            "dryRun": true,
+            "globalCount": 1,
+            "projectCount": 1,
+            "scene": "work",
+          },
+          "warnings": [],
+        },
+      },
+      {
+        "kind": "mcp",
+        "result": {
+          "actions": [
+            {
+              "code": "mcp.write.dry-run",
+              "message": "[dry-run] 将写入 server search -> <PROJ>/.mcp.json",
+            },
+          ],
+          "errors": [],
+          "warnings": [],
+        },
+      },
+      {
+        "kind": "model",
+        "result": {
+          "actions": [
+            {
+              "code": "model.field.dry-run",
+              "message": "[dry-run] 将设置 <PROJ>/.claude/settings.json 的 model = sonnet",
+            },
+          ],
+          "errors": [],
+          "warnings": [],
+        },
+      },
+    ],
+  },
+  "harness.use.missing": {
+    "status": "missing",
+  },
+  "mcp.add": {
+    "def": {
+      "args": [
+        "-y",
+        "s",
+      ],
+      "command": "npx",
+      "name": "search",
+      "type": "stdio",
+    },
+    "status": "ok",
+  },
+  "mcp.add.dup": {
+    "status": "duplicate",
+  },
+  "mcp.list": [
+    {
+      "def": {
+        "args": [
+          "-y",
+          "s",
+        ],
+        "command": "npx",
+        "name": "search",
+        "type": "stdio",
+      },
+      "detail": "npx -y s",
+      "name": "search",
+      "type": "stdio",
+    },
+  ],
+  "mcp.remove": {
+    "status": "ok",
+  },
+  "mcp.remove.missing": {
+    "status": "missing",
+  },
+  "registry.init.apply": {
+    "applied": {
+      "createdConfig": "<HOME>/.config/skills-claude-code/config.toml",
+      "createdProjectConfig": false,
+      "legacy": [],
+      "migrated": [],
+    },
+    "plans": [],
+    "projectOnly": false,
+    "registry": "<HOME>/.skills-registry",
+    "source": "<HOME>/.claude/skills",
+    "status": "ok",
+  },
+  "registry.init.preview": {
+    "plans": [],
+    "projectOnly": false,
+    "registry": "<HOME>/.skills-registry",
+    "source": "<HOME>/.claude/skills",
+    "status": "ok",
+  },
+  "registry.orphans": [],
+  "scene.add.global": {
+    "scene": "work",
+    "scope": "global",
+    "status": "ok",
+    "sync": {
+      "actions": [
+        {
+          "code": "link.copy",
+          "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+        },
+      ],
+      "blocked": false,
+      "errors": [],
+      "logs": [
+        "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+      ],
+      "missingProjectConfig": false,
+      "summary": {
+        "dryRun": false,
+        "globalCount": 1,
+        "scene": "work",
+      },
+      "warnings": [],
+    },
+  },
+  "scene.add.project": {
+    "scene": "work",
+    "scope": "project",
+    "status": "ok",
+    "sync": {
+      "actions": [
+        {
+          "code": "link.copy",
+          "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+        },
+      ],
+      "blocked": false,
+      "errors": [],
+      "logs": [
+        "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+      ],
+      "missingProjectConfig": false,
+      "summary": {
+        "dryRun": false,
+        "projectCount": 1,
+        "scene": "work",
+      },
+      "warnings": [],
+    },
+  },
+  "scene.create": {
+    "status": "ok",
+  },
+  "scene.create.dup": {
+    "status": "duplicate",
+  },
+  "scene.effective": {
+    "activeScene": "work",
+    "agent": "claude-code",
+    "context": {
+      "effectiveSkills": [
+        {
+          "dependsOn": [],
+          "dir": "<HOME>/.skills-registry/alpha/1.0.0",
+          "name": "alpha",
+          "scope": "global",
+          "sourceConfig": "<HOME>/.config/skills-claude-code/config.toml",
+          "version": "1.0.0",
+        },
+        {
+          "dependsOn": [],
+          "dir": "<HOME>/.skills-registry/gamma/2.0.0",
+          "name": "gamma",
+          "scope": "project",
+          "sourceConfig": "<PROJ>/.skills.toml",
+          "version": "2.0.0",
+        },
+      ],
+      "errors": [],
+      "globalSkills": [
+        {
+          "dependsOn": [],
+          "dir": "<HOME>/.skills-registry/alpha/1.0.0",
+          "name": "alpha",
+          "scope": "global",
+          "sourceConfig": "<HOME>/.config/skills-claude-code/config.toml",
+          "version": "1.0.0",
+        },
+      ],
+      "projectSkills": [
+        {
+          "dependsOn": [],
+          "dir": "<HOME>/.skills-registry/gamma/2.0.0",
+          "name": "gamma",
+          "scope": "project",
+          "sourceConfig": "<PROJ>/.skills.toml",
+          "version": "2.0.0",
+        },
+      ],
+      "warnings": [],
+    },
+    "mode": "lenient",
+  },
+  "scene.list": {
+    "active": "general",
+    "scenes": [
+      "general",
+      "work",
+    ],
+  },
+  "scene.overview": {
+    "effective": [
+      {
+        "name": "alpha",
+        "scope": "global",
+        "version": "1.0.0",
+      },
+      {
+        "name": "gamma",
+        "scope": "project",
+        "version": "2.0.0",
+      },
+    ],
+    "errors": [],
+    "global": [
+      {
+        "name": "alpha",
+        "scope": "global",
+        "version": "1.0.0",
+      },
+    ],
+    "project": [
+      {
+        "name": "gamma",
+        "scope": "project",
+        "version": "2.0.0",
+      },
+    ],
+    "registry": [
+      {
+        "name": "alpha",
+        "subscribed": true,
+        "version": "1.0.0",
+      },
+      {
+        "name": "beta",
+        "subscribed": false,
+        "version": "1.0.0",
+      },
+      {
+        "name": "gamma",
+        "subscribed": true,
+        "version": "2.0.0",
+      },
+    ],
+    "warnings": [],
+  },
+  "scene.remove.global": {
+    "scene": "work",
+    "scope": "global",
+    "status": "ok",
+    "sync": {
+      "actions": [
+        {
+          "code": "backup.created",
+          "label": "已备份全局视图 ->",
+          "message": "已备份全局视图 -> <HOME>/.claude/skills.bak.<ts>",
+          "path": "<HOME>/.claude/skills.bak.<ts>",
+        },
+        {
+          "code": "link.copy",
+          "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+        },
+        {
+          "code": "link.copy",
+          "message": "copy <HOME>/.skills-registry/beta/1.0.0 -> <HOME>/.claude/skills/beta",
+        },
+        {
+          "code": "link.copy",
+          "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <HOME>/.claude/skills/gamma",
+        },
+      ],
+      "blocked": false,
+      "errors": [],
+      "logs": [
+        [
+          "已备份全局视图 ->",
+          "<HOME>/.claude/skills.bak.<ts>",
+        ],
+        "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+        "copy <HOME>/.skills-registry/beta/1.0.0 -> <HOME>/.claude/skills/beta",
+        "copy <HOME>/.skills-registry/gamma/2.0.0 -> <HOME>/.claude/skills/gamma",
+      ],
+      "missingProjectConfig": false,
+      "summary": {
+        "dryRun": false,
+        "globalCount": 3,
+        "scene": "work",
+      },
+      "warnings": [],
+    },
+  },
+  "scene.setActive": "work",
+  "scene.use": {
+    "actions": [
+      {
+        "code": "backup.created",
+        "label": "已备份全局视图 ->",
+        "message": "已备份全局视图 -> <HOME>/.claude/skills.bak.<ts>",
+        "path": "<HOME>/.claude/skills.bak.<ts>",
+      },
+      {
+        "code": "link.copy",
+        "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+      },
+      {
+        "code": "backup.created",
+        "label": "已备份项目视图 ->",
+        "message": "已备份项目视图 -> <PROJ>/.claude/skills.bak.<ts>",
+        "path": "<PROJ>/.claude/skills.bak.<ts>",
+      },
+      {
+        "code": "link.copy",
+        "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+      },
+    ],
+    "blocked": false,
+    "errors": [],
+    "logs": [
+      [
+        "已备份全局视图 ->",
+        "<HOME>/.claude/skills.bak.<ts>",
+      ],
+      "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+      [
+        "已备份项目视图 ->",
+        "<PROJ>/.claude/skills.bak.<ts>",
+      ],
+      "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+    ],
+    "missingProjectConfig": false,
+    "summary": {
+      "dryRun": false,
+      "globalCount": 1,
+      "projectCount": 1,
+      "scene": "work",
+    },
+    "warnings": [],
+  },
+  "scene.why": [
+    {
+      "dependsOn": [],
+      "dir": "<HOME>/.skills-registry/alpha/1.0.0",
+      "name": "alpha",
+      "scope": "global",
+      "sourceConfig": "<HOME>/.config/skills-claude-code/config.toml",
+      "version": "1.0.0",
+    },
+  ],
+  "settings.get": {
+    "link": "copy",
+    "mode": "lenient",
+    "shareRegistry": true,
+  },
+  "settings.set": {
+    "link": "copy",
+    "mode": "lenient",
+    "shareRegistry": true,
+  },
+  "sync.restore.missing": {
+    "actions": [
+      {
+        "code": "backup.missing",
+        "message": "备份不存在: <BASE>/nope",
+      },
+    ],
+    "blocked": false,
+    "errors": [],
+    "logs": [],
+    "missingProjectConfig": false,
+    "restore": {
+      "from": "<BASE>/nope",
+      "lines": [
+        "备份不存在: <BASE>/nope",
+      ],
+    },
+    "warnings": [],
+  },
+  "sync.run.dry": {
+    "actions": [
+      {
+        "code": "link.dry-run",
+        "message": "[dry-run] 将 copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+      },
+      {
+        "code": "link.dry-run",
+        "message": "[dry-run] 将 copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+      },
+    ],
+    "blocked": false,
+    "errors": [],
+    "logs": [
+      "[dry-run] 将 copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+      "[dry-run] 将 copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+    ],
+    "missingProjectConfig": false,
+    "summary": {
+      "dryRun": true,
+      "globalCount": 1,
+      "projectCount": 1,
+      "scene": "work",
+    },
+    "warnings": [],
+  },
+}
+`;

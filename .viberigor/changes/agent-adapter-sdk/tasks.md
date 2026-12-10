@@ -105,32 +105,32 @@
 
 ## 4. C3 服务层与 client
 
-- [ ] 4.1 结果类型与 `SdkError`
+- [x] 4.1 结果类型与 `SdkError`
   - Files: `src/sdk/result.ts`、`src/sdk/errors.ts`、`test/sdk-result-shape.test.ts`
   - Steps: 先写字段名快照测试 → 定义动作条目 `{ code, message, path?, label? }`、`status` 联合与 `SdkError` 错误码（`CONFIG_PARSE`、`LOCK_CORRUPT`、`PATH_UNSAFE` 等）
   - Verify: `npm test -- sdk-result-shape`
   - Depends on: 3.6
-- [ ] 4.2 服务层改接 `ctx`
+- [x] 4.2 服务层改接 `ctx`
   - Files: `src/service/{sync,subscriptions,agents}.ts`、对应测试
   - Steps: 全部改为接受 `ctx`，不读 `process.cwd()`；`materialize`、`harness` 的动作日志生成 `code` 并保留原句 `message`
   - Verify: `npm test -- service api-characterization api-harness-characterization api-agents`
   - Depends on: 4.1
-- [ ] 4.3 补齐尚未覆盖的流程
+- [x] 4.3 补齐尚未覆盖的流程
   - Files: `src/service/{registry,doctor,harness-admin,mcp,settings}.ts`
   - Steps: 把 `init`、`list`、`why`、`doctor`、`store prune`、harness 增删改、`mcp list`、mode/link/share 设置从 `index.ts` 与 `api.ts` 搬入服务层；“先查重名再校验参数”的错误优先级保留；I-001、I-002、I-003 保持复现，不修复
   - Verify: 为每个新服务函数写返回结构测试；`npm test`；基线 29 条零差异
   - Depends on: 4.2
-- [ ] 4.4 `createClient` 与 `client.agent.info()`
+- [x] 4.4 `createClient` 与 `client.agent.info()`
   - Files: `src/sdk/client.ts`、`src/sdk/index.ts`、`test/sdk-client.test.ts`
   - Steps: 先写测试（分组与稳定/`@experimental` 标注、`info()` 的路径、证据状态、告警含“不跟随自定义配置目录”与“存在另一个 Agent 的配置”）→ 实现；`sdk/index.ts` 暂不加入 `package.json` 的 `exports`
   - Verify: `npm test -- sdk-client`
   - Depends on: 4.3
-- [ ] 4.5 静态守卫（C3 起）
+- [x] 4.5 静态守卫（C3 起）
   - Files: `test/static-guards.test.ts`
   - Steps: `src/service/*`、`src/sdk/*` 不得 import `legacy/compat.ts` 或 `config.ts` 的路径常量
   - Verify: `npm test -- static-guards`；故意加一条违规 import 时测试失败
   - Depends on: 4.4
-- [ ] 4.6 C3 检查点
+- [x] 4.6 C3 检查点
   - Files: 无
   - Steps: `npm run build`、`npm test`；基线、补充基线、逐分支文本快照；提交一次
   - Verify: 全部零差异；每个 client 方法有返回结构测试；用户确认后进入第 5 组

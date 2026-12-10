@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { readHarnessLock, writeHarnessLock } from './lock.js';
-import type { AgentProfile } from './profiles.js';
+import type { AgentProfile } from './adapters/schema.js';
 import type { HarnessLock, MCPDefinition } from './types.js';
 
 export interface ProjectResult {

@@ -1,38 +1,26 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { AGENT_NAME, AGENT_PROFILE } from './agent.js';
-import {
-  activeGlobalEnabled,
-  activeProjectEnabled,
-  findProjectRoot,
-  loadProjectConfig,
-  projectConfigPath,
-  saveProjectConfig,
-} from './config.js';
-// 迁移期：旧的无参签名与路径常量来自兼容层（C4 切换到 SDK client 后不再引用）
-import {
-  CONFIG_PATH,
-  VIEW_DIR,
-  doctor,
-  ensureRegistry,
-  listSkills,
-  loadConfig,
-  migrateLegacyRegistries,
-  planMigrate,
-  projectViewDir,
-  resolveContext,
-  resolveRegistryDir,
-  runMigrate,
-  saveConfig,
-} from './legacy/compat.js';
+import { AGENT_PROFILE } from './agent.js';
+import { findProjectRoot } from './config.js';
+// 迁移期：默认上下文来自兼容层（按 agent.ts 解析出的 Agent 构造；C4 切换到 SDK client 后不再引用）
+import { defaultContext } from './legacy/compat.js';
 import { allProfiles } from './profiles.js';
+import type { AgentContext } from './sdk/context.js';
 import { syncScene } from './service/sync.js';
 import type { SyncOptions, SyncResult } from './service/sync.js';
 import { addGlobal, addProject, removeGlobal, removeProject, useScene } from './service/subscriptions.js';
-import { hasProjectConfig } from './service/context.js';
+import { atRoot, readConfig } from './service/context.js';
 import { restoreHarness, useHarness } from './service/harness.js';
-import { addDefinition, hasDefinition, removeDefinition } from './service/mcp.js';
+import {
+  addHarness,
+  addHarnessMcp,
+  listHarnesses,
+  removeHarness,
+  removeHarnessMcp,
+  setHarnessModel,
+  setHarnessScene,
+} from './service/harness-admin.js';
+import { addDefinition, hasDefinition, listDefinitions, removeDefinition } from './service/mcp.js';
+import { effectiveSkills, findOrphans, initRegistry, runDoctor, whySkill } from './service/registry.js';
 import type { HarnessStep } from './service/harness.js';
 import type { ProjectResult } from './harness.js';
 import type { MCPDefinition } from './types.js';
@@ -45,13 +33,18 @@ function err(...args: unknown[]): void {
   console.error(...args);
 }
 
+// 当前 Agent 的上下文；项目根由入口显式给出（服务层不读 cwd）。
+function ctxAt(root?: string): AgentContext {
+  return atRoot(defaultContext(), root);
+}
+
 function firstPositional(flags: string[]): string | undefined {
   return flags.find((flag) => !flag.startsWith('--'));
 }
 
 // 视图同步：业务逻辑在 service/sync.ts，这里只负责输出。
 function runSync(opts: SyncOptions): void {
-  renderSync(syncScene(opts, { root: findProjectRoot() }));
+  renderSync(syncScene(ctxAt(findProjectRoot()), opts));
 }
 
 function renderSync(result: SyncResult): void {
@@ -86,13 +79,12 @@ function renderSync(result: SyncResult): void {
 
 function cmdInit(apply: boolean, projectOnly: boolean): void {
   const root = projectOnly ? findProjectRoot() : undefined;
-  if (projectOnly && !root) {
+  const result = initRegistry(ctxAt(root), { apply, projectOnly });
+  if (result.status === 'no-project-root') {
     err('当前目录未识别到项目根目录。');
     return;
   }
-  const source = projectOnly && root ? projectViewDir(root) : VIEW_DIR;
-  const plans = planMigrate(source);
-  const reg = resolveRegistryDir();
+  const { source, plans, registry: reg } = result;
   log(`扫描来源: ${source}`);
   log(`注册表目标: ${reg}`);
   log(`发现 ${plans.length} 个${projectOnly ? '项目' : '全局'}技能可迁入注册表：`);
@@ -106,28 +98,12 @@ function cmdInit(apply: boolean, projectOnly: boolean): void {
     log('预览模式（未改动）。确认无误后执行 --apply。');
     return;
   }
-  ensureRegistry();
-  if (!projectOnly && !existsSync(CONFIG_PATH)) {
-    saveConfig({
-      active_scene: 'general',
-      mode: 'lenient',
-      link: 'symlink',
-      share_registry: true,
-      scenes: { general: { global: [] } },
-    });
-    log('已创建配置', CONFIG_PATH);
-  }
-  runMigrate(plans, false).forEach(log);
-  // 共享模式（默认）：把各 agent 专属 registry 存量并表到共享 registry
-  migrateLegacyRegistries(false).forEach(log);
-  if (projectOnly && root && !existsSync(projectConfigPath(root))) {
-    saveProjectConfig(root, {
-      name: root.split('/').pop(),
-      inherit_global: true,
-      scenes: { [loadConfig().active_scene]: { project: plans.map((p) => `${p.name}@${p.version}`) } },
-    });
-    log('已创建项目 .skills.toml');
-  }
+  const applied = result.applied!;
+  if (applied.createdConfig) log('已创建配置', applied.createdConfig);
+  // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
+  applied.migrated.forEach(log);
+  applied.legacy.forEach(log);
+  if (applied.createdProjectConfig) log('已创建项目 .skills.toml');
   log(`✓ 已吸入注册表 ${reg}`);
 }
 
@@ -136,7 +112,7 @@ function cmdUse(scene: string | undefined): void {
     err('用法: skills use <scene>');
     return;
   }
-  const result = useScene(scene, { root: findProjectRoot() }, { afterSave: () => log('已切换到统一场景', scene) });
+  const result = useScene(ctxAt(findProjectRoot()), scene, { afterSave: () => log('已切换到统一场景', scene) });
   renderSync(result);
 }
 
@@ -147,7 +123,7 @@ function cmdAdd(name: string | undefined, flags: string[]): void {
   }
   const project = flags.includes('--project');
   const sceneFlag = flags.indexOf('--scene');
-  const scene = sceneFlag >= 0 ? flags[sceneFlag + 1] : loadConfig().active_scene;
+  const scene = sceneFlag >= 0 ? flags[sceneFlag + 1] : readConfig(defaultContext()).active_scene;
   const root = project ? findProjectRoot() : undefined;
   if (project && !root) {
     err('当前目录未识别到项目根目录。');
@@ -161,7 +137,7 @@ function cmdAdd(name: string | undefined, flags: string[]): void {
     return;
   }
 
-  addGlobal(name, scene);
+  addGlobal(defaultContext(), name, scene);
   log('已添加 ' + name + ' 到全局场景 ' + scene);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
@@ -173,7 +149,7 @@ function cmdRemove(name: string | undefined, flags: string[]): void {
   }
   const project = flags.includes('--project');
   const sceneFlag = flags.indexOf('--scene');
-  const scene = sceneFlag >= 0 ? flags[sceneFlag + 1] : loadConfig().active_scene;
+  const scene = sceneFlag >= 0 ? flags[sceneFlag + 1] : readConfig(defaultContext()).active_scene;
   const root = project ? findProjectRoot() : undefined;
   if (project && !root) {
     err('当前目录未识别到项目根目录。');
@@ -187,21 +163,15 @@ function cmdRemove(name: string | undefined, flags: string[]): void {
     return;
   }
 
-  removeGlobal(name, scene);
+  removeGlobal(defaultContext(), name, scene);
   log('已从全局场景 ' + scene + ' 移除 ' + name);
   runSync({ prune: false, dryRun: false, globalOnly: true });
 }
 
 function cmdList(): void {
-  const cfg = loadConfig();
-  const root = findProjectRoot();
-  const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
-  const context = resolveContext(
-    activeGlobalEnabled(cfg),
-    root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
-    cfg.mode,
-  );
-  log(`agent: ${AGENT_NAME}  场景: ${cfg.active_scene}  模式: ${cfg.mode}`);
+  // 命令行 list 不记录来源配置（与现状一致）
+  const { agent, activeScene, mode, context } = effectiveSkills(ctxAt(findProjectRoot()), { withSource: false });
+  log(`agent: ${agent}  场景: ${activeScene}  模式: ${mode}`);
   log(`全局技能 (${context.globalSkills.length})：`);
   context.globalSkills.forEach((skill) => log(`  ${skill.name}@${skill.version}`));
   log(`项目技能 (${context.projectSkills.length})：`);
@@ -216,15 +186,8 @@ function cmdWhy(name: string | undefined): void {
     err('用法: skills why <name>');
     return;
   }
-  const cfg = loadConfig();
-  const root = findProjectRoot();
-  const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
-  const context = resolveContext(
-    activeGlobalEnabled(cfg),
-    root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
-    cfg.mode,
-  );
-  const hits = [...context.globalSkills, ...context.projectSkills].filter((skill) => skill.name === name);
+  // 命令行 why 不记录来源配置，因此“来源配置”显示 (未知)：现有行为，保持不变
+  const hits = whySkill(ctxAt(findProjectRoot()), name, { withSource: false });
   if (!hits.length) {
     err(`当前场景未解析出 ${name}`);
     return;
@@ -238,7 +201,7 @@ function cmdWhy(name: string | undefined): void {
 }
 
 function cmdDoctor(): void {
-  const findings = doctor();
+  const findings = runDoctor(defaultContext());
   if (!findings.length) {
     log('✓ 未检测到未声明的跨技能引用。');
     return;
@@ -251,30 +214,15 @@ function cmdDoctor(): void {
 }
 
 function cmdStorePrune(dryRun: boolean): void {
-  const cfg = loadConfig();
-  const referenced = new Set<string>();
-  for (const scene of Object.values(cfg.scenes)) {
-    const context = resolveContext(scene.global, [], cfg.mode);
-    context.globalSkills.forEach((skill) => referenced.add(`${skill.name}@${skill.version}`));
-  }
-  const root = findProjectRoot();
-  if (root && hasProjectConfig(root)) {
-    const projectCfg = loadProjectConfig(root);
-    for (const scene of Object.values(projectCfg.scenes)) {
-      const context = resolveContext([], scene.project, cfg.mode);
-      context.projectSkills.forEach((skill) => referenced.add(`${skill.name}@${skill.version}`));
-    }
-  }
-  const orphans = listSkills().filter((skill) => !referenced.has(`${skill.name}@${skill.version}`));
+  const orphans = findOrphans(ctxAt(findProjectRoot()));
   if (!orphans.length) {
     log('✓ 当前配置可见范围内无孤立版本。');
     return;
   }
   log(`发现 ${orphans.length} 个未被当前全局/项目配置引用的版本：`);
   for (const orphan of orphans) {
-    const path = join(resolveRegistryDir(), orphan.name, orphan.version);
-    if (dryRun) log(`[dry-run] 将移除 ${path}`);
-    else log(`待移除（安全起见请使用明确清理流程） ${path}`);
+    if (dryRun) log(`[dry-run] 将移除 ${orphan.path}`);
+    else log(`待移除（安全起见请使用明确清理流程） ${orphan.path}`);
   }
 }
 
@@ -321,7 +269,7 @@ function cmdHarnessUse(name: string | undefined, args: string[]): void {
     return;
   }
   const dryRun = args.includes('--dry-run');
-  const result = useHarness(name, { root: findProjectRoot() }, { dryRun, onStep: renderHarnessStep });
+  const result = useHarness(ctxAt(findProjectRoot()), name, { dryRun, onStep: renderHarnessStep });
   if (result.status === 'missing') {
     err(`harness ${name} 不存在。可用 skills harness list 查看，skills harness add <name> 创建。`);
     return;
@@ -338,18 +286,16 @@ function cmdHarnessUse(name: string | undefined, args: string[]): void {
 }
 
 function cmdHarnessList(): void {
-  const cfg = loadConfig();
-  log(`active_harness: ${cfg.active_harness ?? '(未设置)'}`);
-  const names = Object.keys(cfg.harnesses ?? {});
-  if (names.length === 0) {
+  const { active, harnesses } = listHarnesses(defaultContext());
+  log(`active_harness: ${active ?? '(未设置)'}`);
+  if (harnesses.length === 0) {
     log('（暂无 harness。用 skills harness add <name> [--scene <s>] 创建。）');
     return;
   }
-  for (const hname of names) {
-    const h = cfg.harnesses![hname];
-    const mark = cfg.active_harness === hname ? '*' : ' ';
+  for (const h of harnesses) {
+    const mark = active === h.name ? '*' : ' ';
     const mcp = h.mcp.length ? h.mcp.join(', ') : '-';
-    log(`${mark} ${hname}: scene=${h.scene}  mcp=[${mcp}]  model=${h.model ?? '-'}`);
+    log(`${mark} ${h.name}: scene=${h.scene}  mcp=[${mcp}]  model=${h.model ?? '-'}`);
   }
 }
 
@@ -358,16 +304,12 @@ function cmdHarnessAdd(name: string | undefined, args: string[]): void {
     err('用法: skills harness add <name> [--scene <s>]');
     return;
   }
-  const cfg = loadConfig();
-  if (cfg.harnesses?.[name]) {
+  const result = addHarness(defaultContext(), name, flagVal(args, '--scene'));
+  if (result.status === 'duplicate') {
     err(`harness ${name} 已存在。`);
     return;
   }
-  const scene = flagVal(args, '--scene') ?? cfg.active_scene;
-  cfg.harnesses = cfg.harnesses ?? {};
-  cfg.harnesses[name] = { scene, mcp: [], model: undefined };
-  saveConfig(cfg);
-  log(`已创建 harness ${name}（scene=${scene}，MCP/模型待配置）`);
+  log(`已创建 harness ${name}（scene=${result.scene}，MCP/模型待配置）`);
 }
 
 function cmdHarnessRemove(name: string | undefined): void {
@@ -375,14 +317,10 @@ function cmdHarnessRemove(name: string | undefined): void {
     err('用法: skills harness remove <name>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.harnesses?.[name]) {
+  if (removeHarness(defaultContext(), name).status === 'missing') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  delete cfg.harnesses[name];
-  if (cfg.active_harness === name) cfg.active_harness = undefined;
-  saveConfig(cfg);
   log(`已删除 harness ${name}（MCP 定义库与 scene 不受影响）`);
 }
 
@@ -391,13 +329,10 @@ function cmdHarnessSetModel(name: string | undefined, args: string[]): void {
     err('用法: skills harness set-model <name> <model>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.harnesses?.[name]) {
+  if (setHarnessModel(defaultContext(), name, args[0]).status === 'missing') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  cfg.harnesses[name].model = args[0];
-  saveConfig(cfg);
   log(`harness ${name} 模型设为 ${args[0]}`);
 }
 
@@ -411,13 +346,10 @@ function cmdHarnessSetScene(name: string | undefined, args: string[]): void {
     err('用法: skills harness set <name> --scene <s>');
     return;
   }
-  const cfg = loadConfig();
-  if (!cfg.harnesses?.[name]) {
+  if (setHarnessScene(defaultContext(), name, scene).status === 'missing') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  cfg.harnesses[name].scene = scene;
-  saveConfig(cfg);
   log(`harness ${name} 绑定场景设为 ${scene}`);
 }
 
@@ -431,15 +363,12 @@ function cmdHarnessAddMcp(name: string | undefined, args: string[]): void {
     err('用法: skills harness add-mcp <name> --mcp <m>');
     return;
   }
-  const cfg = loadConfig();
-  const h = cfg.harnesses?.[name];
-  if (!h) {
+  const result = addHarnessMcp(defaultContext(), name, mcpName);
+  if (result.status !== 'ok') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  if (!cfg.mcp?.[mcpName]) log(`⚠️  MCP 定义 ${mcpName} 未注册，请先 skills mcp add ${mcpName}`);
-  if (!h.mcp.includes(mcpName)) h.mcp.push(mcpName);
-  saveConfig(cfg);
+  if (result.unregistered) log(`⚠️  MCP 定义 ${mcpName} 未注册，请先 skills mcp add ${mcpName}`);
   log(`harness ${name} 已加入 MCP server ${mcpName}（下次 harness use 生效）`);
 }
 
@@ -453,14 +382,10 @@ function cmdHarnessRemoveMcp(name: string | undefined, args: string[]): void {
     err('用法: skills harness remove-mcp <name> --mcp <m>');
     return;
   }
-  const cfg = loadConfig();
-  const h = cfg.harnesses?.[name];
-  if (!h) {
+  if (removeHarnessMcp(defaultContext(), name, mcpName).status === 'missing') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  h.mcp = h.mcp.filter((m) => m !== mcpName);
-  saveConfig(cfg);
   log(`harness ${name} 已移除 MCP server ${mcpName}（下次 harness use 生效）`);
 }
 
@@ -469,7 +394,7 @@ function cmdHarnessRestore(name: string | undefined): void {
     err('用法: skills harness restore <name>');
     return;
   }
-  const result = restoreHarness(name);
+  const result = restoreHarness(defaultContext(), name);
   if (result.status === 'lock-error') {
     err('❌', result.message);
     return;
@@ -540,7 +465,7 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
     return;
   }
   // 先查重名，再校验参数（与原实现的错误优先级一致）
-  if (hasDefinition(name)) {
+  if (hasDefinition(defaultContext(), name)) {
     err(`MCP 定义 ${name} 已存在。`);
     return;
   }
@@ -572,7 +497,7 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
   }
   const desc = flagVal(args, '--description');
   if (desc) def.description = desc;
-  const result = addDefinition(def);
+  const result = addDefinition(defaultContext(), def);
   if (result.status === 'duplicate') {
     err(`MCP 定义 ${name} 已存在。`);
     return;
@@ -581,18 +506,12 @@ function cmdMcpAdd(name: string | undefined, args: string[]): void {
 }
 
 function cmdMcpList(): void {
-  const cfg = loadConfig();
-  const defs = Object.values(cfg.mcp ?? {});
+  const defs = listDefinitions(defaultContext());
   if (defs.length === 0) {
     log('（MCP 定义库为空。用 skills mcp add <name> 注册。）');
     return;
   }
-  for (const d of defs) {
-    const detail = d.type === 'remote'
-      ? d.url ?? ''
-      : `${d.command ?? ''} ${(d.args ?? []).join(' ')}`.trim();
-    log(`${d.name}  [${d.type}]  ${detail}`);
-  }
+  for (const d of defs) log(`${d.name}  [${d.type}]  ${d.detail}`);
 }
 
 function cmdMcpRemove(name: string | undefined): void {
@@ -600,7 +519,7 @@ function cmdMcpRemove(name: string | undefined): void {
     err('用法: skills mcp remove <name>');
     return;
   }
-  if (removeDefinition(name).status === 'missing') {
+  if (removeDefinition(defaultContext(), name).status === 'missing') {
     err(`MCP 定义 ${name} 不存在。`);
     return;
   }

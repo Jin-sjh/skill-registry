@@ -3,15 +3,14 @@
 // 保存配置 → 同步技能视图 → MCP 投影 → 模型投影。harness.lock 的读取仍在 projectMcp / projectModel 内部，
 // 因此损坏时的报错时机不变（D7）。
 import { join } from 'node:path';
-import { AGENT_PROFILE } from '../agent.js';
-import { harnessRestore } from '../harness.js';
+import { harnessRestore, projectMcp, projectModel } from '../harness.js';
 import type { ProjectResult } from '../harness.js';
-// 迁移期：C3 改为接收 AgentContext 后不再引用兼容层
-import { loadConfig, projectMcp, projectModel, readHarnessLock, saveConfig } from '../legacy/compat.js';
-import type { AgentProfile } from '../profiles.js';
-import { hasProjectConfig } from './context.js';
+import { readHarnessLock } from '../lock.js';
+import type { AgentProfile } from '../adapters/schema.js';
+import type { AgentContext } from '../sdk/context.js';
+import { hasProjectConfig, readConfig, writeConfig } from './context.js';
 import { syncScene } from './sync.js';
-import type { SyncContext, SyncResult } from './sync.js';
+import type { SyncResult } from './sync.js';
 
 export type HarnessStep =
   | { kind: 'scene'; harness: string; scene: string; dryRun: boolean; sceneMissing: boolean }
@@ -51,13 +50,13 @@ export function harnessTargets(profile: AgentProfile, root?: string): { mcpTarge
 }
 
 export function useHarness(
+  ctx: AgentContext,
   name: string,
-  ctx: SyncContext,
   opts: { dryRun: boolean; onStep?: (step: HarnessStep) => void },
 ): UseHarnessResult {
   const emit = opts.onStep ?? (() => {});
   const { dryRun } = opts;
-  const cfg = loadConfig();
+  const cfg = readConfig(ctx);
   const harness = cfg.harnesses?.[name];
   if (!harness) return { status: 'missing' };
 
@@ -66,16 +65,16 @@ export function useHarness(
   if (!dryRun) {
     if (!sceneMissing) cfg.active_scene = harness.scene;
     cfg.active_harness = name;
-    saveConfig(cfg);
+    writeConfig(ctx, cfg);
   }
   emit({ kind: 'scene', harness: name, scene: harness.scene, dryRun, sceneMissing });
 
   // 2) 技能视图同步
-  emit({ kind: 'sync', result: syncScene({ prune: false, dryRun }, ctx), dryRun });
+  emit({ kind: 'sync', result: syncScene(ctx, { prune: false, dryRun }), dryRun });
 
   // 3) MCP 投影
-  const profile = AGENT_PROFILE;
-  const { mcpTarget, modelTarget } = harnessTargets(profile, ctx.root);
+  const profile = ctx.profile;
+  const { mcpTarget, modelTarget } = harnessTargets(profile, ctx.projectRoot);
   if (harness.mcp.length) {
     if (mcpTarget) {
       emit({
@@ -86,6 +85,7 @@ export function useHarness(
           enabled: harness.mcp,
           profile,
           target: mcpTarget,
+          lockPath: ctx.paths.harnessLockFile,
           dryRun,
         }),
       });
@@ -98,16 +98,23 @@ export function useHarness(
   if (harness.model) {
     emit({
       kind: 'model',
-      result: projectModel({ name, model: harness.model, profile, target: modelTarget, dryRun }),
+      result: projectModel({
+        name,
+        model: harness.model,
+        profile,
+        target: modelTarget,
+        lockPath: ctx.paths.harnessLockFile,
+        dryRun,
+      }),
     });
   }
   return { status: 'ok' };
 }
 
-export function restoreHarness(name: string): RestoreHarnessResult {
+export function restoreHarness(ctx: AgentContext, name: string): RestoreHarnessResult {
   let lock: ReturnType<typeof readHarnessLock>;
   try {
-    lock = readHarnessLock();
+    lock = readHarnessLock(ctx.paths.harnessLockFile);
   } catch (e) {
     return { status: 'lock-error', message: e instanceof Error ? e.message : String(e) };
   }

@@ -1,0 +1,353 @@
+// SDK client（design D2）：按 Agent 与项目实例化，方法同步返回结构化结果，不输出文字、不读 process.cwd()。
+//
+// 稳定性：agent / sync / settings 分组稳定；scene / registry / harness / mcp / doctor 为 @experimental，
+// 后续变更（scene-model、registry-foundation）会重写。links 分组在 C5 加入。
+// 本文件不得 import legacy/compat.ts、agent.ts、profiles.ts（这些会在加载时固定 Agent）。
+
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { detectAdapters } from '../adapters/detect.js';
+import type { AgentDetection } from '../adapters/detect.js';
+import { drivesDefault, evidenceLabel, surfacesOf } from '../adapters/evidence.js';
+import { allAdapters, toLegacyProfile } from '../adapters/load.js';
+import type { EvidenceLevel, Surface } from '../adapters/schema.js';
+import type { DoctorFinding } from '../doctor.js';
+import type { ProjectResult } from '../harness.js';
+import { atRoot, readConfig } from '../service/context.js';
+import { restoreHarness, useHarness } from '../service/harness.js';
+import type { HarnessStep, RestoreHarnessResult } from '../service/harness.js';
+import {
+  addHarness,
+  addHarnessMcp,
+  listHarnesses,
+  removeHarness,
+  removeHarnessMcp,
+  setHarnessModel,
+  setHarnessScene,
+} from '../service/harness-admin.js';
+import type {
+  AddHarnessMcpResult,
+  AddHarnessResult,
+  HarnessEditResult,
+  HarnessListResult,
+} from '../service/harness-admin.js';
+import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
+import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
+import {
+  effectiveSkills,
+  findOrphans,
+  initRegistry,
+  runDoctor,
+  skillOverview,
+  whySkill,
+} from '../service/registry.js';
+import type { EffectiveResult, InitResult, Orphan, SkillOverview, WhyHit } from '../service/registry.js';
+import { getSettings, setSettings } from '../service/settings.js';
+import type { Settings } from '../service/settings.js';
+import {
+  addGlobal,
+  addProject,
+  addScene,
+  removeGlobal,
+  removeProject,
+  removeScene,
+  setActiveScene,
+} from '../service/subscriptions.js';
+import type { AddSceneResult } from '../service/subscriptions.js';
+import { syncScene } from '../service/sync.js';
+import type { SyncOptions, SyncResult } from '../service/sync.js';
+import type { MCPDefinition } from '../types.js';
+import { buildContext } from './context.js';
+import type { AgentContext, AgentPaths, BuildContextOptions } from './context.js';
+import { labeledAction, toActions } from './result.js';
+import type { Action } from './result.js';
+
+export type CreateClientOptions = BuildContextOptions;
+
+// ---- agent ----
+
+export interface SurfaceStatus {
+  surface: Surface;
+  level: EvidenceLevel | 'missing';
+  label: string; // 已实测 / 官方文档 / 官方源码 / 待复核 / 待验证 / 无此能力 / 缺少证据
+  drivesDefault: boolean;
+  source?: string;
+}
+
+export interface AgentInfo {
+  name: string;
+  displayName: string;
+  aliases: string[];
+  paths: AgentPaths;
+  projectRoot: string | null;
+  surfaces: SurfaceStatus[];
+  warnings: string[];
+}
+
+// 改变配置目录的环境变量：当前版本只告警，不跟随（design D1）。
+const CUSTOM_DIR_VARS = ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CODEBUDDY_CONFIG_DIR'] as const;
+
+function agentInfo(ctx: AgentContext): AgentInfo {
+  const a = ctx.adapter;
+  const surfaces: SurfaceStatus[] = surfacesOf(a).map((surface) => {
+    const ev = a.evidence[surface];
+    if (!ev) return { surface, level: 'missing', label: '缺少证据', drivesDefault: false };
+    return { surface, level: ev.level, label: evidenceLabel(ev), drivesDefault: drivesDefault(ev.level), source: ev.source };
+  });
+
+  const warnings: string[] = [];
+  for (const v of CUSTOM_DIR_VARS) {
+    const value = ctx.env[v];
+    if (value) warnings.push(`检测到自定义配置目录 ${v}=${value}，当前版本不跟随，仍使用默认路径`);
+  }
+  // 其他 Agent 已有的配置：按检测选择默认 Agent 后，原先默认 Agent 的订阅不会静默消失
+  const seen = new Set([ctx.paths.configFile]);
+  for (const other of allAdapters(ctx.home)) {
+    if (other.name === a.name) continue;
+    const file = join(toLegacyProfile(other, ctx.home).configDir, 'config.toml');
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (existsSync(file)) warnings.push(`存在 ${other.name} 的配置：${file}`);
+  }
+
+  return {
+    name: a.name,
+    displayName: a.displayName,
+    aliases: a.aliases,
+    paths: ctx.paths,
+    projectRoot: ctx.projectRoot ?? null,
+    surfaces,
+    warnings,
+  };
+}
+
+// ---- sync ----
+
+export interface SyncRunResult extends SyncResult {
+  actions: Action[]; // logs 的结构化形式（同序；带 label 的条目对应两参数形式）
+}
+
+function withActions(r: SyncResult): SyncRunResult {
+  const actions = r.restore
+    ? toActions(r.restore.lines)
+    : r.logs.map((e) => (Array.isArray(e) ? labeledAction(e[0], e[1]) : toActions([e])[0]));
+  return { ...r, actions };
+}
+
+// ---- harness ----
+
+export interface ProjectionResult {
+  actions: Action[];
+  warnings: string[];
+  errors: string[];
+}
+
+export type ClientHarnessStep =
+  | Extract<HarnessStep, { kind: 'scene' } | { kind: 'mcp-skipped' }>
+  | { kind: 'sync'; dryRun: boolean; result: SyncRunResult }
+  | { kind: 'mcp' | 'model'; result: ProjectionResult };
+
+export type HarnessUseResult = { status: 'missing' } | { status: 'ok'; steps: ClientHarnessStep[] };
+
+function projection(r: ProjectResult): ProjectionResult {
+  return { actions: toActions(r.actions), warnings: r.warnings, errors: r.errors };
+}
+
+function clientStep(step: HarnessStep): ClientHarnessStep {
+  switch (step.kind) {
+    case 'sync':
+      return { kind: 'sync', dryRun: step.dryRun, result: withActions(step.result) };
+    case 'mcp':
+    case 'model':
+      return { kind: step.kind, result: projection(step.result) };
+    default:
+      return step;
+  }
+}
+
+// ---- scene ----
+
+export type SubscriptionResult =
+  | { status: 'no-project-root' }
+  | { status: 'ok'; scene: string; scope: 'global' | 'project'; sync: SyncRunResult };
+
+export interface SceneList {
+  active: string;
+  scenes: string[];
+}
+
+// ---- Client ----
+
+export interface Client {
+  /** 本 client 的上下文（只读）。 */
+  readonly context: AgentContext;
+
+  /** 稳定 */
+  agent: {
+    info(): AgentInfo;
+    detect(): AgentDetection[];
+  };
+
+  /** 稳定 */
+  sync: {
+    run(opts: Omit<SyncOptions, 'restore'>): SyncRunResult;
+    restore(backupPath: string, scope?: 'global' | 'project'): SyncRunResult;
+  };
+
+  /** 稳定 */
+  settings: {
+    get(): Settings;
+    set(patch: Partial<Settings>): Settings;
+  };
+
+  /** @experimental scene-model 变更会重写场景与订阅的模型。 */
+  scene: {
+    list(): SceneList;
+    setActive(name: string): string;
+    use(name: string): SyncRunResult;
+    create(name: string): AddSceneResult;
+    delete(name: string): void;
+    add(skill: string, opts?: { project?: boolean; scene?: string }): SubscriptionResult;
+    remove(skill: string, opts?: { project?: boolean; scene?: string }): SubscriptionResult;
+    effective(): EffectiveResult;
+    overview(): SkillOverview;
+    why(skill: string): WhyHit[];
+  };
+
+  /** @experimental registry-foundation 变更会把 init 改为 import、store prune 改为 store orphans。 */
+  registry: {
+    init(opts: { apply: boolean; projectOnly?: boolean }): InitResult;
+    orphans(): Orphan[];
+  };
+
+  /** @experimental harness 将并入场景。 */
+  harness: {
+    list(): HarnessListResult;
+    use(name: string, opts?: { dryRun?: boolean }): HarnessUseResult;
+    restore(name: string): RestoreHarnessResult;
+    add(name: string, opts?: { scene?: string }): AddHarnessResult;
+    remove(name: string): HarnessEditResult;
+    setScene(name: string, scene: string): HarnessEditResult;
+    setModel(name: string, model: string): HarnessEditResult;
+    addMcp(name: string, mcp: string, opts?: { requireDefined?: boolean }): AddHarnessMcpResult;
+    removeMcp(name: string, mcp: string): HarnessEditResult;
+  };
+
+  /** @experimental */
+  mcp: {
+    list(): McpListEntry[];
+    add(def: MCPDefinition): AddDefinitionResult;
+    remove(name: string): RemoveDefinitionResult;
+  };
+
+  /** @experimental 将升级为健康检查。 */
+  doctor: {
+    run(): DoctorFinding[];
+  };
+}
+
+export function createClient(opts: CreateClientOptions): Client {
+  return clientFor(buildContext(opts));
+}
+
+// 用已有上下文创建 client（入口在迁移期用兼容层的默认上下文时使用）。
+export function clientFor(ctx: AgentContext): Client {
+  const root = ctx.projectRoot;
+  const globalCtx = atRoot(ctx, undefined);
+
+  function subscription(
+    action: 'add' | 'remove',
+    skill: string,
+    o: { project?: boolean; scene?: string } = {},
+  ): SubscriptionResult {
+    const scene = o.scene ?? readConfig(ctx).active_scene;
+    if (o.project) {
+      if (!root) return { status: 'no-project-root' };
+      if (action === 'add') addProject(root, skill, scene);
+      else removeProject(root, skill, scene);
+      return {
+        status: 'ok',
+        scene,
+        scope: 'project',
+        sync: withActions(syncScene(ctx, { prune: false, dryRun: false, projectOnly: true })),
+      };
+    }
+    if (action === 'add') addGlobal(ctx, skill, scene);
+    else removeGlobal(ctx, skill, scene);
+    return {
+      status: 'ok',
+      scene,
+      scope: 'global',
+      sync: withActions(syncScene(ctx, { prune: false, dryRun: false, globalOnly: true })),
+    };
+  }
+
+  return {
+    context: ctx,
+    agent: {
+      info: () => agentInfo(ctx),
+      detect: () => detectAdapters(allAdapters(ctx.home), { home: ctx.home, platform: ctx.platform, env: ctx.env }),
+    },
+    sync: {
+      run: (o) => withActions(syncScene(ctx, o)),
+      restore: (backupPath, scope = 'global') =>
+        withActions(
+          syncScene(scope === 'project' ? ctx : globalCtx, {
+            prune: false,
+            dryRun: false,
+            projectOnly: scope === 'project',
+            restore: backupPath,
+          }),
+        ),
+    },
+    settings: {
+      get: () => getSettings(ctx),
+      set: (patch) => setSettings(ctx, patch),
+    },
+    scene: {
+      list: () => {
+        const cfg = readConfig(ctx);
+        return { active: cfg.active_scene, scenes: Object.keys(cfg.scenes) };
+      },
+      setActive: (name) => setActiveScene(ctx, name),
+      use: (name) => {
+        setActiveScene(ctx, name);
+        return withActions(syncScene(ctx, { prune: false, dryRun: false }));
+      },
+      create: (name) => addScene(ctx, name),
+      delete: (name) => removeScene(ctx, name),
+      add: (skill, o) => subscription('add', skill, o),
+      remove: (skill, o) => subscription('remove', skill, o),
+      effective: () => effectiveSkills(ctx),
+      overview: () => skillOverview(ctx),
+      why: (skill) => whySkill(ctx, skill),
+    },
+    registry: {
+      init: (o) => initRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
+      orphans: () => findOrphans(ctx),
+    },
+    harness: {
+      list: () => listHarnesses(ctx),
+      use: (name, o = {}) => {
+        const steps: ClientHarnessStep[] = [];
+        const r = useHarness(ctx, name, { dryRun: Boolean(o.dryRun), onStep: (s) => steps.push(clientStep(s)) });
+        return r.status === 'missing' ? r : { status: 'ok', steps };
+      },
+      restore: (name) => restoreHarness(ctx, name),
+      add: (name, o = {}) => addHarness(ctx, name, o.scene),
+      remove: (name) => removeHarness(ctx, name),
+      setScene: (name, scene) => setHarnessScene(ctx, name, scene),
+      setModel: (name, model) => setHarnessModel(ctx, name, model),
+      addMcp: (name, mcp, o) => addHarnessMcp(ctx, name, mcp, o),
+      removeMcp: (name, mcp) => removeHarnessMcp(ctx, name, mcp),
+    },
+    mcp: {
+      list: () => listDefinitions(ctx),
+      add: (def) => addDefinition(ctx, def),
+      remove: (name) => removeDefinition(ctx, name),
+    },
+    doctor: {
+      run: () => runDoctor(ctx),
+    },
+  };
+}

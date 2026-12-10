@@ -43,3 +43,27 @@
 - **基线**：30 条基线与 21 个补充基线与 C0 逐字节一致。
 - **探针**：`probe-startup.mjs` 9 个情形通过，失败 0。
 - **测试**：`npm run build` 通过；`npm test` 24 个文件，220 通过、2 跳过（基数不变）、0 失败；IPC 特征测试（`api-characterization`、`api-harness-characterization`、`api-agents`）全部通过。
+
+## C3 服务层与 client（2026-12-10）
+
+- **结果类型与错误**：新增 `src/sdk/result.ts`（动作条目 `{ code, message, path?, label? }` 与句式归类）、`src/sdk/errors.ts`（`SdkError`：`CONFIG_PARSE`、`PROJECT_CONFIG_PARSE`、`LOCK_CORRUPT`、`PATH_UNSAFE`、`INTERNAL`）。`loadConfig`、`loadProjectConfig` 解析失败与 `readHarnessLock` 损坏时改抛 `SdkError`，`message` 与改造前逐字相同，所以桌面端返回给界面的错误文字不变。
+- **服务层改接上下文**：`service/{sync,subscriptions,harness,mcp,context}.ts` 全部改为第一个参数接收 `AgentContext`，路径来自 `ctx.paths`，项目根来自 `ctx.projectRoot`，不再 import 兼容层与 `agent.ts`。
+- **补齐流程**：新增 `service/registry.ts`（init、list、why、孤立版本、doctor）、`service/harness-admin.ts`（harness 增删改查）、`service/settings.ts`（mode/link/share 与状态概览）；`service/mcp.ts` 加 `listDefinitions`，`service/subscriptions.ts` 加场景增删。`index.ts` 与 `electron/api.ts` 里对应的配置读写全部搬入服务层，入口只剩参数解析与渲染。两端的现有差异用参数保留：
+  - harness 加入未注册的 MCP：命令行提示后照样加入，桌面端拒绝且不写配置（`requireDefined`）；
+  - why：桌面端显示来源配置，命令行显示 `(未知)`（`withSource`，记为 I-008，不修）；
+  - 删除订阅：桌面端总是写回（`alwaysSave`，沿用 C0 前的服务层参数）。
+  I-001（`forEach(log)` 多输出下标与数组）在入口保留，I-002、I-003 未动。
+- **createClient**：新增 `src/sdk/client.ts` 与 `src/sdk/index.ts`。分组：`agent`、`sync`、`settings` 标“稳定”；`scene`、`registry`、`harness`、`mcp`、`doctor` 标 `@experimental`；`links` 在 C5 加入。`agent.info()` 返回名称、路径、各面证据状态与告警（自定义配置目录不跟随；存在其他 Agent 的 `config.toml`）。`sdk/index.ts` 未加入 `package.json` 的 `exports`（C6）。
+- **静态守卫**：`test/static-guards.test.ts` 检查 `service/*`、`sdk/*` 的传递 import 闭包不含 `legacy/compat.ts`、`agent.ts`、`profiles.ts`，且不读 `process.cwd()`、不调用 `console`。守卫第一次运行就报出 `harness.ts` 对 `profiles.ts` 的类型 import（运行时会被擦除），改为从 `adapters/schema.ts` 引入；测试里另用虚拟违规 import 验证守卫会失败。
+- **测试**：新增 `sdk-result-shape`（38，含“C0 逐分支快照中每个动作句子都有归类”）、`sdk-client`（8，含全部 client 方法依次调用的返回结构快照、两个 client 交错调用互不串扰）、`static-guards`（3）。
+- **基线**：30 条基线与 21 个补充基线与 C0 逐字节一致；C0 逐分支文本快照未更新即通过。
+- **探针**：`probe-startup.mjs` 9 个情形通过，失败 0。
+- **整体**：`npm run build` 通过；`npm test` 27 个文件，269 通过、2 跳过（基数不变）、0 失败。
+
+**与 tasks / design 的出入**
+
+1. 动作条目的 `code` 不是由 `materialize`、`harness` 生成，而是 `sdk/result.ts` 按句式归类，低层模块仍返回句子。这样低层返回类型和 C0 的逐分支快照都不用动；代价是新增句式时要同步归类表，由上述“每个句子都有归类”测试守住（未归类得到 `other`，测试失败）。
+2. doctor 的服务函数放在 `service/registry.ts`，没有单独建 `service/doctor.ts`。
+3. 新服务函数的返回结构测试通过 client 快照覆盖（每个 client 方法都调用了对应的服务函数），没有为每个服务函数另写测试。
+4. `service/agents.ts` 没有改：它只剩重新导出与桌面端单例状态，没有路径依赖。
+5. 命令行在配置损坏时的未捕获异常，堆栈第一行从解析器的错误名变为 `SdkError`，消息文字不变。基线不含此路径；退出码仍为 1。

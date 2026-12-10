@@ -276,3 +276,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-10` S6-4（agent-adapter-sdk C1 上下文与适配描述）：任务 2.1 至 2.7 完成，纯加法：适配描述类型与证据等级、三份内置描述加 4 个未验证条目、`toLegacyProfile` 派生 `profiles.ts`、`buildContext`、检测模块、`agents/resolve.ts` 叶子模块与改写后的边界测试。快照未更新即通过；30 条基线与 21 个补充基线与 C0 逐字节一致；探针 9/9；`npm test` 210 通过、2 跳过、0 失败。与设计的两处差异：叶子模块闭包放行整个 `adapters/*`（需要 load/detect），`AgentProfile` 等类型移到 `adapters/schema.ts`；新增 `vitest.config.ts` 放宽超时（冷启动偶发超时）。详见 verification.md。等待提交与用户确认后进入 C2。
 
 - `2026-12-10` S6-5（agent-adapter-sdk C2 低层参数化）：任务 3.1 至 3.6 完成。七个低层模块改为显式路径，旧签名与常量集中到 `src/legacy/compat.ts`，入口与服务层只改了 import 来源。快照未更新即通过；双上下文隔离测试（验收 3）通过；30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 220 通过、2 跳过、0 失败。等待用户确认后进入 C3（服务层改接 ctx、补齐流程、建立 createClient）。
+
+- `2026-12-10` S6-6（agent-adapter-sdk C3 服务层与 client）：任务 4.1 至 4.6 完成。服务层改接 AgentContext，init/list/why/doctor/store/harness 增删改/mcp list/设置搬入服务层，新增 `createClient`（稳定与实验分组、`agent.info()`）与静态守卫。30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 269 通过、2 跳过、0 失败。新增范围外问题 I-008（命令行 why 的来源配置显示未知）。等待用户确认后进入 C4（命令行渲染层、`--json`、默认 Agent 检测、桌面端改走 client）。
