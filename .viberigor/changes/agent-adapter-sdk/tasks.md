@@ -32,37 +32,37 @@
 
 ## 2. C1 上下文与适配描述（纯加法）
 
-- [ ] 2.1 适配描述类型、证据等级与校验
+- [x] 2.1 适配描述类型、证据等级与校验
   - Files: `src/adapters/schema.ts`、`test/adapter-evidence.test.ts`
   - Steps: 先写测试（每个内置取值必须有证据等级与来源；`secondary`/`unverified` 取值不得被默认行为引用）→ 定义 `AgentAdapter`、证据枚举与 `LinkKind`
   - Verify: `npm test -- adapter-evidence`
   - Depends on: 1.2
-- [ ] 2.2 三份内置描述与其余内置条目的 legacy 描述
+- [x] 2.2 三份内置描述与其余内置条目的 legacy 描述
   - Files: `src/adapters/builtin/{claude-code,codex,codebuddy,legacy}.ts`
   - Steps: 现有取值原样写入并按 design D3 标证据；`workbuddy`、`gemini`、`copilot`、`trae` 标未验证；Codex 的 `auto.win32` 不含 junction；`~/.agents/skills` 记为 `alternatives` 不启用
   - Verify: `npm test -- adapter-evidence profiles-snapshot` 通过
   - Depends on: 2.1
-- [ ] 2.3 `toLegacyProfile` 与 `profiles.ts` 由描述派生
+- [x] 2.3 `toLegacyProfile` 与 `profiles.ts` 由描述派生
   - Files: `src/profiles.ts`、`src/adapters/load.ts`
   - Steps: `allProfiles()`/`resolveProfile()` 改由描述派生，保持输出逐字段不变；`agents.toml` 现有键映射到描述，新增可选键全部可省略
   - Verify: `npm test -- profiles-snapshot profiles profiles-custom-case`
   - Depends on: 2.2
-- [ ] 2.4 `buildContext` 与路径派生
+- [x] 2.4 `buildContext` 与路径派生
   - Files: `src/sdk/context.ts`、`test/context-paths.test.ts`
   - Steps: 先写对照测试（每个内置 Agent 与一个自定义 Agent，`ctx.paths` 与 `config.ts` 常量逐项相等；不读取 `CODEX_HOME` 等变量）→ 实现纯函数 `buildContext`，家目录、环境变量、平台可注入
   - Verify: `npm test -- context-paths config-paths-contract`
   - Depends on: 2.3
-- [ ] 2.5 检测模块与可执行文件证据
+- [x] 2.5 检测模块与可执行文件证据
   - Files: `src/adapters/detect.ts`、`test/detect-equivalence.test.ts`
   - Steps: 实现 `detect`（目录规则等价旧逻辑，`executables` 只在注入的 `PATH`/`PATHEXT` 查文件存在，不执行程序）；把 1.5 的右侧切换到新实现，加“只有可执行文件不改变检测结果”的用例
   - Verify: `npm test -- detect-equivalence`
   - Depends on: 2.4, 1.5
-- [ ] 2.6 `agents/resolve.ts` 叶子模块与边界测试改写
+- [x] 2.6 `agents/resolve.ts` 叶子模块与边界测试改写
   - Files: `src/agents/resolve.ts`、`src/service/agents.ts`、`test/service-agents-boundary.test.ts`（其中也含 main.ts 的静态闭包检查，一并维持）
   - Steps: 先改写边界测试（`agents/resolve.ts` 的 import 闭包只能落在 `adapters/builtin/*`、`adapters/schema.ts`、Node 内置；保留故意引入 `agent.js`、`config.js`、`sdk/client` 时必须失败的负向检查）→ 把 `resolveStartupAgent` 移入并改名 `resolveDefaultAgent`，`choiceFile` 可省略；原位置保留转发；`main.ts` 直接 import 叶子文件
   - Verify: `npm test -- service-agents-boundary api-agents`；`node .viberigor/changes/archive/2026-12-09-desktop-agent-detection/evidence/probe-startup.mjs` 9 个情形通过
   - Depends on: 2.3
-- [ ] 2.7 C1 检查点
+- [x] 2.7 C1 检查点
   - Files: 无
   - Steps: `npm run build`、`npm test`；重采 29 条基线与补充基线并 diff；写 verification.md 的 C1 一节；提交一次
   - Verify: 基线零差异；`npm test` 新增失败为 0、跳过数仍为 2；用户确认后进入第 3 组

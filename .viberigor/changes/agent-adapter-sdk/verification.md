@@ -17,3 +17,18 @@
 ### 1.4 补充基线与测试基数
 - `capture-agents.sh`（`out-agents/`，21 个文件）：`claude-code`、`codex`、`codebuddy` 各 7 条（`init` 预览、`init --apply`、`add`、`sync`、`list`、`harness add`、`harness use --dry-run`）。连续采两次，逐字节一致。其中 `init --apply` 的输出带有已知的 I-001 缺陷（多出下标与数组），按现状冻结。
 - `npm run build` 通过。`npm test`：19 个文件，170 通过、2 跳过、0 失败（其中 31 个是本检查点新增的，改动前为 139 通过、2 跳过）。**跳过数基数 = 2**，两个都是依赖真实 symlink 权限的 `materialize.test.ts` 用例。
+
+## C1 上下文与适配描述（2026-12-10）
+
+纯加法：新增 `src/adapters/{schema,evidence,load,detect}.ts`、`src/adapters/builtin/*`、`src/agents/resolve.ts`、`src/sdk/context.ts`；`profiles.ts` 改为由适配描述派生，`service/agents.ts` 改为转发加单例状态。`agent.ts`、`config.ts` 的常量仍在，值与新派生值由对照测试证明一致。
+
+- **profile 派生等价**：`profiles-snapshot` 的 12 条快照（内置 7 个 + 含自定义与同名覆盖的 `agents.toml`）与 `config-paths-contract` 在改造后**未更新任何快照**即通过，即输出逐字段不变。
+- **buildContext**：`test/context-paths.test.ts` 在 9 个 Agent（含自定义与未知名）下与 `config.ts` 常量逐项相等；`CODEX_HOME` 等三个变量不改变路径；`projectRoot` 只来自参数。
+- **检测等价**：`detect-equivalence` 在 5 种布局下对全部内置与自定义 Agent 断言新 `isDetected` = 旧 `isInstalled`；内置描述显式写的 `detect.dirs` 与旧规则推导目标逐 Agent 一致；可执行文件只作附带证据（PATH 里有 `claude` 而无 `.claude` 时仍未检测到，且不执行任何程序）。
+- **证据校验**：`adapter-evidence` 校验每个已声明的面有证据与来源、`workbuddy/gemini/copilot/trae` 全为未验证、`codebuddy` 新增声明全为二手来源（待复核）、`codex` 的 `auto` 不含 junction 且 `~/.agents/skills` 仅作 `alternatives`、默认链接风格与改动前一致。
+- **叶子模块边界（D4）**：`service-agents-boundary.test.ts` 已改写——`agents/resolve.ts` 的闭包只能落在 `agents/resolve.ts` 与 `adapters/*`（外部依赖只能是 `node:*` 与 `smol-toml`）；负向检查：故意引入 `agent.js`、`config.js`、`sdk/client.js`、`profiles.js` 时必须被发现；`main.ts` 静态闭包含 `agents/resolve.ts` 且不含 `sdk/index.ts`。`main.ts` 已改为直接 import 叶子文件。
+  - 与设计的一处差异：设计写“只依赖 `adapters/builtin/*`、`schema.ts`”，实际还需要 `adapters/load.ts`（读 `agents.toml`）与 `adapters/detect.ts`，这两者同样不依赖 `config.ts`/`agent.ts`/`profiles.ts`，边界测试按 `adapters/*` 整体放行。为避免依赖 `profiles.ts`，`AgentProfile` 等类型定义移到 `adapters/schema.ts`，`profiles.ts` 重新导出。
+- **基线**：重采 30 条基线与三个 Agent 的 21 个补充基线，与 C0 逐字节一致（`diff -r` 为空）。
+- **探针**：`probe-startup.mjs` 9 个情形通过，失败 0（真实 Electron，沙箱四个环境变量覆盖）。
+- **测试**：`npm run build` 通过；`npm test` 21 个文件，210 通过、2 跳过（基数不变）、0 失败。
+  - 新增 `vitest.config.ts`（`testTimeout`/`hookTimeout` 30 秒）：刚构建完的冷启动下，`vi.resetModules()` 后重新加载模块链的用例偶发超过默认 5 秒而失败（观察到一次 4 条超时，复跑与放宽后全部通过）；只放宽判定，不改断言。

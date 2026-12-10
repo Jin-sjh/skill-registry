@@ -83,3 +83,87 @@ describe('已检测到规则', () => {
     expect(r.codex).toBe(false);
   });
 });
+
+// ---- C1：新实现必须与旧规则（service/agents.isInstalled）逐 Agent 等价 ----
+describe('新检测与旧规则等价（C1）', () => {
+  const LAYOUTS: string[][] = [[], ['.claude', '.codex'], ['.workbuddy', '.codebuddy', '.gemini', '.agents', '.traecli'], ['.config/skills'], ['.deep']];
+  const toml = (h: string) =>
+    `[[agents]]\nname = "flat"\nview_dir = ${JSON.stringify(join(h, 'flat-skills'))}\n\n[[agents]]\nname = "deep"\nview_dir = ${JSON.stringify(join(h, '.deep', 'skills'))}\n\n[[agents]]\nname = "codex"\nview_dir = ${JSON.stringify(join(h, '.codex2', 'skills'))}\n`;
+
+  it.each(LAYOUTS.map((l) => [l.join(',') || '(空)', l] as const))('布局 %s：每个内置与自定义 Agent 的结果相同', async (_label, dirs) => {
+    for (const d of dirs) mkdirSync(join(home, d), { recursive: true });
+    mkdirSync(join(home, 'flat-skills'), { recursive: true });
+    rmSync(join(home, 'flat-skills'), { recursive: true });
+    mkdirSync(join(home, '.config', 'skills'), { recursive: true });
+    writeFileSync(join(home, '.config', 'skills', 'agents.toml'), toml(home));
+    vi.resetModules();
+    const { allAdapters, toLegacyProfile } = await import('../src/adapters/load.js');
+    const { isDetected } = await import('../src/adapters/detect.js');
+    const { isInstalled } = await import('../src/agents/resolve.js');
+    const adapters = allAdapters(home);
+    expect(adapters.map((a) => a.name)).toEqual(expect.arrayContaining(['flat', 'deep', 'codex', 'claude-code']));
+    for (const a of adapters) {
+      const oldRule = isInstalled(toLegacyProfile(a, home), { home });
+      expect(isDetected(a, { home }), `${a.name}`).toBe(oldRule);
+    }
+  });
+
+  it('内置描述显式写的 detect.dirs 与旧规则推导出的目标逐 Agent 一致', async () => {
+    const { BUILTIN_ADAPTERS } = await import('../src/adapters/builtin/index.js');
+    const { detectionTarget } = await import('../src/adapters/detect.js');
+    const { expandHome } = await import('../src/adapters/load.js');
+    for (const a of BUILTIN_ADAPTERS) {
+      const derived = detectionTarget(expandHome(a.skills.user, home), home);
+      expect(a.detect.dirs!.map((d) => expandHome(d, home)), a.name).toEqual([derived]);
+    }
+  });
+
+  it('可执行文件只作附带证据：PATH 里有 claude 而没有 .claude 时仍未检测到', async () => {
+    const bin = join(home, 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'claude.exe'), '');
+    const { BUILTIN_ADAPTERS } = await import('../src/adapters/builtin/index.js');
+    const { detectAdapters, findExecutable } = await import('../src/adapters/detect.js');
+    const env = { PATH: bin, PATHEXT: '.EXE;.CMD' };
+    const res = detectAdapters(BUILTIN_ADAPTERS, { home, env, platform: 'win32' });
+    const cc = res.find((r) => r.name === 'claude-code')!;
+    expect(cc.installed).toBe(false);
+    expect(cc.executable?.found).toBe(true);
+    expect(res.find((r) => r.name === 'codex')!.executable).toEqual({ found: false });
+    // 没有可执行文件声明的 Agent 不带该字段
+    expect(res.find((r) => r.name === 'workbuddy')!.executable).toBeUndefined();
+    expect(findExecutable(['claude'], { PATH: bin }, 'linux')).toBeUndefined(); // linux 上没有无后缀的 claude
+  });
+});
+
+describe('resolveDefaultAgent', () => {
+  it('只有 .claude 时为 claude-code，来源已检测到；命令行没有记住的选择这一级', async () => {
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    const { resolveDefaultAgent } = await import('../src/agents/resolve.js');
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: {}, home })).toEqual({ name: 'claude-code', source: 'detected' });
+  });
+
+  it('已有 .workbuddy 与 .claude 时仍是 workbuddy（用过默认行为的机器不受影响）', async () => {
+    mkdirSync(join(home, '.workbuddy'), { recursive: true });
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    const { resolveDefaultAgent } = await import('../src/agents/resolve.js');
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: {}, home }).name).toBe('workbuddy');
+  });
+
+  it('显式指定优先；SKILLS_AGENT_BY_APP 标记的值不算显式；什么都没有时兜底 workbuddy', async () => {
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    const { resolveDefaultAgent } = await import('../src/agents/resolve.js');
+    expect(resolveDefaultAgent({ argv: ['node', 'x', '--agent', 'codex'], env: {}, home })).toEqual({ name: 'codex', source: 'explicit' });
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: { SKILLS_AGENT: 'codex', SKILLS_AGENT_BY_APP: 'codex' }, home }).source).toBe('detected');
+    rmSync(join(home, '.claude'), { recursive: true });
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: {}, home })).toEqual({ name: 'workbuddy', source: 'default' });
+  });
+
+  it('包含 agents.toml 中的自定义 Agent（排在内置之后）', async () => {
+    mkdirSync(join(home, '.config', 'skills'), { recursive: true });
+    mkdirSync(join(home, '.deep'), { recursive: true });
+    writeFileSync(join(home, '.config', 'skills', 'agents.toml'), `[[agents]]\nname = "deep"\nview_dir = ${JSON.stringify(join(home, '.deep', 'skills'))}\n`);
+    const { resolveDefaultAgent } = await import('../src/agents/resolve.js');
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: {}, home })).toEqual({ name: 'deep', source: 'detected' });
+  });
+});

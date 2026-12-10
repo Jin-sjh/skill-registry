@@ -2,7 +2,8 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { allProfiles, builtinAgentNames } from '../profiles.js';
-import { resolveStartupAgent, setChoiceFile, setStartupResolution } from '../service/agents.js';
+import { resolveStartupAgent } from '../agents/resolve.js';
+import { setChoiceFile, setStartupResolution } from '../service/agents.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
