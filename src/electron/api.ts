@@ -235,7 +235,7 @@ export function dispatch(method: string, params: Record<string, any> = {}): ApiR
         client().settings.set({ mode: params.mode === 'strict' ? 'strict' : 'lenient' });
         return { ok: true };
       case 'setLink':
-        client().settings.set({ link: params.link === 'copy' ? 'copy' : 'symlink' });
+        client().settings.set({ link: params.link === 'copy' || params.link === 'auto' ? params.link : 'symlink' });
         return { ok: true };
       case 'setShareRegistry':
         client().settings.set({ shareRegistry: Boolean(params.value) });

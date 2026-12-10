@@ -1,5 +1,6 @@
 export type Mode = 'lenient' | 'strict';
-export type LinkMode = 'symlink' | 'copy';
+// auto：按适配描述的顺序尝试（C5）；旧版本读到 auto 时按 symlink 处理
+export type LinkMode = 'symlink' | 'copy' | 'auto';
 export type MCPType = 'stdio' | 'remote';
 
 // MCP server 定义（集中注册，可被多个 harness 复用）

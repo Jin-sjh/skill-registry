@@ -87,3 +87,28 @@
 2. 文字输出改为命令执行完后一次渲染（改造前边执行边输出）。正常路径输出相同；只有命令中途抛出未处理异常时，改造前已打印的前半段现在不会打印。基线不含此路径。
 3. 无参帮助没有加入 `--json` 的说明：规格要求无参帮助只有“默认 Agent”一句变化。`--json` 的说明留给文档（C6 的 7.5）。
 4. `main.ts` 仍 import `profiles.ts` 与 `service/agents.ts`（过渡形态，C6 的 7.2 改为运行期构造 client）。
+
+## C5 链接能力（2026-12-10）
+
+- **链接策略（6.1）**：新增 `src/linking/{fs-ops,atomic-copy,strategy}.ts`。配置 `link` 新增取值 `auto`（`types.ts` 的 `LinkMode`、`config.ts` 读取；未知值仍按 `symlink`，新建配置默认仍是 `symlink`）。`auto` 按适配描述 `link.auto[platform]`（缺省 `default`，再缺省 `symlink → copy`）依次尝试，junction 只在 `win32` 上尝试；顺序由 `sync` 服务按 `ctx.adapter` 与 `ctx.platform` 计算后传给 `materialize`。新动作句式与 code：`junction …`（`link.junction`）、`copy(symlink、junction 不可用，已复制) …`（沿用 `link.copy-fallback`）、`复制失败 …（保留原条目）`（`link.copy.failed`）、`链接失败 …`（`link.failed`）、`已清理残留 …`（`view.residue-cleaned`）。
+- **原子复制（6.2）**：先在 `.<name>.tmp-<pid>-<seq>` 下准备，旧条目改名为 `.<name>.old-<pid>-<seq>`，再换入并删除旧条目；任一步失败回滚、保留原条目、记一条失败动作并继续其他技能。`materialize` 开头只清理匹配 `^\.[^/\]+\.(tmp|old)-\d+-\d+$` 的残留。`contents` 风格在默认 `symlink` 下的逐文件回退、`link = copy` 的路径均未改动。
+- **链接感知的备份与恢复（6.3）**：`src/linking/backup.ts`，`materialize.ts` 重新导出原名。视图没有链接时仍用 `cpSync` 整体复制（格式与改动前相同）；有链接时真实内容照常复制，链接记入备份内的 `.skills-links.json`；恢复时先还原真实内容，再按 symlink → junction（仅 win32、目标为目录）→ 复制重建，目标不存在时输出 `悬空链接未恢复 …`（`link.dangling`）且不建链接。没有清单的旧备份按旧逻辑恢复。
+- **链接状态（6.4）**：`src/linking/status.ts` 的 `linkStatus` 与 `service/links.ts`；`client.links.status(scope?)`（稳定分组）返回 `{ scope, viewDir, entries, errors }`，每项 `{ name, version, path, source, state, target? }`。`contents` 风格的真实目录、内部全是指向该版本目录的链接时也报告为 `link`。
+- **真实 Windows 链接（6.5，验收 5）**：`test/real-links.windows.test.ts`（Node，5 项）与 `scripts/real-links-electron.mjs`（同一组 6 项检查分别在 Node 24.21.0 与 Electron 33.4.11 自带的 Node 20.18.3 中运行，`ELECTRON_RUN_AS_NODE=1`，子进程四个用户目录变量指向临时目录，三个 Agent 目录变量已清除）。结果：两个运行时各 6 项全部通过，包括“`rmSync` 与 prune 删除 junction 不穿透目标”。本机无 symlink 权限，`auto` 实际落地为 junction。完整输出见同目录 `evidence-real-links.txt`。
+- **新增测试**：`link-strategy`（10）、`atomic-copy`（5）、`link-backup`（5，真实 junction）、`link-status`（3，含六种状态与 client）、`real-links.windows`（5）。
+- **默认值未变**：`git diff HEAD -- src/adapters` 为空（各 Agent 的 `link.style` 与 `auto` 顺序未改）；`defaultConfig().link` 仍为 `symlink`（测试固定）。
+- **基线**：30 条基线与 21 个补充基线逐字节一致。探针 9/9。
+- **整体**：`npm run build` 通过；`npm test` 34 个文件，315 通过、2 跳过（基数不变）、0 失败。
+
+**与 tasks / design 的出入**
+
+1. **原子换入的范围比设计宽一点**：默认 `symlink` 下 `dir` 风格的链接本身也改为“在临时名下建好再改名换入”（设计只要求复制回退原子化）。句子不变，好处是链接或复制失败时保留原条目，不再“先删后建”。`contents` 风格在默认 `symlink` 下仍是先删后建（设计已记录的保留窗口）。
+2. **`contents` 风格下的 `auto`**：symlink 一步保持“真实目录 + 内部文件链接”，任一文件链接失败则整步失败；junction 与复制按整个技能目录一个条目落地。设计没写明，这里取“symlink 成功时不改变现有风格”的解释。
+3. **复制失败记为动作，不进 `SyncResult.errors`**：`errors` 非空在现有渲染里表示“解析失败、未同步”，单个技能的落地失败放在动作列表（`link.copy.failed`），不阻断其他技能。
+4. **恢复时的重建顺序固定**为 symlink → junction → 复制，不读当前配置的 `link`（恢复入口没有可靠的“当前策略”，且恢复目标是回到备份时的状态）。
+5. **`copy-stale` 与 `foreign` 的区分**按“目录里是否有技能标记文件”：有标记但哈希不同为 `copy-stale`，没有标记、不是目录、或链接指向别处为 `foreign`。没有借助锁文件判断“是否由本系统创建”。
+6. **C0 特征测试 `materialize-text-branches` 调整了模拟**：原模拟的 `symlinkSync` 成功时什么也不建，新的“改名换入”会因 ENOENT 失败；改为在目标处放一个占位目录。快照期望一行未改。
+7. **桌面端设置接受 `auto`**：IPC `setSettings` 现在会原样保存 `auto`（原先会被改写为 `symlink`）；界面没有新增选项。
+8. 命令行没有新增 `links` 命令（任务未要求）；`client.links.status` 可经 SDK 调用。
+
+**真机验证门禁（不阻塞合入）**：要把默认 `link` 改为 `auto`，或把 `claude-code`/`codex` 的 `link.style` 改为 `dir`，仍需用户在自己的机器上对 `zz-link-probe` 一类的临时技能做 symlink、junction、复制三种落地，并在该 Agent 新会话中确认能列出和调用。本变更没有做这一步，也不修改任何默认值。

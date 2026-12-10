@@ -173,32 +173,32 @@
 
 ## 6. C5 链接能力
 
-- [ ] 6.1 链接策略与 `auto`
+- [x] 6.1 链接策略与 `auto`
   - Files: `src/linking/strategy.ts`、`src/materialize.ts`、`test/link-strategy.test.ts`
   - Steps: 先写注入式 `fsOps` 测试（symlink EPERM → junction → copy、Codex 不含 junction、默认 `symlink` 下不出现 junction、动作 `code` 为 `link.junction`）→ 实现 `link = auto`；配置默认值保持 `symlink`；未知值按旧逻辑处理
   - Verify: `npm test -- link-strategy`；基线与补充基线零差异
   - Depends on: 5.6
-- [ ] 6.2 原子复制
+- [x] 6.2 原子复制
   - Files: `src/linking/atomic-copy.ts`、`test/atomic-copy.test.ts`
   - Steps: 先写测试（复制中途失败不留半成品且其余技能继续、点开头临时名不被识别为技能、重建开始清理精确命名模式的残留且不动其他隐藏项、改名 EPERM/EBUSY 时保留旧条目）→ 实现，仅用于整目录复制回退与 `auto` 的复制；`contents` 的逐文件回退不变
   - Verify: `npm test -- atomic-copy materialize`
   - Depends on: 6.1
-- [ ] 6.3 链接感知的备份与恢复
+- [x] 6.3 链接感知的备份与恢复
   - Files: `src/linking/backup.ts`、`test/link-backup.test.ts`
   - Steps: 先写测试（含 junction 的视图备份体积不随目标增大、恢复后仍是链接、目标缺失时悬空告警、无链接的视图备份格式与旧相同、旧备份可恢复）→ 实现 `.skills-links.json` 清单
   - Verify: `npm test -- link-backup`
   - Depends on: 6.1
-- [ ] 6.4 链接状态查询
+- [x] 6.4 链接状态查询
   - Files: `src/linking/status.ts`、`src/sdk/client.ts`、`test/link-status.test.ts`
   - Steps: 先写六种状态的测试（含 junction 报告为 `link`）→ 实现 `client.links.status()`，哈希沿用 `crypto.ts`
   - Verify: `npm test -- link-status`
   - Depends on: 6.1
-- [ ] 6.5 真实 Windows 链接测试（Node 与 Electron 运行时）
+- [x] 6.5 真实 Windows 链接测试（Node 与 Electron 运行时）
   - Files: `test/real-links.windows.test.ts`、`scripts/real-links-electron.mjs`
   - Steps: 沙箱临时目录内用真实 junction 测：创建、`lstat`/`realpath`、悬空、`rmSync` 不穿透目标、含 junction 的备份与恢复、`auto` 回退链；同一组再以 `ELECTRON_RUN_AS_NODE=1` 用 Electron 自带运行时跑一遍，沙箱四个环境变量全覆盖
   - Verify: Node 24 与 Electron 运行时两次全部通过，输出存入 verification.md（验收 5）；“删除 junction 不穿透目标”失败即触发停止条件
   - Depends on: 6.2, 6.3, 6.4
-- [ ] 6.6 C5 检查点
+- [x] 6.6 C5 检查点
   - Files: 无
   - Steps: `npm run build`、`npm test`；基线与补充基线 diff；确认交付的内置描述与默认配置的链接风格与默认值未变；提交一次
   - Verify: 默认行为下基线逐字节一致；6.5 证据已记录；用户确认后进入第 7 组；真机验证门禁（启用 `dir`/`auto`）不阻塞合入，另行由用户执行

@@ -1,7 +1,7 @@
 // SDK client（design D2）：按 Agent 与项目实例化，方法同步返回结构化结果，不输出文字、不读 process.cwd()。
 //
 // 稳定性：agent / sync / settings 分组稳定；scene / registry / harness / mcp / doctor 为 @experimental，
-// 后续变更（scene-model、registry-foundation）会重写。links 分组在 C5 加入。
+// 后续变更（scene-model、registry-foundation）会重写。links 分组（稳定）在 C5 加入。
 // 本文件不得 import legacy/compat.ts、agent.ts、profiles.ts（这些会在加载时固定 Agent）。
 
 import { existsSync } from 'node:fs';
@@ -54,6 +54,8 @@ import {
   setActiveScene,
 } from '../service/subscriptions.js';
 import type { AddSceneResult } from '../service/subscriptions.js';
+import { linksStatus } from '../service/links.js';
+import type { LinksStatusResult } from '../service/links.js';
 import { syncScene } from '../service/sync.js';
 import type { SyncOptions, SyncResult } from '../service/sync.js';
 import type { MCPDefinition } from '../types.js';
@@ -194,6 +196,11 @@ export interface Client {
     restore(backupPath: string, scope?: 'global' | 'project'): SyncRunResult;
   };
 
+  /** 稳定：视图链接状态（link / dangling / copy / copy-stale / foreign / missing）。 */
+  links: {
+    status(scope?: 'global' | 'project'): LinksStatusResult;
+  };
+
   /** 稳定 */
   settings: {
     get(): Settings;
@@ -291,6 +298,9 @@ export function clientFor(ctx: AgentContext): Client {
     agent: {
       info: () => agentInfo(ctx),
       detect: () => detectAdapters(allAdapters(ctx.home), { home: ctx.home, platform: ctx.platform, env: ctx.env }),
+    },
+    links: {
+      status: (scope) => linksStatus(ctx, scope),
     },
     sync: {
       run: (o) => withActions(syncScene(ctx, o)),

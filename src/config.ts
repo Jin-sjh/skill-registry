@@ -163,7 +163,7 @@ export function loadConfig(path: string): SkillsConfig {
   return {
     active_scene: String(parsed.active_scene ?? parsed.active ?? 'general'),
     mode: parsed.mode === 'strict' ? 'strict' : 'lenient',
-    link: parsed.link === 'copy' ? 'copy' : 'symlink',
+    link: parsed.link === 'copy' || parsed.link === 'auto' ? parsed.link : 'symlink',
     share_registry: parsed.share_registry !== false,
     scenes,
     active_harness: parsed.active_harness ? String(parsed.active_harness) : undefined,

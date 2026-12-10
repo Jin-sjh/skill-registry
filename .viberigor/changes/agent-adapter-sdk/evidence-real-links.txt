@@ -1,0 +1,21 @@
+=== Node ===
+运行时: Node（node 24.21.0，win32）
+PASS 创建 junction（无管理员权限）；lstat 为符号链接；realpath 指向目标
+PASS rmSync 删除 junction 不穿透目标
+PASS prune 删除 junction 不穿透目标
+PASS 悬空 junction：exists 为假、lstat 可读；prune 跳过
+PASS 含 junction 的备份只记清单，恢复后仍是 junction
+  （本机实际采用：link.junction）
+PASS auto 回退链得到链接条目（symlink 或 junction）
+合计 6 项，失败 0
+=== Electron ===
+运行时: Electron 33.4.11（node 20.18.3，win32）
+PASS 创建 junction（无管理员权限）；lstat 为符号链接；realpath 指向目标
+PASS rmSync 删除 junction 不穿透目标
+PASS prune 删除 junction 不穿透目标
+PASS 悬空 junction：exists 为假、lstat 可读；prune 跳过
+PASS 含 junction 的备份只记清单，恢复后仍是 junction
+  （本机实际采用：link.junction）
+PASS auto 回退链得到链接条目（symlink 或 junction）
+合计 6 项，失败 0
+两个运行时全部通过

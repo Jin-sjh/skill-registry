@@ -14,8 +14,9 @@ vi.mock('node:fs', async (orig) => {
     ...real,
     symlinkSync: (...args: Parameters<typeof real.symlinkSync>) => {
       if (sym.mode === 'fail') throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
-      // 成功分支只关心输出文字，不真的建链接
-      void args;
+      // 成功分支只关心输出文字，不真的建链接；在目标处放一个占位目录，
+      // 让 C5 起“先在临时名下建链接再改名换入”的流程能走完（期望的句子不变）
+      real.mkdirSync(String(args[1]), { recursive: true });
     },
   };
 });

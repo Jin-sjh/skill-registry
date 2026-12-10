@@ -31,6 +31,8 @@ export { resolveDefaultAgent } from '../agents/resolve.js';
 export type { AgentSource, StartupResolution } from '../agents/resolve.js';
 export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
+export type { LinksStatusResult } from '../service/links.js';
+export type { LinkState, LinkStatusEntry } from '../linking/status.js';
 export type { AgentDetection } from '../adapters/detect.js';
 
 /** 稳定：全部已知 Agent 的名称（用户在 agents.toml 定义的在前，其后是内置）。 */

@@ -16,6 +16,13 @@ export type ActionCode =
   | 'link.contents'
   | 'link.contents-copy-fallback'
   | 'link.symlink'
+  | 'link.junction'
+  | 'link.copy.failed'
+  | 'link.failed'
+  | 'link.restored'
+  | 'link.restore-copied'
+  | 'link.dangling'
+  | 'view.residue-cleaned'
   | 'backup.created'
   | 'backup.missing'
   | 'view.restored'
@@ -53,15 +60,22 @@ const RULES: Array<[RegExp, ActionCode]> = [
   [/^\[dry-run\] 将写入模型 /, 'model.write.dry-run'],
   [/^\[dry-run\] 将设置 /, 'model.field.dry-run'],
   [/^\[dry-run\] 将移除 /, 'prune.dry-run'],
-  [/^\[dry-run\] 将 (symlink|copy) /, 'link.dry-run'],
+  [/^\[dry-run\] 将 (symlink|copy|auto) /, 'link.dry-run'],
   [/^\[dry-run\] would copy /, 'migrate.dry-run'],
   [/^已移除 /, 'prune.removed'],
   [/^\(未 prune，保留\) /, 'prune.kept'],
   [/^copy\(contents，symlink 不可用，已复制\) /, 'link.contents-copy-fallback'],
-  [/^copy\(symlink 不可用，已复制\) /, 'link.copy-fallback'],
+  [/^copy\((symlink|symlink、junction|junction) 不可用，已复制\) /, 'link.copy-fallback'],
   [/^copy /, 'link.copy'],
   [/^symlink\(contents\) /, 'link.contents'],
   [/^symlink /, 'link.symlink'],
+  [/^junction /, 'link.junction'],
+  [/^复制失败 /, 'link.copy.failed'],
+  [/^链接失败 /, 'link.failed'],
+  [/^已恢复链接\((symlink|junction)\) /, 'link.restored'],
+  [/^链接无法重建，已复制 /, 'link.restore-copied'],
+  [/^悬空链接未恢复 /, 'link.dangling'],
+  [/^已清理残留 /, 'view.residue-cleaned'],
   [/^已备份.*视图 ->$/, 'backup.created'],
   [/^已备份 /, 'file.backed-up'],
   [/^备份不存在: /, 'backup.missing'],

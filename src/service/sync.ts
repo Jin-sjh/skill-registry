@@ -4,7 +4,9 @@
 // 从 C3 起接收 AgentContext：路径来自 ctx.paths，项目根来自 ctx.projectRoot。
 import { projectLockPath } from '../config.js';
 import { writeLock } from '../lock.js';
+import { autoOrderFor } from '../linking/strategy.js';
 import { backupView, materialize, restoreView } from '../materialize.js';
+import type { LinkMode } from '../types.js';
 import type { AgentContext } from '../sdk/context.js';
 import type { ResolvedSkill } from '../types.js';
 import { computeContext, hasProjectConfig, lockEntries, projectViewOf, readConfig } from './context.js';
@@ -35,7 +37,7 @@ function viewLogs(
   ctx: AgentContext,
   skills: ResolvedSkill[],
   viewDir: string,
-  link: 'symlink' | 'copy',
+  link: LinkMode,
   prune: boolean,
   dryRun: boolean,
   label: string,
@@ -45,7 +47,10 @@ function viewLogs(
     const backup = backupView(viewDir);
     if (backup) logs.push([`已备份${label}视图 ->`, backup]);
   }
-  for (const action of materialize(skills, link, prune, dryRun, viewDir, ctx.paths.skillMarker, ctx.profile.linkStyle)) {
+  const autoOrder = autoOrderFor(ctx.adapter, ctx.platform);
+  for (const action of materialize(skills, link, prune, dryRun, viewDir, ctx.paths.skillMarker, ctx.profile.linkStyle, {
+    autoOrder,
+  })) {
     logs.push(action);
   }
   return logs;
@@ -57,7 +62,7 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
 
   if (opts.restore) {
     const target = opts.projectOnly && root ? projectViewOf(ctx, root) : ctx.paths.viewDir;
-    result.restore = { lines: restoreView(opts.restore, target), from: opts.restore };
+    result.restore = { lines: restoreView(opts.restore, target, ctx.platform), from: opts.restore };
     return result;
   }
 

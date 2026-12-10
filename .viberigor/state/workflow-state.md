@@ -280,3 +280,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-10` S6-6（agent-adapter-sdk C3 服务层与 client）：任务 4.1 至 4.6 完成。服务层改接 AgentContext，init/list/why/doctor/store/harness 增删改/mcp list/设置搬入服务层，新增 `createClient`（稳定与实验分组、`agent.info()`）与静态守卫。30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 269 通过、2 跳过、0 失败。新增范围外问题 I-008（命令行 why 的来源配置显示未知）。等待用户确认后进入 C4（命令行渲染层、`--json`、默认 Agent 检测、桌面端改走 client）。
 
 - `2026-12-10` S6-7（agent-adapter-sdk C4 入口切换）：任务 5.1 至 5.6 完成。命令行拆为 `cli/entry.ts` 与 `cli/render/*`，默认 Agent 按检测选择，所有命令支持 `--json`；桌面端 `dispatch` 改走 client；运行期代码不再引用兼容层与 `agent.ts`，静态守卫收紧。修复了 C3 引入的别名显示回归（基线未覆盖，已补测试）。30 条基线（无参帮助仅一句差异，已更新）与 21 个补充基线一致；探针 9/9；`npm test` 287 通过、2 跳过、0 失败。等待用户确认后进入 C5（链接能力）。
+
+- `2026-12-10` S6-8（agent-adapter-sdk C5 链接能力）：任务 6.1 至 6.6 完成。新增 `link = auto`（junction 仅 win32）、原子复制、链接感知的备份与恢复、`client.links.status`；默认值与内置描述未变。真实 junction 检查在 Node 24 与 Electron 33 运行时各 6 项通过（删除不穿透目标）。30 条与 21 个补充基线一致；探针 9/9；`npm test` 315 通过、2 跳过、0 失败。等待用户确认后进入 C6（收尾）。
