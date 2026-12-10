@@ -74,6 +74,8 @@ const RULES: Array<[RegExp, ActionCode]> = [
   [/^链接失败 /, 'link.failed'],
   [/^已恢复链接\((symlink|junction)\) /, 'link.restored'],
   [/^链接无法重建，已复制 /, 'link.restore-copied'],
+  [/^已按复制策略恢复 /, 'link.restore-copied'],
+  [/^链接无法重建 /, 'link.failed'],
   [/^悬空链接未恢复 /, 'link.dangling'],
   [/^已清理残留 /, 'view.residue-cleaned'],
   [/^已备份.*视图 ->$/, 'backup.created'],

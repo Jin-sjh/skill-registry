@@ -151,3 +151,50 @@
 - **Codex 实机验证**：Codex 的技能目录与 junction 支持仍按文档与推断标注。
 - **CodeBuddy 原页复核**：新增声明的证据为二手来源，标为待复核。
 - **推送与 PR**：未推送，等用户明确同意。
+
+## 规格一致性（2026-12-10，vr-spec-verify）
+
+### Verification Report: agent-adapter-sdk
+
+| 维度 | 状态 |
+|---|---|
+| 完整性 | 任务 42/42 完成；三份增量规格共 22 条需求（全部为 ADDED），22 条都找到实现 |
+| 正确性 | 22/22 条需求有对应实现与测试；46 个场景中 43 个有测试覆盖，3 个有出入（见 WARNING 1、2、3） |
+| 一致性 | 设计决策基本遵循；2 处实现与规格字面不一致（WARNING 4、5），3 处设计文字需要补齐（SUGGESTION） |
+
+本节只读文档、检索代码，没有重跑测试；运行证据见 C0 至 C6 各节。另做了一次补充核对：在临时的“另一个项目”里经 junction 引用本包，`tsc --strict --moduleResolution nodenext` 类型检查通过，并实际调用了 `createClient`、`links.status`（对应“入口可被引用”场景）。
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+1. **场景未覆盖：新增 Agent 只写描述（agent-adapters）**。现有测试覆盖了自定义 Agent 的识别、检测、路径与大小写（`profiles-custom-case`、`context-paths`、`detect-equivalence`），但没有一条测试用 `--agent <自定义名>` 实际完成一次同步。建议在 `test/cli-default-agent.test.ts` 增加一例：写入只含 `view_dir` 的 `agents.toml`，运行 `--agent MyAgent sync`，断言视图目录出现技能。
+2. **场景未覆盖：设置了 CODEX_HOME（agent-adapters）**。实现对三个变量一视同仁（`src/sdk/client.ts:90`），但告警测试只用了 `claude-code` 与 `CLAUDE_CONFIG_DIR`（`test/sdk-client.test.ts:82`）；`CODEX_HOME` 只验证了路径不变（`test/config-paths-contract.test.ts`），没有验证 `codex` 的告警。建议在 `test/sdk-client.test.ts` 增加 `codex` + `CODEX_HOME` 一例。
+3. **实现可能偏离规格：业务失败不抛出（sdk-client）**。场景写的是“对不存在的技能执行移除 → 返回 status 为不存在”；实际 `scene.remove` 对未订阅的技能返回 `status: 'ok'`（`src/sdk/client.ts:169-171`、`src/service/subscriptions.ts:45`），这是为了保持改动前的命令行输出（照样打印“已从…移除”）。其他业务失败（`harness use` 不存在、`mcp remove` 不存在、重名、用法错误）都按 `status` 返回且不抛出（`test/cli-json.test.ts:88-99`）。建议二选一：给结果加一个不影响文字输出的标记（如 `removed: false` 或 `status: 'not-subscribed'`，渲染层仍输出原句），或把规格场景改为“对不存在的 harness 执行 use”。
+4. **实现可能偏离规格：恢复时“按当前策略”重建链接（view-linking）**。`src/linking/backup.ts` 的 `relink` 固定按 symlink → junction（仅 win32、目录）→ 复制重建，不读配置的 `link`，也不看适配描述的 `auto` 顺序（例如 `codex` 本不应使用 junction）。建议在 `service/sync.ts` 的恢复路径把 `autoOrderFor(ctx.adapter, ctx.platform)` 传给 `restoreView`，或把规格改为“按固定顺序重建”。
+5. **实现可能偏离规格：`foreign` 的判定（view-linking）**。规格定义 `foreign` 为“同名但不是本系统创建”；`src/linking/status.ts` 用“目录里是否有技能标记文件”区分，用户自己放的、含 `SKILL.md` 的同名目录会被报告为 `copy-stale` 而不是 `foreign`。建议用锁文件（`.skills.lock` 记录了本系统写入的条目）判断是否由本系统创建，或在规格里写明这一近似。
+
+### SUGGESTION
+
+1. `design.md` D6 写的是“原子复制只用于复制回退”；实现把默认 `symlink` 下整目录风格的链接本身也改成了“临时名下建好再换入”（`src/linking/strategy.ts`、`src/materialize.ts`）。行为更安全、输出不变，建议把 D6 的文字改为实际范围。
+2. `design.md` 没有写明 `contents` 风格在 `link = auto` 下的处理（symlink 一步保留逐文件链接，junction 与复制按整个目录）。建议在 D6 补一句，与 `src/linking/strategy.ts` 顶部注释一致。
+3. 任务 7.4 的文字只允许入口文件读取进程全局；实际守卫（`test/static-guards.test.ts` 的 `PROCESS_GLOBAL_ENTRIES` 与 `PROCESS_GLOBAL_DEFAULTS`）还允许 `index.ts`、`electron/api.ts`，以及四个公开函数的缺省参数。建议在 `design.md` D1 写明这条规则，让后续变更有据可依。
+
+### Assessment
+
+无 CRITICAL。有 5 条 WARNING、3 条 SUGGESTION。WARNING 1、2 只需补测试；WARNING 3、4、5 要么改代码，要么改规格的字面，需要决定方向后再归档。
+
+### 规格一致性问题的处理（2026-12-10）
+
+用户决定 5 条 WARNING 都按建议改代码、3 条 SUGGESTION 都补进设计。
+
+1. **自定义 Agent 只写描述**：补测试（`test/spec-gaps.test.ts`）。`agents.toml` 只写 `name` 与 `view_dir`，用 `--agent MyAgent --json sync` 完成同步，两个技能出现在视图目录，该 Agent 也出现在 `agent.detect()` 列表里。
+2. **CODEX_HOME**：补测试。`codex` 设置 `CODEX_HOME` 后路径与未设置时相同，`agent.info()` 的告警里有“当前版本不跟随”一条；未设置时没有。
+3. **移除未订阅的技能**：`removeGlobal` / `removeProject` 返回原先是否在订阅里；`scene.remove` 此时返回 `status: 'not-subscribed'`（字段与 `ok` 相同，配置照旧保存、视图照旧同步）。命令行文字不变（仍打印“已从全局场景 general 移除 ghost”），`--json` 带出新状态；桌面端只用日志，界面不变。
+4. **恢复按当前策略重建链接**：`restoreView(bak, view, order)` 改为接收尝试顺序；`sync` 服务按配置给出：`copy` → 复制（新句式“已按复制策略恢复 …”），`symlink` → symlink、复制，`auto` → 适配描述的顺序（`codex` 不含 junction）；配置无法读取时按 `symlink`，恢复本身仍不依赖配置。新增测试：`link = copy` 恢复为复制、`codex` 在 `auto` 下恢复不出现 junction、只给 `['symlink','copy']` 时不建 junction。
+5. **`foreign` 判定**：`links.status` 读取视图对应的 lock（全局 `.skills.lock`、项目 `<root>/.skills.lock`，新增 `lock.ts` 的 `readLockedNames`）。含标记文件但内容不一致的目录，lock 里有它为 `copy-stale`，没有（或没有 lock）为 `foreign`；lock 无法解析时抛出 `LOCK_CORRUPT`。新增测试：同步过的副本被改动 → `copy-stale`，用户自己放的同名目录 → `foreign`，lock 损坏 → `LOCK_CORRUPT`。
+6. **设计补齐**：`design.md` D1 写明进程全局的读取位置；D6 写明原子换入的实际范围、`contents` 风格在 `auto` 下的处理、恢复时的策略、`copy-stale` 与 `foreign` 的 lock 依据，以及单技能失败记为动作而不进 `SyncResult.errors`。
+
+复核：`npm run build` 通过；`npm test` 35 个文件，308 通过、2 跳过、0 失败；30 条基线与 21 个补充基线逐字节一致；探针 9/9；真实链接脚本两个运行时通过。5 条 WARNING 与 3 条 SUGGESTION 均已关闭，无 CRITICAL。

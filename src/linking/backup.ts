@@ -18,6 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import type { LinkKind } from '../adapters/schema.js';
 
 export const LINKS_MANIFEST = '.skills-links.json';
 
@@ -75,33 +76,38 @@ export function backupView(viewDir: string): string {
   return bak;
 }
 
-// 重建一个链接：symlink → junction（仅 win32 且目标是目录）→ 复制。返回动作句子。
-function relink(rec: LinkRecord, viewDir: string, platform: NodeJS.Platform): string {
+// 重建一个链接：按 order 依次尝试（junction 只在 win32 且目标是目录时尝试）。返回动作句子。
+function relink(rec: LinkRecord, viewDir: string, order: readonly LinkKind[]): string {
   const at = join(viewDir, ...rec.path.split('/'));
   if (!existsSync(rec.target)) return `悬空链接未恢复 ${at} -> ${rec.target}（目标不存在）`;
   mkdirSync(dirname(at), { recursive: true });
   if (existsSync(at) || isLink(at)) rmSync(at, { recursive: true, force: true });
   const isDir = statSync(rec.target).isDirectory();
-  try {
-    symlinkSync(rec.target, at, isDir ? 'dir' : 'file');
-    return `已恢复链接(symlink) ${at} -> ${rec.target}`;
-  } catch {
-    // 继续尝试 junction
-  }
-  if (isDir && platform === 'win32') {
+  const failed: LinkKind[] = [];
+  for (const kind of order) {
+    if (kind === 'copy') {
+      cpSync(rec.target, at, { recursive: true });
+      return failed.length
+        ? `链接无法重建，已复制 ${at} <- ${rec.target}`
+        : `已按复制策略恢复 ${at} <- ${rec.target}`;
+    }
+    if (kind === 'junction' && !(isDir && process.platform === 'win32')) continue;
     try {
-      symlinkSync(rec.target, at, 'junction');
-      return `已恢复链接(junction) ${at} -> ${rec.target}`;
+      symlinkSync(rec.target, at, kind === 'junction' ? 'junction' : isDir ? 'dir' : 'file');
+      return `已恢复链接(${kind}) ${at} -> ${rec.target}`;
     } catch {
-      // 继续复制
+      failed.push(kind);
     }
   }
-  cpSync(rec.target, at, { recursive: true });
-  return `链接无法重建，已复制 ${at} <- ${rec.target}`;
+  return `链接无法重建 ${at} -> ${rec.target}（${failed.join('、') || '无可用方式'}）`;
 }
 
-// 从备份恢复视图
-export function restoreView(bakPath: string, viewDir: string, platform: NodeJS.Platform = process.platform): string[] {
+// 从备份恢复视图。order：重建链接的尝试顺序，由调用方按当前策略给出（缺省 symlink → junction → 复制）。
+export function restoreView(
+  bakPath: string,
+  viewDir: string,
+  order: readonly LinkKind[] = ['symlink', 'junction', 'copy'],
+): string[] {
   const actions: string[] = [];
   if (!existsSync(bakPath)) {
     actions.push(`备份不存在: ${bakPath}`);
@@ -118,6 +124,6 @@ export function restoreView(bakPath: string, viewDir: string, platform: NodeJS.P
   copyReal(bakPath, viewDir);
   rmSync(join(viewDir, LINKS_MANIFEST), { force: true });
   actions.push(`已恢复视图 <- ${bakPath}`);
-  for (const rec of links) actions.push(relink(rec, viewDir, platform));
+  for (const rec of links) actions.push(relink(rec, viewDir, order));
   return actions;
 }

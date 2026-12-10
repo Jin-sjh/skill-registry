@@ -53,6 +53,23 @@ export function writeLock(
 
 // ---- harness 投影 lock（记录投影目标/备份路径/受管 MCP server 名）----
 
+// 技能 lock 里记录的技能名（即本系统上次写入视图的条目）。lock 不存在返回 undefined；
+// 无法解析时抛出 LOCK_CORRUPT。
+export function readLockedNames(path: string): Set<string> | undefined {
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = parse(readFileSync(path, 'utf8')) as Record<string, any>;
+    const skills = Array.isArray(parsed.skills) ? parsed.skills : [];
+    return new Set(skills.map((s: Record<string, unknown>) => String(s.name ?? '')).filter(Boolean));
+  } catch (e) {
+    const reason = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    throw new SdkError('LOCK_CORRUPT', `lock 无法读取或解析: ${path}（${reason}）。请修复或删除该文件后重试。`, {
+      path,
+      cause: e,
+    });
+  }
+}
+
 // lock 不存在返回 undefined；存在但无法读取或解析则抛错（带路径），
 // 避免把损坏的 lock 当成「没有记录」而误改用户配置或丢失受管 server 集合。
 export function readHarnessLock(path: string): HarnessLock | undefined {

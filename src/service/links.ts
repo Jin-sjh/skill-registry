@@ -1,5 +1,7 @@
 // 链接状态查询的服务层：按当前场景解析技能集，与对应视图逐条比对。
+import { projectLockPath } from '../config.js';
 import { linkStatus } from '../linking/status.js';
+import { readLockedNames } from '../lock.js';
 import type { LinkStatusEntry } from '../linking/status.js';
 import type { AgentContext } from '../sdk/context.js';
 import { computeContext, projectViewOf, readConfig } from './context.js';
@@ -18,5 +20,11 @@ export function linksStatus(ctx: AgentContext, scope: 'global' | 'project' = 'gl
   const context = computeContext(ctx, readConfig(ctx));
   if (context.errors.length) return { scope, viewDir, entries: [], errors: context.errors };
   const skills = scope === 'project' ? context.projectSkills : context.globalSkills;
-  return { scope, viewDir, entries: linkStatus(skills, viewDir, ctx.paths.skillMarker), errors: [] };
+  const lockPath = scope === 'project' && root ? projectLockPath(root) : ctx.paths.lockFile;
+  return {
+    scope,
+    viewDir,
+    entries: linkStatus(skills, viewDir, ctx.paths.skillMarker, readLockedNames(lockPath)),
+    errors: [],
+  };
 }

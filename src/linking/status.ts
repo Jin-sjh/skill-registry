@@ -4,8 +4,9 @@
 //            且 realpath 落在注册表该版本目录；contents 风格的真实目录里全部条目都是指向该版本目录的链接也算 link
 // dangling   链接存在而目标不存在（contents 风格：内部有悬空的文件链接）
 // copy       真实目录，与注册表版本内容哈希一致（哈希沿用 crypto.ts）
-// copy-stale 真实目录且含技能标记文件，但哈希不一致
-// foreign    同名条目不是本系统创建的（链接指向别处、不是目录、或目录里没有标记文件）
+// copy-stale 真实目录，含技能标记文件，哈希不一致，且该技能记录在视图的 lock 里（由本系统写入）
+// foreign    同名条目不是本系统创建的：链接指向别处、不是目录、目录里没有标记文件，
+//            或内容与注册表不一致且 lock 里没有它（lock 不存在时视为没有记录）
 // missing    没有条目
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -35,7 +36,12 @@ function realOrUndefined(p: string): string | undefined {
   }
 }
 
-function stateOf(entry: string, source: string, marker: string): { state: LinkState; target?: string } {
+function stateOf(
+  entry: string,
+  source: string,
+  marker: string,
+  ours: boolean,
+): { state: LinkState; target?: string } {
   let st;
   try {
     st = lstatSync(entry);
@@ -61,16 +67,26 @@ function stateOf(entry: string, source: string, marker: string): { state: LinkSt
     return { state: 'link', target: srcReal };
   }
   if (!existsSync(join(entry, marker))) return { state: 'foreign' };
+  let same = false;
   try {
-    return { state: hashSkillDir(entry) === hashSkillDir(source) ? 'copy' : 'copy-stale' };
+    same = hashSkillDir(entry) === hashSkillDir(source);
   } catch {
-    return { state: 'copy-stale' };
+    same = false;
   }
+  if (same) return { state: 'copy' };
+  return { state: ours ? 'copy-stale' : 'foreign' };
 }
 
-export function linkStatus(skills: ResolvedSkill[], viewDir: string, marker: string = 'SKILL.md'): LinkStatusEntry[] {
+// locked：视图 lock 里记录的技能名（本系统写入过的条目）；undefined 表示没有 lock
+export function linkStatus(
+  skills: ResolvedSkill[],
+  viewDir: string,
+  marker: string = 'SKILL.md',
+  locked?: Set<string>,
+): LinkStatusEntry[] {
   return skills.map((s) => {
     const path = join(viewDir, s.name);
-    return { name: s.name, version: s.version, path, source: s.dir, ...stateOf(path, s.dir, marker) };
+    const ours = locked?.has(s.name) ?? false;
+    return { name: s.name, version: s.version, path, source: s.dir, ...stateOf(path, s.dir, marker, ours) };
   });
 }

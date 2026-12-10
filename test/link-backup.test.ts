@@ -75,6 +75,24 @@ describe('链接感知的备份', () => {
     rmSync(bak, { recursive: true, force: true });
   });
 
+  it('按调用方给出的策略重建：只有 copy 时复制，句子说明是复制策略', () => {
+    const bak = backupView(view);
+    const out = restoreView(bak, view, ['copy']);
+    expect(out[1]).toBe(`已按复制策略恢复 ${join(view, 'big')} <- ${big}`);
+    expect(actionCode(out[1])).toBe('link.restore-copied');
+    expect(lstatSync(join(view, 'big')).isSymbolicLink()).toBe(false);
+    rmSync(bak, { recursive: true, force: true });
+  });
+
+  it('策略不含 junction（如 codex）时不建 junction：symlink 失败即复制', () => {
+    const bak = backupView(view);
+    const out = restoreView(bak, view, ['symlink', 'copy']);
+    // 有 symlink 权限时得到 symlink；否则复制，绝不出现 junction
+    expect(['已恢复链接(symlink) ', '链接无法重建，已复制 '].some((p) => out[1].startsWith(p))).toBe(true);
+    expect(out[1]).not.toContain('junction');
+    rmSync(bak, { recursive: true, force: true });
+  });
+
   it('目标已不存在：标为悬空并给出警告，不建链接', () => {
     const bak = backupView(view);
     rmSync(join(root, 'reg'), { recursive: true, force: true });

@@ -168,7 +168,8 @@ function clientStep(step: HarnessStep): ClientHarnessStep {
 
 export type SubscriptionResult =
   | { status: 'no-project-root' }
-  | { status: 'ok'; scene: string; scope: 'global' | 'project'; sync: SyncRunResult };
+  // not-subscribed：移除的技能原本不在该场景的订阅里（配置照旧保存、视图照旧同步，文字输出与 ok 相同）
+  | { status: 'ok' | 'not-subscribed'; scene: string; scope: 'global' | 'project'; sync: SyncRunResult };
 
 export interface SceneList {
   active: string;
@@ -273,19 +274,17 @@ export function clientFor(ctx: AgentContext): Client {
     const scene = o.scene ?? readConfig(ctx).active_scene;
     if (o.project) {
       if (!root) return { status: 'no-project-root' };
-      if (action === 'add') addProject(root, skill, scene);
-      else removeProject(root, skill, scene, { alwaysSave: o.alwaysSave });
+      const had = action === 'add' ? (addProject(root, skill, scene), true) : removeProject(root, skill, scene, { alwaysSave: o.alwaysSave });
       return {
-        status: 'ok',
+        status: had ? 'ok' : 'not-subscribed',
         scene,
         scope: 'project',
         sync: withActions(syncScene(ctx, { prune: false, dryRun: false, projectOnly: true })),
       };
     }
-    if (action === 'add') addGlobal(ctx, skill, scene);
-    else removeGlobal(ctx, skill, scene, { alwaysSave: o.alwaysSave });
+    const had = action === 'add' ? (addGlobal(ctx, skill, scene), true) : removeGlobal(ctx, skill, scene, { alwaysSave: o.alwaysSave });
     return {
-      status: 'ok',
+      status: had ? 'ok' : 'not-subscribed',
       scene,
       scope: 'global',
       sync: withActions(syncScene(ctx, { prune: false, dryRun: false, globalOnly: true })),

@@ -284,3 +284,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-10` S6-8（agent-adapter-sdk C5 链接能力）：任务 6.1 至 6.6 完成。新增 `link = auto`（junction 仅 win32）、原子复制、链接感知的备份与恢复、`client.links.status`；默认值与内置描述未变。真实 junction 检查在 Node 24 与 Electron 33 运行时各 6 项通过（删除不穿透目标）。30 条与 21 个补充基线一致；探针 9/9；`npm test` 315 通过、2 跳过、0 失败。等待用户确认后进入 C6（收尾）。
 
 - `2026-12-10` S6-9（agent-adapter-sdk C6 收尾）：任务 7.1 至 7.6 完成。删除 `agent.ts`、`profiles.ts` 与兼容层，测试改用显式 home 的接口（路径契约与 profile 快照未改即通过）；`main.ts` 运行期确定 Agent；`package.json` 新增 `exports` 与类型声明；静态守卫限定进程全局的读取位置；README 补充 SDK、`--json`、`link = auto` 与默认 Agent。`npm test` 297 通过、2 跳过、0 失败；30 与 21 基线一致；探针 9/9；真实链接两运行时通过。全部任务完成，未推送；下一步待用户决定：推送与 PR、规格同步与归档。
+
+- `2026-12-10` S6-10（agent-adapter-sdk 规格校验与修复）：`vr-spec-verify` 无 CRITICAL、5 WARNING、3 SUGGESTION；按用户决定全部修复：补自定义 Agent 同步与 CODEX_HOME 告警测试，`scene.remove` 对未订阅技能返回 `not-subscribed`，恢复按当前策略重建链接，链接状态用 lock 区分 `copy-stale` 与 `foreign`，设计 D1、D6 补齐。`npm test` 308 通过、2 跳过；基线一致；探针 9/9。未推送；下一步待用户决定：推送与 PR、规格同步与归档。

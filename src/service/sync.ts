@@ -6,6 +6,7 @@ import { projectLockPath } from '../config.js';
 import { writeLock } from '../lock.js';
 import { autoOrderFor } from '../linking/strategy.js';
 import { backupView, materialize, restoreView } from '../materialize.js';
+import type { LinkKind } from '../adapters/schema.js';
 import type { LinkMode } from '../types.js';
 import type { AgentContext } from '../sdk/context.js';
 import type { ResolvedSkill } from '../types.js';
@@ -56,13 +57,27 @@ function viewLogs(
   return logs;
 }
 
+// 恢复时按当前策略重建链接：copy → 复制；symlink → symlink、复制；auto → 适配描述的顺序。
+// 配置无法读取时按默认 symlink（恢复本身不依赖配置，改动前配置损坏也能恢复）。
+function relinkOrder(ctx: AgentContext): LinkKind[] {
+  let link: LinkMode = 'symlink';
+  try {
+    link = readConfig(ctx).link;
+  } catch {
+    link = 'symlink';
+  }
+  if (link === 'copy') return ['copy'];
+  if (link === 'auto') return autoOrderFor(ctx.adapter, ctx.platform);
+  return ['symlink', 'copy'];
+}
+
 export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
   const root = ctx.projectRoot;
   const result: SyncResult = { missingProjectConfig: false, blocked: false, warnings: [], errors: [], logs: [] };
 
   if (opts.restore) {
     const target = opts.projectOnly && root ? projectViewOf(ctx, root) : ctx.paths.viewDir;
-    result.restore = { lines: restoreView(opts.restore, target, ctx.platform), from: opts.restore };
+    result.restore = { lines: restoreView(opts.restore, target, relinkOrder(ctx)), from: opts.restore };
     return result;
   }
 

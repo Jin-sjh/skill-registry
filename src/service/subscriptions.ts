@@ -39,12 +39,16 @@ export function addGlobal(ctx: AgentContext, name: string, scene: string): void 
   writeConfig(ctx, cfg);
 }
 
-export function removeGlobal(ctx: AgentContext, name: string, scene: string, opts: RemoveOptions = {}): void {
+// 返回该技能原先是否在订阅里（不在时仍照旧保存与同步，只把结果标为 not-subscribed）
+export function removeGlobal(ctx: AgentContext, name: string, scene: string, opts: RemoveOptions = {}): boolean {
   const cfg = readConfig(ctx);
+  let had = false;
   if (cfg.scenes[scene]) {
+    had = cfg.scenes[scene].global.includes(name);
     cfg.scenes[scene].global = cfg.scenes[scene].global.filter((item) => item !== name);
   }
   if (opts.alwaysSave || cfg.scenes[scene]) writeConfig(ctx, cfg);
+  return had;
 }
 
 export function addProject(root: string, name: string, scene: string): void {
@@ -54,12 +58,15 @@ export function addProject(root: string, name: string, scene: string): void {
   saveProjectConfig(root, cfg);
 }
 
-export function removeProject(root: string, name: string, scene: string, opts: RemoveOptions = {}): void {
+export function removeProject(root: string, name: string, scene: string, opts: RemoveOptions = {}): boolean {
   const cfg = loadProjectConfig(root);
+  let had = false;
   if (cfg.scenes[scene]) {
+    had = cfg.scenes[scene].project.includes(name);
     cfg.scenes[scene].project = cfg.scenes[scene].project.filter((item) => item !== name);
   }
   if (opts.alwaysSave || cfg.scenes[scene]) saveProjectConfig(root, cfg);
+  return had;
 }
 
 // 场景定义的增删（桌面端的 addScene / removeScene）。

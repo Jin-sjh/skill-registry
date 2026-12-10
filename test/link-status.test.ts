@@ -46,7 +46,8 @@ describe('linkStatus', () => {
     writeFileSync(join(view, 'other', 'README.md'), 'not ours');
     void other;
 
-    const out = linkStatus(skills, view);
+    // stale 由本系统写入过（在 lock 里）；other 不在 lock 里
+    const out = linkStatus(skills, view, 'SKILL.md', new Set(['linked', 'copied', 'stale']));
     expect(out.map((e) => [e.name, e.state])).toEqual([
       ['linked', 'link'],
       ['gone', 'dangling'],
@@ -55,6 +56,15 @@ describe('linkStatus', () => {
       ['other', 'foreign'],
       ['absent', 'missing'],
     ]);
+  });
+
+  it('含 SKILL.md、内容不同的同名目录：在 lock 里为 copy-stale，不在 lock 里（或没有 lock）为 foreign', () => {
+    const s = skill('mine');
+    mkdirSync(join(view, 'mine'));
+    writeFileSync(join(view, 'mine', 'SKILL.md'), '# user wrote this');
+    expect(linkStatus([s], view, 'SKILL.md', new Set(['mine']))[0].state).toBe('copy-stale');
+    expect(linkStatus([s], view, 'SKILL.md', new Set(['other']))[0].state).toBe('foreign');
+    expect(linkStatus([s], view)[0].state).toBe('foreign');
   });
 
   it('链接指向别处报告为 foreign', () => {
