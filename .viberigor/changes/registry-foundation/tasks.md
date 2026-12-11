@@ -19,7 +19,7 @@
   - Steps: `npm install fflate@~0.8.4`（锁定次版本）；改规则条目；核对许可证为 MIT、无传递依赖
   - Verify: `npm ls --omit=dev` 只列出 `smol-toml` 与 `fflate`；`npm run build` 通过
   - No test needed: 只增加依赖与规则文字，不改行为
-- [ ] 1.4 本地 HTTP 服务与 ZIP 夹具
+- [x] 1.4 本地 HTTP 服务与 ZIP 夹具
   - Files: `test/_http.ts`、`test/_zip.ts`、`test/fixtures-selftest.test.ts`
   - Steps: `_http.ts` 在随机端口提供文件、404、超时（不回应）、超大响应体；`_zip.ts` 生成正常 ZIP（单技能、多技能、嵌套 `SKILL.md`、带 `.git/`、GitHub 式顶层目录 `<repo>-<ref>/`），以及逐条覆盖 D5 的恶意 ZIP（绝对路径、盘符、`..` 正反斜杠、符号链接条目、`:`、保留名与带扩展名的保留名、以点或空格结尾、大小写重名、条目数超限、条目头声明大小小于实际的压缩炸弹）。声明大小造假的条目需手写 ZIP 结构
   - Verify: `npm test -- fixtures-selftest`：每个夹具能被 `fflate` 列出条目，服务的四种响应可被 `fetch` 观察到
