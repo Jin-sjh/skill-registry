@@ -105,8 +105,7 @@ export function renderHarnessRestore(name: string, result: HarnessRestore): void
     err(`未找到 harness ${name} 的投影记录。`);
     return;
   }
-  // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
-  for (const lines of result.restoredFiles) lines.forEach(log);
+  for (const lines of result.restoredFiles) lines.forEach((line) => log(line));
   if (!result.restored) {
     if (result.projectionFiles.length > 0) {
       log(`harness ${name} 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。`);

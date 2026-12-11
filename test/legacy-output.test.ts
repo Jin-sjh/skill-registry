@@ -140,7 +140,6 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
     [5, '05-list.txt'],
-    [17, '17-harness-restore.txt'],
     [26, '26-list-project.txt'],
     [29, '29-list-final.txt'],
   ];
@@ -202,7 +201,6 @@ describe('capture-agents.sh 序列中将被重新冻结的条目', () => {
     }
     const cases: Array<[number, string]> = [
       [1, `${agent}-01-init-preview.txt`],
-      [2, `${agent}-02-init-apply.txt`],
       [5, `${agent}-05-list.txt`],
     ];
     it.skipIf(!home).each(cases)(`${agent} 第 %i 条与旧基线 %s 一致`, (n, file) => {

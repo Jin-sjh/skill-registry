@@ -199,7 +199,7 @@
   - Steps: 先写测试，覆盖“每个目标保留最近 20 份备份”“保留上限不删除仍在使用的备份”：超过 20 份删最旧；恢复最旧的一份、`harness.lock` 引用的备份、含 junction 的旧格式备份三种情况；删除含链接的备份时注册表版本目录完整 → 实现，在每个命令的全部写入完成后调用
   - Verify: `npm test -- backups-retention link-backup real-links`
   - Depends on: 7.2
-- [ ] 7.4 修复 I-001
+- [x] 7.4 修复 I-001
   - Files: `src/cli/render/harness.ts`、`src/cli/render/sync.ts`、`src/cli/render/registry.ts`、`test/render-restore-output.test.ts`、`out/17-harness-restore.txt`、`out/24-harness-restore-no-backup.txt`
   - Steps: 把 1.2 的 I-001 断言改为“原有的恢复入口继续可用”的场景 → 四处 `forEach(log)` 改为逐条输出 → 重新冻结第 17、24 条
   - Verify: `npm test -- render-restore-output harness-text-branches`；`capture.sh` 比对第 17、24 条的差异只是去掉下标与数组

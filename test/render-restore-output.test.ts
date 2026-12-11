@@ -1,5 +1,5 @@
-// registry-foundation C0：I-001（forEach(log) 多输出下标与数组）的复现测试。
-// 断言的是修复前的现状；C6（任务 7.4）按 backup-restore 规格“原有的恢复入口继续可用”改写断言。
+// registry-foundation：I-001（forEach(log) 多输出下标与数组）。C0 写成复现测试；
+// C6（任务 7.4）按 backup-restore 规格“原有的恢复入口继续可用”改为修复后的断言：逐条输出，没有下标与数组。
 import { format } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHarnessRestore } from '../src/cli/render/harness.js';
@@ -16,7 +16,7 @@ function capture(fn: () => void): string[] {
 }
 afterEach(() => vi.restoreAllMocks());
 
-describe('I-001 现状：恢复与导入的逐条输出带下标与数组', () => {
+describe('原有的恢复入口继续可用：逐条输出，没有下标与数组（I-001 已修复）', () => {
   it('harness restore', () => {
     const lines = capture(() =>
       renderHarnessRestore('dev', {
@@ -25,7 +25,7 @@ describe('I-001 现状：恢复与导入的逐条输出带下标与数组', () =
         restored: true,
       } as never),
     );
-    expect(lines).toEqual(["已恢复 a <- a.bak 0 [ '已恢复 a <- a.bak' ]", "已恢复 b <- b.bak 0 [ '已恢复 b <- b.bak' ]"]);
+    expect(lines).toEqual(['已恢复 a <- a.bak', '已恢复 b <- b.bak']);
   });
 
   it('sync --restore', () => {
@@ -38,7 +38,7 @@ describe('I-001 现状：恢复与导入的逐条输出带下标与数组', () =
         ],
       } as never),
     );
-    expect(lines).toEqual(["第一条 0 [ '第一条', '第二条' ]", "第二条 1 [ '第一条', '第二条' ]"]);
+    expect(lines).toEqual(['第一条', '第二条']);
   });
 
   it('init --apply 的吸入记录', () => {
@@ -55,6 +55,7 @@ describe('I-001 现状：恢复与导入的逐条输出带下标与数组', () =
         true,
       ),
     );
-    expect(lines).toContain("copied x@1.0.0 0 [ 'copied x@1.0.0' ]");
+    expect(lines).toContain('copied x@1.0.0');
+    expect(lines.some((l) => l.includes('['))).toBe(false);
   });
 });

@@ -37,9 +37,8 @@ export function renderImport(result: ImportResult, apply: boolean): void {
   }
   const applied = result.applied!;
   if (applied.createdConfig) log('已创建配置', applied.createdConfig);
-  // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
-  applied.migrated.forEach(log);
-  applied.legacy.forEach(log);
+  applied.migrated.forEach((line) => log(line));
+  applied.legacy.forEach((line) => log(line));
   if (applied.createdProjectConfig) log('已创建项目 .skills.toml');
   log(`✓ 已吸入注册表 ${reg}`);
 }

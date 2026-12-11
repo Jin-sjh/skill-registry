@@ -5,7 +5,7 @@
 
 ## I-001 恢复视图与配置时，CLI 多打印出数组下标和原始数组
 
-- 状态：待提交
+- 状态：纳入 registry-foundation，已在 C6 任务 7.4 修复（四处 `forEach(log)` 改为逐条输出），待随变更交付关闭
 - 严重程度：低
 - 发现于：2026-12-08，前置阶段 3（测试基线），阶段 3；提交 516dc6b
 - 位置：`src/index.ts:93`、`src/index.ts:196`、`src/index.ts:198`、`src/index.ts:611`、`src/index.ts:615`（均为 `.forEach(log)`）
