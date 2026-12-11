@@ -107,7 +107,7 @@
   - Steps: 用官方文档核实 `codeload.github.com/<owner>/<repo>/zip/<ref>` 的可用性、`HEAD` 是否指向默认分支、包内顶层目录的命名；记录来源链接与证据等级；不可用时改用 `api.github.com/repos/<owner>/<repo>/zipball/<ref>` 并在 design.md 写明
   - Verify: verification.md 有核实记录，每条结论附官方链接
   - No test needed: 只做资料核实
-- [ ] 4.2 GitHub 来源解析与下载
+- [x] 4.2 GitHub 来源解析与下载
   - Files: `src/registry/fetch/github.ts`、`test/registry-github.test.ts`
   - Steps: 先写测试：两种写法解析出 owner、repo、ref、子路径；未指定 ref 时为 `HEAD`；下载由注入的 `fetch` 指向 1.4 的本地服务；去掉包内顶层目录后再取子路径；60 秒超时与 200 MB 上限（测试用可注入的更小阈值）；404 与网络失败报告“来源不可达”；不读任何环境变量 → 实现
   - Verify: `npm test -- registry-github static-guards`
