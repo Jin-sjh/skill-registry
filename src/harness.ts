@@ -94,19 +94,55 @@ function toMcpServerEntry(def: MCPDefinition): Record<string, unknown> {
   return entry;
 }
 
-// 合并 harness lock：projectMcp / projectModel 各自更新自己的部分，保留对方字段。
-function mergeLock(prev: HarnessLock | undefined, patch: Partial<HarnessLock>): HarnessLock {
-  return {
+// 备份路径的规则（I-003，方案 A）：
+// - 本次投影没有产生备份（目标文件原本不存在）→ 清空，避免之后用过时的备份覆盖当前文件；
+// - 同一 harness、同一目标文件连续投影 → 保留最早的备份，restore 回到第一次投影之前的内容；
+// - 其余情况（切换 harness、目标文件变了、此前没有备份）→ 记录本次的备份。
+function nextBackup(
+  sameHarness: boolean,
+  prevFile: string | undefined,
+  prevBackup: string | undefined,
+  file: string | undefined,
+  backup: string | undefined,
+): string | undefined {
+  if (!backup) return undefined;
+  return sameHarness && prevBackup && prevFile === file ? prevBackup : backup;
+}
+
+// 合并 harness lock：projectMcp / projectModel 各自更新自己这一侧，取本次投影的值。
+// 另一侧描述的是目标文件里仍然存在的内容（受管 MCP 条目、已写入的模型），照旧保留；
+// 但切换到另一个 harness 时另一侧的备份不沿用，由那一侧自己的投影重新记录。
+function mergeLock(
+  prev: HarnessLock | undefined,
+  patch: Partial<HarnessLock> & { harness: string },
+  side: 'mcp' | 'model',
+): HarnessLock {
+  const same = prev?.harness === patch.harness;
+  const base: HarnessLock = {
     schema: '1',
-    harness: prev?.harness ?? patch.harness ?? '',
-    scene: prev?.scene ?? patch.scene,
-    projectRoot: prev?.projectRoot ?? patch.projectRoot,
-    mcpFile: prev?.mcpFile ?? patch.mcpFile,
-    mcpBackup: prev?.mcpBackup ?? patch.mcpBackup,
-    managedMcp: patch.managedMcp ?? prev?.managedMcp ?? [],
-    modelFile: prev?.modelFile ?? patch.modelFile,
-    modelBackup: prev?.modelBackup ?? patch.modelBackup,
-    model: prev?.model ?? patch.model,
+    harness: patch.harness,
+    scene: patch.scene,
+    projectRoot: patch.projectRoot,
+    mcpFile: prev?.mcpFile,
+    mcpBackup: same ? prev?.mcpBackup : undefined,
+    managedMcp: prev?.managedMcp ?? [],
+    modelFile: prev?.modelFile,
+    modelBackup: same ? prev?.modelBackup : undefined,
+    model: prev?.model,
+  };
+  if (side === 'mcp') {
+    return {
+      ...base,
+      mcpFile: patch.mcpFile,
+      mcpBackup: nextBackup(same, prev?.mcpFile, prev?.mcpBackup, patch.mcpFile, patch.mcpBackup),
+      managedMcp: patch.managedMcp ?? [],
+    };
+  }
+  return {
+    ...base,
+    modelFile: patch.modelFile,
+    modelBackup: nextBackup(same, prev?.modelFile, prev?.modelBackup, patch.modelFile, patch.modelBackup),
+    model: patch.model,
   };
 }
 
@@ -184,7 +220,7 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
       mcpFile: target,
       mcpBackup: result.backup,
       managedMcp: defs.map((d) => d.name),
-    });
+    }, 'mcp');
     writeHarnessLock(nextLock, lockPath);
   }
 
@@ -257,7 +293,7 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
       modelFile: target,
       modelBackup: result.backup,
       model,
-    });
+    }, 'model');
     writeHarnessLock(nextLock, lockPath);
   }
 

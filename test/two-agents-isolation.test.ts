@@ -120,7 +120,7 @@ describe('两个 Agent 的上下文互不串扰', () => {
     // codex 不配置 MCP / 模型投影：不写任何 codex 配置文件，也不写 harness.lock
     expect(readdirSync(join(homeB, '.codex')).filter((e) => !e.includes('.bak'))).toEqual(['skills']);
     expect(readHarnessLock(b.paths.harnessLockFile)).toBeUndefined();
-    expect(readHarnessLock(a.paths.harnessLockFile)?.model).toBe('sonnet'); // mergeLock 保留首次记录的模型（现有行为）
+    expect(readHarnessLock(a.paths.harnessLockFile)?.model).toBe('opus'); // 锁记录最近一次投影的模型（I-003 修复前保留的是首次的 sonnet）
     // 路径确实在各自主目录下
     for (const p of Object.values(a.paths)) if (p.includes('/') || p.includes('\\')) expect(p.startsWith(homeA) || p.startsWith('.')).toBe(true);
     for (const p of Object.values(b.paths)) if (p.includes('/') || p.includes('\\')) expect(p.startsWith(homeB) || p.startsWith('.')).toBe(true);

@@ -1,6 +1,6 @@
-// registry-foundation C0：I-003（harness 锁合并时保留旧值）的复现测试。
-// 断言的是修复前的现状；C1（任务 2.7）按 backup-restore 规格“harness 恢复回到投影前的配置”改写断言。
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// registry-foundation：I-003（harness 锁合并时保留旧值）。C0 先按缺陷现状断言，C1（任务 2.7）修复后改为
+// backup-restore 规格“harness 恢复回到投影前的配置”的场景（方案 A）。
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -33,53 +33,98 @@ function setup() {
   return { c, lockPath };
 }
 
-describe('I-003 现状：mergeLock 对除 managedMcp 外的字段都保留旧值', () => {
-  it('目标文件被删除后再投影，锁仍指向第一次的备份，restore 用它覆盖当前文件', () => {
+describe('harness 恢复回到投影前的配置（I-003，方案 A）', () => {
+  it('同一 harness 连续投影：restore 回到第一次投影之前的内容', () => {
+    const { c, lockPath } = setup();
+    // 目标文件先由用户手写
+    const target = join(c.context.home, '.workbuddy', '.mcp.json');
+    const original = JSON.stringify({ mcpServers: { handmade: { command: 'python' } } }, null, 2);
+    mkdirSync(join(c.context.home, '.workbuddy'), { recursive: true });
+    writeFileSync(target, original);
+
+    c.harness.use('dev', { dryRun: false });
+    const lock1 = readHarnessLock(lockPath)!;
+    expect(lock1.mcpFile).toBe(target);
+    const first = lock1.mcpBackup!;
+    expect(readFileSync(first, 'utf8')).toBe(original);
+
+    c.harness.use('dev', { dryRun: false });
+    expect(readHarnessLock(lockPath)!.mcpBackup).toBe(first); // 保留第一次投影前的备份
+
+    expect(c.harness.restore('dev').status).toBe('ok');
+    expect(readFileSync(target, 'utf8')).toBe(original);
+  });
+
+  it('目标文件被删除后再投影：备份路径清空，restore 不用过时备份覆盖当前文件', () => {
     const { c, lockPath } = setup();
     c.harness.use('dev', { dryRun: false });
-    const mcpFile = readHarnessLock(lockPath)!.mcpFile!;
+    const lock0 = readHarnessLock(lockPath)!;
+    const mcpFile = lock0.mcpFile!;
+    const modelFile = lock0.modelFile!;
     writeFileSync(mcpFile, JSON.stringify({ mcpServers: { handmade: { command: 'python' } } }, null, 2));
-    c.harness.use('dev', { dryRun: false }); // 第二次投影：备份了“手写 + 投影”的内容
-    const firstBackup = readHarnessLock(lockPath)!.mcpBackup;
-    expect(firstBackup).toBeTruthy();
+    c.harness.use('dev', { dryRun: false });
+    expect(readHarnessLock(lockPath)!.mcpBackup).toBeTruthy();
 
     rmSync(mcpFile);
-    c.harness.use('dev', { dryRun: false }); // 目标不存在，本次没有备份
+    rmSync(modelFile);
+    c.harness.use('dev', { dryRun: false }); // 目标都不存在，本次没有备份
     const lock = readHarnessLock(lockPath)!;
-    expect(lock.mcpBackup).toBe(firstBackup); // 现状：保留了过时的备份路径
-    const current = readFileSync(mcpFile, 'utf8');
+    expect(lock.mcpBackup).toBeUndefined();
+    expect(lock.modelBackup).toBeUndefined();
+    const currentMcp = readFileSync(mcpFile, 'utf8');
+    const currentModel = readFileSync(modelFile, 'utf8');
 
     const r = c.harness.restore('dev');
-    expect(r.status).toBe('ok');
-    // 现状：当前文件被过时备份覆盖
-    expect(readFileSync(mcpFile, 'utf8')).toBe(readFileSync(firstBackup!, 'utf8'));
-    expect(readFileSync(mcpFile, 'utf8')).not.toBe(current);
+    expect(r).toMatchObject({ status: 'ok', restored: false, restoredFiles: [] });
+    expect(readFileSync(mcpFile, 'utf8')).toBe(currentMcp);
+    expect(readFileSync(modelFile, 'utf8')).toBe(currentModel);
   });
 
-  it('同一 harness 连续投影，锁保留第一次投影前的备份', () => {
+  it('只有一侧的目标被删除：那一侧清空，另一侧保留最早的备份', () => {
     const { c, lockPath } = setup();
     c.harness.use('dev', { dryRun: false });
-    const mcpFile = readHarnessLock(lockPath)!.mcpFile!;
-    const original = JSON.stringify({ mcpServers: { handmade: { command: 'python' } } }, null, 2);
-    writeFileSync(mcpFile, original);
-    c.harness.use('dev', { dryRun: false });
-    const first = readHarnessLock(lockPath)!.mcpBackup!;
-    c.harness.use('dev', { dryRun: false });
-    expect(readHarnessLock(lockPath)!.mcpBackup).toBe(first);
-    expect(readFileSync(first, 'utf8')).toBe(original);
-  });
-
-  it('切换到另一个 harness 后，锁里的 harness 名与模型仍是旧的', () => {
-    const { c, lockPath } = setup();
     c.harness.use('dev', { dryRun: false });
     const before = readHarnessLock(lockPath)!;
-    expect(before.harness).toBe('dev');
-    expect(before.model).toBe('model-dev');
-    c.harness.use('other', { dryRun: false });
+    expect(before.mcpBackup).toBeTruthy();
+    expect(before.modelBackup).toBeTruthy();
+    rmSync(before.mcpFile!);
+    c.harness.use('dev', { dryRun: false });
     const after = readHarnessLock(lockPath)!;
-    expect(after.harness).toBe('dev'); // 现状：没有更新为 other
-    expect(after.model).toBe('model-dev'); // 现状：没有更新为 model-other
-    // 实际写进目标文件的是 other 的模型
-    expect(readFileSync(after.modelFile!, 'utf8')).toContain('model-other');
+    expect(after.mcpBackup).toBeUndefined();
+    expect(after.modelBackup).toBe(before.modelBackup);
+  });
+
+  it('切换到另一个 harness：锁记录新的 harness 名与模型，备份重新记录', () => {
+    const { c, lockPath } = setup();
+    c.harness.use('dev', { dryRun: false });
+    c.harness.use('dev', { dryRun: false });
+    const dev = readHarnessLock(lockPath)!;
+    expect(dev).toMatchObject({ harness: 'dev', model: 'model-dev' });
+
+    c.harness.use('other', { dryRun: false });
+    const other = readHarnessLock(lockPath)!;
+    expect(other).toMatchObject({ harness: 'other', model: 'model-other', managedMcp: ['demo-search'] });
+    expect(readFileSync(other.modelFile!, 'utf8')).toContain('model-other');
+    // 备份是切换时刻的内容（dev 投影后的状态），不是 dev 的旧备份
+    expect(other.mcpBackup).toBeTruthy();
+    expect(other.mcpBackup).not.toBe(dev.mcpBackup);
+    expect(other.modelBackup).not.toBe(dev.modelBackup);
+    expect(readFileSync(other.modelBackup!, 'utf8')).toContain('model-dev');
+  });
+
+  it('切换到只有模型、没有 MCP 的 harness：受管 MCP 记录保留，MCP 备份不沿用', () => {
+    const { c, lockPath } = setup();
+    c.harness.add('model-only', { scene: 'general' });
+    c.harness.setModel('model-only', 'model-x');
+    c.harness.use('dev', { dryRun: false });
+    c.harness.use('dev', { dryRun: false });
+    const dev = readHarnessLock(lockPath)!;
+    c.harness.use('model-only', { dryRun: false });
+    const lock = readHarnessLock(lockPath)!;
+    expect(lock).toMatchObject({ harness: 'model-only', model: 'model-x' });
+    // 目标文件里仍有 dev 写入的受管条目，记录不能丢，否则下次投影无法清理它们
+    expect(lock.managedMcp).toEqual(['demo-search']);
+    expect(lock.mcpFile).toBe(dev.mcpFile);
+    expect(lock.mcpBackup).toBeUndefined();
   });
 });

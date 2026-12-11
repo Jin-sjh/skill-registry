@@ -54,7 +54,7 @@
   - Steps: 先写测试：在临时目录中找技能（找到 `SKILL.md` 后不再向下）；名字与版本校验（D5 第 3 步）；同名同版本哈希相同跳过、不同拒绝；以 `FsOps` 注入“第 N 步抛错”验证回滚后注册表与索引与命令前相同；`rename` 抛 `EPERM`、`EBUSY` 时整体中止、不复制；只清理早于 1 小时的 `.tmp-install-<pid>-<seq>`；预览模式的临时目录由参数注入（缺省 `os.tmpdir()`），预览前后注册表快照相同 → 实现
   - Verify: `npm test -- registry-txn`
   - Depends on: 2.1, 2.2, 2.3, 2.4, 2.5
-- [ ] 2.7 修复 `mergeLock`（I-003 方案 A）
+- [x] 2.7 修复 `mergeLock`（I-003 方案 A）
   - Files: `src/harness.ts`、`test/harness-lock-merge.test.ts`、`test/harness.test.ts`、`out/24-harness-restore-no-backup.txt`
   - Steps: 把 1.2 的 I-003 断言改为 backup-restore 规格“harness 恢复回到投影前的配置”的三个场景 → 修复：其余字段取本次值；同一 harness 连续投影保留最早备份；本次无备份时清空；切换 harness 时重新记录 → 重新冻结第 24 条并在 verification.md 写明差异与原因
   - Verify: `npm test -- harness harness-lock-merge harness-text-branches api-harness-characterization`；`capture.sh` 比对只有第 24 条不同

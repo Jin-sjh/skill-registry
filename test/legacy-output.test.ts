@@ -140,13 +140,23 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     [8, '08-why-alpha.txt'],
     [9, '09-doctor.txt'],
     [17, '17-harness-restore.txt'],
-    [24, '24-harness-restore-no-backup.txt'],
     [26, '26-list-project.txt'],
     [29, '29-list-final.txt'],
     [30, '30-help-noargs.txt'],
   ];
   it.skipIf(!home).each(cases)('第 %i 条与旧基线 %s 一致', (n, file) => {
     expect(normalize(outputs.get(n) ?? '', home!)).toBe(normalize(fixture(file), BASE_HOME));
+  });
+
+  // I-003 修复（任务 2.7）后第 24 条不再用过时备份覆盖当前文件，旧输出不再成立；这里固定新的输出。
+  it.skipIf(!home)('第 24 条：目标文件被删除后再投影，restore 报告没有备份', () => {
+    expect(normalize(outputs.get(24) ?? '', home!)).toBe(
+      [
+        'harness dev 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。',
+        '如需清理，请手动处理: <HOME>/.workbuddy/.mcp.json',
+        'exit=0',
+      ].join('\n'),
+    );
   });
 });
 
