@@ -184,7 +184,7 @@
 
 ## 7. C6 统一恢复、保留上限与收尾
 
-- [ ] 7.1 备份扫描与 ID
+- [x] 7.1 备份扫描与 ID
   - Files: `src/backups/scan.ts`、`test/backups-scan.test.ts`
   - Steps: 先写测试，覆盖“列出全部备份”：已知 Agent 的全局视图与当前项目视图、`harness.lock` 与适配描述给出的投影文件、注册表的卸载与更新备份；改动前格式的备份；ID 为 `<类型>:<目标>:<时间戳>`，只认完全匹配命名、时间戳可解析的条目 → 实现
   - Verify: `npm test -- backups-scan`
