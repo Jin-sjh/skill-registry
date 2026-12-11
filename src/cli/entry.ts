@@ -238,6 +238,15 @@ async function installCommand(s: Session, flags: string[]): Promise<Outcome> {
   return { data: r, render: () => renderInstall(r) };
 }
 
+// 孤立版本：store orphans、list --orphans、store prune（旧名）共用。只读。
+function orphansOutcome(s: Session, renamed: boolean): Outcome {
+  const orphans = s.client().registry.orphans();
+  return {
+    data: renamed ? { orphans, renamedTo: 'store orphans' } : { orphans },
+    render: () => renderOrphans(orphans, renamed),
+  };
+}
+
 function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
   const name = firstPositional(flags);
   switch (command) {
@@ -291,6 +300,7 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
     case 'remove':
       return subscription(s, command, name, flags);
     case 'list': {
+      if (flags.includes('--orphans')) return orphansOutcome(s, false);
       const r = s.client().scene.effective();
       return { data: r, render: () => renderList(s.agent.name, r) };
     }
@@ -304,10 +314,9 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       return { data: r, render: () => renderDoctor(r) };
     }
     case 'store': {
-      if (flags[0] !== 'prune') return usage('用法: skills store prune [--dry-run]');
-      const dryRun = flags.includes('--dry-run');
-      const orphans = s.client().registry.orphans();
-      return { data: { orphans, dryRun }, render: () => renderOrphans(orphans, dryRun) };
+      // store prune 是旧名：输出相同并多一行改名提示；任何参数都不会删除
+      if (flags[0] !== 'orphans' && flags[0] !== 'prune') return usage('用法: skills store orphans');
+      return orphansOutcome(s, flags[0] === 'prune');
     }
     case 'harness':
       return harnessCommand(s, flags[0], flags.slice(1));

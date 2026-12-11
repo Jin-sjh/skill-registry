@@ -123,7 +123,8 @@ describe('--json：每个命令', () => {
     const c = createClient({ agent: 'codex', home, projectRoot: cwd, env: {} });
     expect(json(['list']).body.data).toEqual(JSON.parse(JSON.stringify(c.scene.effective())));
     expect(json(['why', 'alpha']).body.data).toEqual(JSON.parse(JSON.stringify(c.scene.why('alpha'))));
-    expect(json(['store', 'prune']).body.data).toEqual({ orphans: c.registry.orphans(), dryRun: false });
+    expect(json(['store', 'orphans']).body.data).toEqual({ orphans: c.registry.orphans() });
+    expect(json(['store', 'prune']).body.data).toEqual({ orphans: c.registry.orphans(), renamedTo: 'store orphans' });
     expect(json(['mcp', 'list']).body.data).toEqual(c.mcp.list());
   });
 

@@ -47,7 +47,7 @@ export function renderHelp(agents: string[]): void {
   log('  list                   显示 global/project/effective 三组');
   log('  why <name>             解释技能来源与依赖');
   log('  doctor                 扫描未声明的 depends_on');
-  log('  store prune [--dry-run] 预览当前配置未引用版本');
+  log('  store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）');
   log('  harness ...            环境预设切换（harness list 查看子命令）');
   log('  mcp ...                MCP 定义库管理（mcp list 查看子命令）');
 }

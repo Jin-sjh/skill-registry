@@ -204,37 +204,6 @@ export function whySkill(ctx: AgentContext, name: string, opts: { withSource?: b
     }));
 }
 
-// ---- 孤立版本（store prune 的预览）----
-
-export interface Orphan {
-  name: string;
-  version: string;
-  path: string;
-}
-
-// 只统计全部全局场景与（有项目配置时）全部项目场景引用到的版本；不删除任何文件。
-export function findOrphans(ctx: AgentContext): Orphan[] {
-  const cfg = readConfig(ctx);
-  const skills = registrySkills(ctx, cfg);
-  const referenced = new Set<string>();
-  for (const scene of Object.values(cfg.scenes)) {
-    resolveContext(scene.global, [], cfg.mode, skills).globalSkills.forEach((s) => referenced.add(`${s.name}@${s.version}`));
-  }
-  const root = ctx.projectRoot;
-  if (root && hasProjectConfig(root)) {
-    const projectCfg = loadProjectConfig(root);
-    for (const scene of Object.values(projectCfg.scenes)) {
-      resolveContext([], scene.project, cfg.mode, skills).projectSkills.forEach((s) =>
-        referenced.add(`${s.name}@${s.version}`),
-      );
-    }
-  }
-  const registry = registryDirOf(ctx, cfg);
-  return skills
-    .filter((s) => !referenced.has(`${s.name}@${s.version}`))
-    .map((o) => ({ name: o.name, version: o.version, path: join(registry, o.name, o.version) }));
-}
-
 // ---- doctor（依赖扫描）----
 
 export function runDoctor(ctx: AgentContext): DoctorFinding[] {

@@ -32,6 +32,7 @@ export type { AgentSource, StartupResolution } from '../agents/resolve.js';
 export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
 export type { BootstrapResult, ImportResult } from '../service/registry.js';
+export type { Orphan } from '../service/orphans.js';
 export type {
   InstallOptions,
   InstallProblem,

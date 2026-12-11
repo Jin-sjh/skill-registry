@@ -136,7 +136,7 @@
 
 ## 5. C4 list、why 与孤立版本
 
-- [ ] 5.1 孤立版本只读：`store orphans`、`list --orphans`、`store prune` 别名
+- [x] 5.1 孤立版本只读：`store orphans`、`list --orphans`、`store prune` 别名
   - Files: `src/service/inventory.ts`、`src/sdk/client.ts`（`registry.orphans`）、`src/cli/entry.ts`、`src/cli/render/registry.ts`、`test/inventory-orphans.test.ts`、`test/static-guards.test.ts`、`out/02-store-prune-preview.txt`
   - Steps: 先写测试，覆盖“孤立版本只读”“store prune 作为别名保留”“桌面端的查询接口保持不变”（`storePrune`）：按 3.3 的全部 Agent 计算；显示占用空间；静态守卫确认 `store`、`list --orphans` 的调用链不含任何删除函数 → 实现 → 重新冻结第 02 条
   - Verify: `npm test -- inventory-orphans static-guards api-characterization`

@@ -1,3 +1,6 @@
-发现 1 个未被当前全局/项目配置引用的版本：
-待移除（安全起见请使用明确清理流程） C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.0.0
+发现 1 个不被任何场景选中的版本（只列出，不删除）：
+  demo-alpha@1.0.0  75 B  C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.0.0
+已检查共用注册表的全部 Agent 与当前项目；其他项目的 .skills.toml 无法检查。
+如需移除某个版本: skills uninstall <名>@<版本>
+`store prune` 已改名为 `store orphans`，从不删除。
 exit=0

@@ -135,7 +135,6 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
 
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
-    [2, '02-store-prune-preview.txt'],
     [5, '05-list.txt'],
     [8, '08-why-alpha.txt'],
     [9, '09-doctor.txt'],
@@ -148,7 +147,10 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   });
 
   // 无参帮助随 C2 起加入新命令（install 等）；旧基线的每一行仍须按原顺序出现，HELP_CHANGED 里的行除外。
-  const HELP_CHANGED: string[] = ['  init [--project]       预览/吸入技能到全局 registry'];
+  const HELP_CHANGED: string[] = [
+    '  init [--project]       预览/吸入技能到全局 registry',
+    '  store prune [--dry-run] 预览当前配置未引用版本',
+  ];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');
     const old = normalize(fixture('30-help-noargs.txt'), BASE_HOME).split('\n').filter((l) => !HELP_CHANGED.includes(l));

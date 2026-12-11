@@ -85,14 +85,21 @@ export function renderDoctor(findings: DoctorFinding[]): void {
   log('（best-effort 静态扫描，动态调用可能漏检，请人工 review）');
 }
 
-export function renderOrphans(orphans: Orphan[], dryRun: boolean): void {
+function sizeText(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// renamed：经旧名 store prune 调用时多一行改名提示。
+export function renderOrphans(orphans: Orphan[], renamed: boolean): void {
   if (!orphans.length) {
-    log('✓ 当前配置可见范围内无孤立版本。');
-    return;
+    log('✓ 没有孤立版本（已检查共用注册表的全部 Agent 与当前项目）。');
+  } else {
+    log(`发现 ${orphans.length} 个不被任何场景选中的版本（只列出，不删除）：`);
+    for (const o of orphans) log(`  ${o.name}@${o.version}  ${sizeText(o.bytes)}  ${o.path}`);
+    log('已检查共用注册表的全部 Agent 与当前项目；其他项目的 .skills.toml 无法检查。');
+    log('如需移除某个版本: skills uninstall <名>@<版本>');
   }
-  log(`发现 ${orphans.length} 个未被当前全局/项目配置引用的版本：`);
-  for (const orphan of orphans) {
-    if (dryRun) log(`[dry-run] 将移除 ${orphan.path}`);
-    else log(`待移除（安全起见请使用明确清理流程） ${orphan.path}`);
-  }
+  if (renamed) log('`store prune` 已改名为 `store orphans`，从不删除。');
 }
