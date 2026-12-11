@@ -16,6 +16,7 @@
 | 1.4 | `npx vitest run test/fixtures-selftest.test.ts`；`npm test` | 22 通过；全量 39 个文件 355 通过、2 跳过 | `test/_zip.ts` 手写 ZIP 结构（本地头、中央目录、UTF-8 标志、unix 外部属性），可写出解压库不会产生的条目：6 个正常夹具与 13 个恶意夹具（绝对路径两种、盘符相对、`..` 正反斜杠、符号链接条目、`:`、保留名三种、以点或空格结尾、大小写重名），另有条目数超限、声明大小造假的压缩炸弹、总量超限三个可调参数的生成函数。`test/_http.ts` 只监听 127.0.0.1 随机端口，提供内容、404、不回应、无长度的分块大响应体四种路由，并记录请求路径 |
 | 2.1 | 对空实现运行 `npx vitest run test/registry-hash.test.ts`；实现后重跑；`npm run build`；`npm test` | 空实现时 6 条全部失败；实现后 6 通过；构建通过；全量 40 个文件 361 通过、2 跳过 | `src/registry/hash.ts`：`walkTree` 与 `hashTree` 共用排除规则（跳过 `.git` 目录，链接只记录不进入）。每个文件依次写入相对路径、NUL、长度、NUL、内容。含链接时返回 `{ ok: false, links }`，不计算哈希。junction 用例在本机真实创建 |
 | 2.2 | 改代码前运行 `npx vitest run test/registry.test.ts`；改后 `npx vitest run test/registry.test.ts test/resolver.test.ts`；`npm run build`；`npm test` | 改前新用例失败（列出了 `.backups@x`、`.tmp-install-1-1@demo`、`demo@.hidden`）；改后 13 通过；构建通过；全量 40 个文件 362 通过、2 跳过 | `listSkills` 跳过点开头的技能目录与版本目录。`planMigrate` 与 `migrateLegacyRegistries` 扫描的是视图与旧专属注册表，不在本任务范围，未改 |
+| 2.3 | 对空实现运行 `npx vitest run test/registry-sources.test.ts`；实现后重跑；并发用例单独连跑 3 次；`npm run build`；`npm test` | 空实现时 13 条全部失败；实现后 13 通过；并发用例 3 次都通过；构建通过；全量 41 个文件 375 通过、2 跳过 | `src/registry/sources.ts`：`readSources`、`updateSources`（锁内重读、合并、临时文件加改名）、单条记录的序列化与解析（供备份里的 `source.toml` 用）。新错误码 `REGISTRY_INDEX_CORRUPT`，以及设计里没有列出的 `REGISTRY_INDEX_LOCKED`（等锁超时）。未知 `schema` 与缺字段也按损坏处理。`lock.ts` 的转义函数 `q` 改为导出，行为不变。并发用例用两个真实子进程各写 15 条。已知限制：两个进程同时接管同一把残留锁时，理论上可能互相删掉对方刚建的锁；只在锁残留超过 10 分钟且恰好并发时出现，未处理 |
 
 ### C0 检查点（2026-12-11）
 

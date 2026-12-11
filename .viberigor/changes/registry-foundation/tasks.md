@@ -35,7 +35,7 @@
   - Files: `src/registry.ts`、`test/registry.test.ts`
   - Steps: 先写测试：注册表下有 `.backups/x/1.0.0/SKILL.md`、`.tmp-install-1-1/…`、`demo/.hidden/SKILL.md` 时都不出现在 `listSkills` 与解析结果 → 实现
   - Verify: `npm test -- registry resolver`
-- [ ] 2.3 来源索引与写锁
+- [x] 2.3 来源索引与写锁
   - Files: `src/registry/sources.ts`、`src/sdk/errors.ts`（新错误码 `REGISTRY_INDEX_CORRUPT`）、`test/registry-sources.test.ts`
   - Steps: 先写测试：读写 schema 1 的往返；字符串含引号与反斜杠时正确转义；损坏时抛 `REGISTRY_INDEX_CORRUPT`；写入为临时文件加改名；`O_EXCL` 锁等待 5 秒后超时报错且不写；超过 10 分钟的锁被接管；两个子进程并发各写一条后两条都在 → 实现
   - Verify: `npm test -- registry-sources`

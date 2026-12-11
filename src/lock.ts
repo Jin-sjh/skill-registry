@@ -11,7 +11,7 @@ import type { HarnessLock, LockEntry, Mode, Scope } from './types.js';
 import { SdkError } from './sdk/errors.js';
 
 // TOML 基本字符串转义：反斜杠、双引号与控制字符（Windows 路径含反斜杠）。
-function q(value: string): string {
+export function q(value: string): string {
   const escapes: Record<string, string> = { '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
   const body = value.replace(/[\\"\u0000-\u001f\u007f]/g, (c) =>
     escapes[c] ?? '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
