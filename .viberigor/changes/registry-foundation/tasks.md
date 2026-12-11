@@ -59,7 +59,7 @@
   - Steps: 把 1.2 的 I-003 断言改为 backup-restore 规格“harness 恢复回到投影前的配置”的三个场景 → 修复：其余字段取本次值；同一 harness 连续投影保留最早备份；本次无备份时清空；切换 harness 时重新记录 → 重新冻结第 24 条并在 verification.md 写明差异与原因
   - Verify: `npm test -- harness harness-lock-merge harness-text-branches api-harness-characterization`；`capture.sh` 比对只有第 24 条不同
   - Depends on: 1.2
-- [ ] 2.8 `harness.lock` 增加 `mcp_digest` 与 `model_digest`
+- [x] 2.8 `harness.lock` 增加 `mcp_digest` 与 `model_digest`
   - Files: `src/harness.ts`、`src/lock.ts`、`test/harness-digest.test.ts`、`test/lock.test.ts`
   - Steps: 先写测试：投影后锁里有两个摘要；受管条目顺序不同摘要相同；旧锁（无摘要）可读；`schema` 仍为 `"1"`；提供从目标文件重算摘要的函数供 C5 使用 → 实现
   - Verify: `npm test -- harness-digest lock harness`；`capture.sh` 比对结果同 2.7

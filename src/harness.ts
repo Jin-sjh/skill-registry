@@ -15,9 +15,10 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { readHarnessLock, writeHarnessLock } from './lock.js';
-import type { AgentProfile } from './adapters/schema.js';
+import type { AgentProfile, ModelConfig } from './adapters/schema.js';
 import type { HarnessLock, MCPDefinition } from './types.js';
 
 export interface ProjectResult {
@@ -94,6 +95,52 @@ function toMcpServerEntry(def: MCPDefinition): Record<string, unknown> {
   return entry;
 }
 
+// ---- 投影摘要（registry-foundation D13）----
+// 投影时把“本工具写进目标文件的内容”的摘要记进 harness.lock；健康检查从目标文件重算同样的摘要来判断是否被外部改动。
+// 比较的是文件与上次写入的内容，不是文件与当前定义，所以“定义改了但还没重新投影”不会被当成外部改动。
+
+// 键按字典序排列后序列化，使摘要与键的顺序、文件排版无关。
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+const sha256 = (text: string): string => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
+
+// 受管 MCP 条目的摘要：只看 managed 列出的条目，按名称排序；缺失的条目记为 null。
+export function mcpDigestOf(servers: Record<string, unknown>, managed: readonly string[]): string {
+  const names = [...managed].sort();
+  return sha256(canonical(names.map((n) => [n, servers[n] ?? null])));
+}
+
+// 模型字段的摘要：只看本工具写入的字段。形状不支持时返回 undefined。
+export function modelDigestOf(content: Record<string, any>, mc: ModelConfig, model: string): string | undefined {
+  if (mc.shape === 'codebuddy-models') {
+    const models = Array.isArray(content.models) ? content.models : [];
+    const entry = models.find((m: any) => m && m.id === model) ?? null;
+    return sha256(canonical({ availableModels: content.availableModels ?? null, entry }));
+  }
+  if (mc.shape === 'claude-settings') return sha256(canonical({ value: content[mc.field ?? 'model'] ?? null }));
+  return undefined;
+}
+
+// 从目标文件重算。文件不存在或无法解析时返回 undefined。
+export function currentMcpDigest(file: string, managed: readonly string[]): string | undefined {
+  const json = readJson(file);
+  if (!json) return undefined;
+  const servers = json.mcpServers;
+  return mcpDigestOf(servers && typeof servers === 'object' && !Array.isArray(servers) ? servers : {}, managed);
+}
+
+export function currentModelDigest(file: string, mc: ModelConfig, model: string): string | undefined {
+  const json = readJson(file);
+  return json ? modelDigestOf(json, mc, model) : undefined;
+}
+
 // 备份路径的规则（I-003，方案 A）：
 // - 本次投影没有产生备份（目标文件原本不存在）→ 清空，避免之后用过时的备份覆盖当前文件；
 // - 同一 harness、同一目标文件连续投影 → 保留最早的备份，restore 回到第一次投影之前的内容；
@@ -126,9 +173,11 @@ function mergeLock(
     mcpFile: prev?.mcpFile,
     mcpBackup: same ? prev?.mcpBackup : undefined,
     managedMcp: prev?.managedMcp ?? [],
+    mcpDigest: prev?.mcpDigest,
     modelFile: prev?.modelFile,
     modelBackup: same ? prev?.modelBackup : undefined,
     model: prev?.model,
+    modelDigest: prev?.modelDigest,
   };
   if (side === 'mcp') {
     return {
@@ -136,6 +185,7 @@ function mergeLock(
       mcpFile: patch.mcpFile,
       mcpBackup: nextBackup(same, prev?.mcpFile, prev?.mcpBackup, patch.mcpFile, patch.mcpBackup),
       managedMcp: patch.managedMcp ?? [],
+      mcpDigest: patch.mcpDigest,
     };
   }
   return {
@@ -143,6 +193,7 @@ function mergeLock(
     modelFile: patch.modelFile,
     modelBackup: nextBackup(same, prev?.modelFile, prev?.modelBackup, patch.modelFile, patch.modelBackup),
     model: patch.model,
+    modelDigest: patch.modelDigest,
   };
 }
 
@@ -204,6 +255,7 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
   }
 
   if (!dryRun) {
+    let mcpDigest: string | undefined;
     if (defs.length || existsSync(target)) {
       const bak = backupFile(target, dryRun);
       if (bak) {
@@ -212,15 +264,15 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
       }
       writeJsonAtomic(target, { ...existing, mcpServers: servers });
       result.actions.push(`已写入 ${defs.length} 个 MCP server -> ${target}`);
+      mcpDigest = mcpDigestOf(servers, defs.map((d) => d.name));
     } else {
       result.actions.push('启用的 MCP 列表为空且目标不存在，跳过写入');
     }
-    const nextLock = mergeLock(prevLock, {
-      harness: name,
-      mcpFile: target,
-      mcpBackup: result.backup,
-      managedMcp: defs.map((d) => d.name),
-    }, 'mcp');
+    const nextLock = mergeLock(
+      prevLock,
+      { harness: name, mcpFile: target, mcpBackup: result.backup, managedMcp: defs.map((d) => d.name), mcpDigest },
+      'mcp',
+    );
     writeHarnessLock(nextLock, lockPath);
   }
 
@@ -265,13 +317,15 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
     result.actions.push(`已备份 ${target} -> ${bak}`);
   }
 
+  let written: Record<string, any> | undefined;
   if (mc.shape === 'codebuddy-models') {
     const models = Array.isArray(existing.models) ? existing.models : [];
     if (!models.some((m: any) => m && m.id === model)) models.push({ id: model, name: model });
     if (dryRun) {
       result.actions.push(`[dry-run] 将写入模型 ${model} 并收窄 availableModels -> ${target}`);
     } else {
-      writeJsonAtomic(target, { ...existing, models, availableModels: [model] });
+      written = { ...existing, models, availableModels: [model] };
+      writeJsonAtomic(target, written);
       result.actions.push(`已写入模型 ${model}（availableModels 收窄为 [${model}]）-> ${target}`);
     }
   } else if (mc.shape === 'claude-settings') {
@@ -279,7 +333,8 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
     if (dryRun) {
       result.actions.push(`[dry-run] 将设置 ${target} 的 ${field} = ${model}`);
     } else {
-      writeJsonAtomic(target, { ...existing, [field]: model });
+      written = { ...existing, [field]: model };
+      writeJsonAtomic(target, written);
       result.actions.push(`已设置 ${target} 的 ${field} = ${model}`);
     }
   } else {
@@ -288,12 +343,17 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
   }
 
   if (!dryRun) {
-    const nextLock = mergeLock(prevLock, {
-      harness: name,
-      modelFile: target,
-      modelBackup: result.backup,
-      model,
-    }, 'model');
+    const nextLock = mergeLock(
+      prevLock,
+      {
+        harness: name,
+        modelFile: target,
+        modelBackup: result.backup,
+        model,
+        modelDigest: written ? modelDigestOf(written, mc, model) : undefined,
+      },
+      'model',
+    );
     writeHarnessLock(nextLock, lockPath);
   }
 

@@ -85,9 +85,11 @@ export function readHarnessLock(path: string): HarnessLock | undefined {
       mcpFile: parsed.mcp_file ? String(parsed.mcp_file) : undefined,
       mcpBackup: parsed.mcp_backup ? String(parsed.mcp_backup) : undefined,
       managedMcp: stringList(parsed.managed_mcp),
+      mcpDigest: parsed.mcp_digest ? String(parsed.mcp_digest) : undefined,
       modelFile: parsed.model_file ? String(parsed.model_file) : undefined,
       modelBackup: parsed.model_backup ? String(parsed.model_backup) : undefined,
       model: parsed.model ? String(parsed.model) : undefined,
+      modelDigest: parsed.model_digest ? String(parsed.model_digest) : undefined,
     };
   } catch (e) {
     const reason = e instanceof Error ? e.message.split('\n')[0] : String(e);
@@ -108,9 +110,11 @@ export function writeHarnessLock(lock: HarnessLock, path: string): void {
   if (lock.mcpFile) lines.push(`mcp_file = ${q(lock.mcpFile)}`);
   if (lock.mcpBackup) lines.push(`mcp_backup = ${q(lock.mcpBackup)}`);
   if (lock.managedMcp.length) lines.push(`managed_mcp = [${lock.managedMcp.map(q).join(', ')}]`);
+  if (lock.mcpDigest) lines.push(`mcp_digest = ${q(lock.mcpDigest)}`);
   if (lock.modelFile) lines.push(`model_file = ${q(lock.modelFile)}`);
   if (lock.modelBackup) lines.push(`model_backup = ${q(lock.modelBackup)}`);
   if (lock.model) lines.push(`model = ${q(lock.model)}`);
+  if (lock.modelDigest) lines.push(`model_digest = ${q(lock.modelDigest)}`);
   lines.push('');
   mkdirSync(dirname(path), { recursive: true });
   const tempPath = `${path}.tmp.${process.pid}`;
