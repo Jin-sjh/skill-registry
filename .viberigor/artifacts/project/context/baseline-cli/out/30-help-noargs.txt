@@ -16,7 +16,7 @@
   list [--scene <名>] [--orphans] [--effective]  注册表里的技能：来源、场景、在各 Agent 的状态（--agent 只看一个 Agent）
                          --effective 显示当前 Agent 的 global/project/effective 三组
   why <name>             技能的版本与来源、订阅它的场景、在各 Agent 的状态、依赖关系
-  doctor                 扫描未声明的 depends_on
+  doctor                 健康检查：配置、注册表、视图、检出投影、未声明的 depends_on（只报告）
   store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）
   harness ...            环境预设切换（harness list 查看子命令）
   mcp ...                MCP 定义库管理（mcp list 查看子命令）

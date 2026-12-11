@@ -160,12 +160,12 @@
 
 ## 6. C5 健康检查
 
-- [ ] 6.1 `doctor.check()` 的检查项
+- [x] 6.1 `doctor.check()` 的检查项
   - Files: `src/service/health.ts`、`src/sdk/client.ts`（`doctor.check`）、`test/health-check.test.ts`
   - Steps: 先写测试，覆盖“配置与目录检查”“视图检查”“检出投影被外部改动”“依赖扫描保持不变”：解析失败的项报错后其余检查继续；`dangling`、`copy-stale` 取自 `links.status()`；全视图扫描的三类条目；用 2.8 的摘要判断外部改动，只改定义未投影不报，旧锁报“无法判断”；版本目录名与 frontmatter 不一致 → 实现；`doctor.run()` 不变
   - Verify: `npm test -- health-check api-characterization`
   - Depends on: 2.8, 2.2
-- [ ] 6.2 命令行 `doctor` 改用健康检查
+- [x] 6.2 命令行 `doctor` 改用健康检查
   - Files: `src/cli/entry.ts`、`src/cli/render/health.ts`、`test/health-check.test.ts`、`out/09-doctor.txt`
   - Steps: 先写测试：逐项输出 `✓`、`⚠️`、`❌`；“默认只报告”的前后快照相同；`--json` → 实现 → 重新冻结第 09 条
   - Verify: `npm test -- health-check cli-json`

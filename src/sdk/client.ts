@@ -52,6 +52,8 @@ import {
 } from '../service/registry.js';
 import type { BootstrapResult, EffectiveResult, ImportResult, SkillOverview, WhyHit } from '../service/registry.js';
 import { findOrphans } from '../service/orphans.js';
+import { checkHealth } from '../service/health.js';
+import type { HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
 import type { InventoryOptions, InventoryResult, WhyResult } from '../service/inventory.js';
 import type { Orphan } from '../service/orphans.js';
@@ -278,9 +280,12 @@ export interface Client {
     remove(name: string): RemoveDefinitionResult;
   };
 
-  /** @experimental 将升级为健康检查。 */
+  /** @experimental */
   doctor: {
+    /** 依赖扫描：正文里提到、却没有在 depends_on 声明的技能。桌面端的 doctor 接口用它，结构不变。 */
     run(): DoctorFinding[];
+    /** 健康检查：配置、注册表、视图、检出投影与依赖扫描。只读，不抛出解析错误。 */
+    check(): HealthReport;
   };
 }
 
@@ -395,6 +400,7 @@ export function clientFor(ctx: AgentContext): Client {
     },
     doctor: {
       run: () => runDoctor(ctx),
+      check: () => checkHealth(ctx),
     },
   };
 }

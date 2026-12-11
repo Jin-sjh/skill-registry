@@ -14,11 +14,11 @@ import type { Client } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
+import { renderHealth } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
 import {
   renderBootstrap,
-  renderDoctor,
   renderImport,
   renderInitMoved,
   renderInventory,
@@ -326,8 +326,8 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       return { data: r, render: () => renderWhy(r) };
     }
     case 'doctor': {
-      const r = s.client().doctor.run();
-      return { data: r, render: () => renderDoctor(r) };
+      const r = s.client().doctor.check();
+      return { data: r, render: () => renderHealth(r) };
     }
     case 'store': {
       // store prune 是旧名：输出相同并多一行改名提示；任何参数都不会删除

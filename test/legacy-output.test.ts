@@ -140,7 +140,6 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
     [5, '05-list.txt'],
-    [9, '09-doctor.txt'],
     [17, '17-harness-restore.txt'],
     [26, '26-list-project.txt'],
     [29, '29-list-final.txt'],
@@ -155,6 +154,7 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     '  store prune [--dry-run] 预览当前配置未引用版本',
     '  list                   显示 global/project/effective 三组',
     '  why <name>             解释技能来源与依赖',
+    '  doctor                 扫描未声明的 depends_on',
   ];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');

@@ -5,7 +5,6 @@ import { err, log } from './io.js';
 type ImportResult = ReturnType<Client['registry']['import']>;
 type BootstrapResult = ReturnType<Client['registry']['init']>;
 type EffectiveResult = ReturnType<Client['scene']['effective']>;
-type DoctorFinding = ReturnType<Client['doctor']['run']>[number];
 type Orphan = ReturnType<Client['registry']['orphans']>[number];
 
 export function renderBootstrap(result: BootstrapResult): void {
@@ -93,18 +92,6 @@ export function renderWhy(result: WhyResult): void {
     'not-linked': `已订阅，视图中为 ${result.viewState}`,
   }[result.reason!];
   log(`在当前 Agent（${result.agent}）未生效: ${why}`);
-}
-
-export function renderDoctor(findings: DoctorFinding[]): void {
-  if (!findings.length) {
-    log('✓ 未检测到未声明的跨技能引用。');
-    return;
-  }
-  log(`发现 ${findings.length} 个技能可能缺少 depends_on 声明：`);
-  for (const finding of findings) {
-    log(`  ${finding.skill}@${finding.version} 建议声明: ${finding.suggested.join(', ')}`);
-  }
-  log('（best-effort 静态扫描，动态调用可能漏检，请人工 review）');
 }
 
 function sizeText(bytes: number): string {
