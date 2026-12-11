@@ -27,7 +27,7 @@
 
 ## 2. C1 底座：哈希、来源索引、事务、解压与锁修复
 
-- [ ] 2.1 稳定的树哈希 `hashTree`
+- [x] 2.1 稳定的树哈希 `hashTree`
   - Files: `src/registry/hash.ts`、`test/registry-hash.test.ts`
   - Steps: 先写测试：创建顺序不同的两目录哈希相同；文件改名后哈希改变；`.git/` 被跳过；含符号链接或 junction 时返回这些条目、不计算；前缀 `tree:sha256:` 加 64 位十六进制 → 实现
   - Verify: `npm test -- registry-hash`

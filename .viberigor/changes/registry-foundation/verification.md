@@ -14,6 +14,7 @@
 | 1.2 | `npx vitest run test/harness-lock-merge.test.ts test/render-restore-output.test.ts`；`npm test` | 6 通过；全量 38 个文件 333 通过、2 跳过 | 确认的现状（I-003）：目标文件删除后再投影，锁仍指向第一次的 MCP 备份，`harness restore` 用它覆盖当前文件；同一 harness 连续投影时锁保留第一次投影前的备份（即方案 A 的语义，修复后保持）；切换到另一个 harness 后，锁里的 `harness` 与 `model` 仍是旧值，而目标文件写入的是新 harness 的模型；锁里没有写入 `scene` 字段。确认的现状（I-001）：`harness restore`、`sync --restore`、`init --apply` 的逐条输出都多出下标与数组 |
 | 1.3 | `npm install fflate@~0.8.4 --save --ignore-scripts`；`npm ls --omit=dev`；`npm run build`；读取 `node_modules/fflate/package.json` | 运行时依赖只有 `fflate@0.8.4` 与 `smol-toml@1.8.0`；构建通过；许可证 MIT、无 `dependencies` | `package.json` 写为 `~0.8.4`（锁定次版本），`package-lock.json` 只增加 fflate 一项；规则第 44 行改为“只有 `smol-toml` 与 `fflate`”。`npm install` 报告的 audit 告警来自既有开发依赖，与本次无关。`architecture.md` 第 12 行与 `overview.md` 的依赖描述留到阶段 7 更新 |
 | 1.4 | `npx vitest run test/fixtures-selftest.test.ts`；`npm test` | 22 通过；全量 39 个文件 355 通过、2 跳过 | `test/_zip.ts` 手写 ZIP 结构（本地头、中央目录、UTF-8 标志、unix 外部属性），可写出解压库不会产生的条目：6 个正常夹具与 13 个恶意夹具（绝对路径两种、盘符相对、`..` 正反斜杠、符号链接条目、`:`、保留名三种、以点或空格结尾、大小写重名），另有条目数超限、声明大小造假的压缩炸弹、总量超限三个可调参数的生成函数。`test/_http.ts` 只监听 127.0.0.1 随机端口，提供内容、404、不回应、无长度的分块大响应体四种路由，并记录请求路径 |
+| 2.1 | 对空实现运行 `npx vitest run test/registry-hash.test.ts`；实现后重跑；`npm run build`；`npm test` | 空实现时 6 条全部失败；实现后 6 通过；构建通过；全量 40 个文件 361 通过、2 跳过 | `src/registry/hash.ts`：`walkTree` 与 `hashTree` 共用排除规则（跳过 `.git` 目录，链接只记录不进入）。每个文件依次写入相对路径、NUL、长度、NUL、内容。含链接时返回 `{ ok: false, links }`，不计算哈希。junction 用例在本机真实创建 |
 
 ### C0 检查点（2026-12-11）
 
