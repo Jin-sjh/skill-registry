@@ -88,7 +88,7 @@
   - Steps: 先写测试：对 `allAdapters` 中配置存在、按其 `share_registry` 解析出的注册表与当前相同的 Agent，给出各自的配置、全部场景的解析结果与全局视图；`share_registry = false` 的 Agent 不计入；当前项目的 `.skills.toml` 一并计入；Agent 名别名与大小写归一化 → 实现。供 3.4、5.1、5.2、5.3 共用
   - Verify: `npm test -- shared-agents`
   - Depends on: 2.2
-- [ ] 3.4 `uninstall`
+- [x] 3.4 `uninstall`
   - Files: `src/service/lifecycle.ts`、`src/sdk/client.ts`（`registry.uninstall`）、`src/cli/entry.ts`、`src/cli/render/lifecycle.ts`、`test/lifecycle-uninstall.test.ts`
   - Steps: 先写测试，覆盖“卸载必须点名版本”“卸载前检查全部 Agent 的订阅”“卸载时清理指向该版本的链接”“卸载前备份”：以 `SkillMeta.dir` 定位；同一 `名@版本` 多目录时不执行；被另一个 Agent 订阅时拒绝、`--force` 执行；先 `backupView` 再只删链接；副本不动并报告；版本目录改名移入 `.backups/uninstall/<名>@<版本>.<时间戳>/content/`，来源记录写同级 `source.toml`；改名失败同 2.6 → 实现；无参帮助加入 `uninstall`
   - Verify: `npm test -- lifecycle-uninstall link-backup link-status`

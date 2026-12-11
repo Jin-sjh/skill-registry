@@ -1,8 +1,12 @@
 // 技能生命周期（registry-foundation design D1、D5）：install / import / uninstall / update。
 // 本文件只经 AgentContext 取路径；来源路径由入口解析为绝对路径后传入。默认只预览，apply 才写入。
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, isAbsolute } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { backupView } from '../linking/backup.js';
+import { realFs } from '../linking/fs-ops.js';
+import type { FsOps } from '../linking/fs-ops.js';
+import { q } from '../lock.js';
 import { copyLocalSource } from '../registry/fetch/local.js';
 import { extractZip } from '../registry/fetch/zip.js';
 import {
@@ -14,9 +18,11 @@ import {
   stagingDir,
 } from '../registry/txn.js';
 import type { Candidate, InstallPlan } from '../registry/txn.js';
+import { readSources, serializeSourceRecord, updateSources } from '../registry/sources.js';
 import type { SourceKind } from '../registry/sources.js';
 import type { AgentContext } from '../sdk/context.js';
 import { registryDirOf } from './context.js';
+import { sharedAgents } from './shared-agents.js';
 
 export interface InstallOptions {
   source: string; // 本地目录或 ZIP 文件的绝对路径
@@ -149,4 +155,204 @@ export function installSkills(ctx: AgentContext, opts: InstallOptions): InstallR
   } finally {
     cleanup();
   }
+}
+
+// ---- uninstall（design D7）----
+
+export interface UninstallOptions {
+  target: string; // <名> 或 <名>@<版本>
+  apply: boolean;
+  force?: boolean; // 被订阅时仍然执行
+  now?: Date;
+}
+
+export interface UninstallSubscriber {
+  agent?: string; // 全局场景所属的 Agent；项目场景没有
+  scope: 'global' | 'project';
+  scene: string;
+  configFile: string;
+  implicit: boolean; // 场景的订阅列表为空、宽松模式下选中全部技能
+}
+
+export interface UninstallViewEntry {
+  agent: string;
+  scope: 'global' | 'project';
+  viewDir: string;
+  path: string;
+}
+
+interface UninstallPlan {
+  name: string;
+  version: string;
+  dir: string; // 注册表扫描得到的实际目录
+  registry: string;
+  backup: string; // 卸载备份目录（预览时是按当前时间算出的位置）
+  hasSource: boolean;
+  subscribers: UninstallSubscriber[];
+  links: UninstallViewEntry[]; // 指向该版本目录的视图链接，执行时删除
+  copies: UninstallViewEntry[]; // 视图里的同名副本，不动
+}
+
+export type UninstallResult =
+  | { status: 'not-found'; name: string; version?: string; versions: string[]; registry: string }
+  | { status: 'need-version'; name: string; versions: string[] }
+  | { status: 'ambiguous'; name: string; version: string; dirs: string[] }
+  | (UninstallPlan & { status: 'preview' })
+  | (UninstallPlan & { status: 'subscribed' })
+  | (UninstallPlan & { status: 'ok'; viewBackups: string[]; warnings: string[] })
+  | (UninstallPlan & { status: 'failed'; code: 'busy' | 'io'; message: string });
+
+function realOrUndefined(p: string): string | undefined {
+  try {
+    return realpathSync(p);
+  } catch {
+    return undefined;
+  }
+}
+
+// 视图里的同名条目与该版本目录的关系：link（整目录链接，或目录内全是指向该版本的链接）、copy（含标记文件的真实目录）。
+function viewEntryKind(entry: string, versionDir: string, marker: string): 'link' | 'copy' | undefined {
+  let st;
+  try {
+    st = lstatSync(entry);
+  } catch {
+    return undefined;
+  }
+  const real = realOrUndefined(versionDir) ?? versionDir;
+  if (st.isSymbolicLink()) return realOrUndefined(entry) === real ? 'link' : undefined;
+  if (!st.isDirectory()) return undefined;
+  const children = readdirSync(entry);
+  const linked = children.filter((c) => lstatSync(join(entry, c)).isSymbolicLink());
+  if (children.length > 0 && linked.length === children.length) {
+    const inside = linked.every((c) => {
+      const t = realOrUndefined(join(entry, c));
+      return t !== undefined && (t === real || t.startsWith(real + sep));
+    });
+    return inside ? 'link' : undefined;
+  }
+  return existsSync(join(entry, marker)) ? 'copy' : undefined;
+}
+
+// 目录为空时删除，返回是否删除了
+function removeIfEmpty(dir: string): boolean {
+  if (!existsSync(dir) || readdirSync(dir).length > 0) return false;
+  rmSync(dir, { recursive: true });
+  return true;
+}
+
+export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: { fs?: FsOps } = {}): UninstallResult {
+  const fs = deps.fs ?? realFs;
+  const now = opts.now ?? new Date();
+  const at = opts.target.lastIndexOf('@');
+  const name = at > 0 ? opts.target.slice(0, at) : opts.target;
+  const wanted = at > 0 ? opts.target.slice(at + 1) : undefined;
+
+  const shared = sharedAgents(ctx);
+  const registry = shared.registry;
+  const all = shared.skills.filter((s) => s.name === name);
+  const versions = [...new Set(all.map((s) => s.version))];
+  const matches = wanted === undefined ? all : all.filter((s) => s.version === wanted);
+  if (matches.length === 0) return { status: 'not-found', name, version: wanted, versions, registry };
+  if (wanted === undefined && versions.length > 1) return { status: 'need-version', name, versions };
+  const version = matches[0].version;
+  if (matches.length > 1) return { status: 'ambiguous', name, version, dirs: matches.map((s) => s.dir) };
+  const dir = matches[0].dir;
+
+  const selects = (skills: Array<{ name: string; version: string }>): boolean =>
+    skills.some((s) => s.name === name && s.version === version);
+  const subscribers: UninstallSubscriber[] = [];
+  const links: UninstallViewEntry[] = [];
+  const copies: UninstallViewEntry[] = [];
+  const seenViews = new Set<string>();
+  for (const agent of shared.agents) {
+    for (const scene of agent.scenes) {
+      if (!selects(scene.skills)) continue;
+      subscribers.push({
+        agent: agent.name,
+        scope: 'global',
+        scene: scene.scene,
+        configFile: agent.configFile,
+        implicit: scene.subscriptions.length === 0,
+      });
+    }
+    const views: Array<['global' | 'project', string | undefined]> = [
+      ['global', agent.viewDir],
+      ['project', agent.projectViewDir],
+    ];
+    for (const [scope, viewDir] of views) {
+      if (!viewDir || seenViews.has(viewDir)) continue;
+      seenViews.add(viewDir);
+      const path = join(viewDir, name);
+      const kind = viewEntryKind(path, dir, agent.marker);
+      if (kind) (kind === 'link' ? links : copies).push({ agent: agent.name, scope, viewDir, path });
+    }
+  }
+  for (const scene of shared.project?.scenes ?? []) {
+    if (!selects(scene.skills)) continue;
+    subscribers.push({
+      scope: 'project',
+      scene: scene.scene,
+      configFile: shared.project!.configFile,
+      implicit: scene.subscriptions.length === 0,
+    });
+  }
+
+  const record = readSources(registry).find((r) => r.name === name && r.version === version);
+  const stamp = now.toISOString().replace(/[:.]/g, '-');
+  const backupRoot = join(registry, '.backups', 'uninstall');
+  const backup = join(backupRoot, `${name}@${version}.${stamp}`);
+  const plan: UninstallPlan = { name, version, dir, registry, backup, hasSource: Boolean(record), subscribers, links, copies };
+  if (!opts.apply) return { ...plan, status: 'preview' };
+  if (subscribers.length > 0 && !opts.force) return { ...plan, status: 'subscribed' };
+
+  // 1. 版本目录改名移入备份（同卷改名，不复制）。失败时撤掉刚建的备份目录，其余都还没动。
+  const content = join(backup, 'content');
+  const undoBackupDirs = (): void => {
+    rmSync(backup, { recursive: true, force: true });
+    if (removeIfEmpty(backupRoot)) removeIfEmpty(dirname(backupRoot));
+  };
+  try {
+    mkdirSync(backup, { recursive: true });
+    fs.rename(dir, content);
+  } catch (e) {
+    undoBackupDirs();
+    const code = (e as NodeJS.ErrnoException).code;
+    const message = e instanceof Error ? e.message : String(e);
+    if (code === 'EPERM' || code === 'EBUSY') {
+      return { ...plan, status: 'failed', code: 'busy', message: `目录被占用，无法移动 ${dir}。请关闭占用它的程序后重试。（${message}）` };
+    }
+    return { ...plan, status: 'failed', code: 'io', message };
+  }
+
+  // 2. 备份的元数据与来源记录；索引里删掉这一条。失败时把目录移回。
+  try {
+    const rel = relative(registry, dir).split(sep).join('/');
+    writeFileSync(
+      join(backup, 'backup.toml'),
+      ['schema = "1"', `name = ${q(name)}`, `version = ${q(version)}`, `dir = ${q(rel)}`, `created_at = ${q(now.toISOString())}`, ''].join('\n'),
+    );
+    if (record) {
+      writeFileSync(join(backup, 'source.toml'), serializeSourceRecord(record));
+      updateSources(registry, (current) => current.filter((r) => !(r.name === name && r.version === version)));
+    }
+  } catch (e) {
+    fs.rename(content, dir);
+    undoBackupDirs();
+    return { ...plan, status: 'failed', code: 'io', message: e instanceof Error ? e.message : String(e) };
+  }
+
+  // 3. 视图：先备份含链接的视图，再只删链接本身。这一步出错不回滚（版本已在备份里，可用 restore 取回），记为警告。
+  const viewBackups: string[] = [];
+  const warnings: string[] = [];
+  for (const viewDir of new Set(links.map((l) => l.viewDir))) {
+    try {
+      const bak = backupView(viewDir);
+      if (bak) viewBackups.push(bak);
+      for (const l of links.filter((x) => x.viewDir === viewDir)) fs.rm(l.path);
+    } catch (e) {
+      warnings.push(`视图 ${viewDir} 里的链接未能清理: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  removeIfEmpty(dirname(dir));
+  return { ...plan, status: 'ok', viewBackups, warnings };
 }

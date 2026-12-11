@@ -82,3 +82,65 @@ export function renderInstall(result: InstallResult): void {
       if (result.installed.length > 0) log('订阅到场景后才会出现在 Agent 的视图里: skills add <名>');
   }
 }
+
+type UninstallResult = ReturnType<Client['registry']['uninstall']>;
+type UninstallPlan = Extract<UninstallResult, { status: 'preview' }>;
+
+function subscriberLine(s: UninstallPlan['subscribers'][number]): string {
+  const where = s.scope === 'global' ? `${s.agent} 的全局场景 ${s.scene}` : `当前项目的场景 ${s.scene}`;
+  return `  ${where}（${s.configFile}）${s.implicit ? '  [订阅列表为空，宽松模式下选中全部技能]' : ''}`;
+}
+
+export function renderUninstall(result: UninstallResult): void {
+  switch (result.status) {
+    case 'not-found':
+      err(`注册表里没有 ${result.name}${result.version ? `@${result.version}` : ''}（${result.registry}）。`);
+      if (result.versions.length > 0) err(`已有版本: ${result.versions.join(', ')}`);
+      return;
+    case 'need-version':
+      log(`${result.name} 有多个版本，未执行。请点名版本: skills uninstall ${result.name}@<版本>`);
+      result.versions.forEach((v) => log(`  ${result.name}@${v}`));
+      return;
+    case 'ambiguous':
+      err(`${result.name}@${result.version} 对应多个目录，未执行。请先手动整理：`);
+      result.dirs.forEach((d) => err(`  ${d}`));
+      return;
+    case 'subscribed':
+      err(`${result.name}@${result.version} 仍被订阅，未卸载：`);
+      result.subscribers.forEach((s) => err(subscriberLine(s)));
+      err('确认要卸载请加 --force；或先取消订阅: skills remove <名> [--scene <场景>]');
+      return;
+    case 'failed':
+      err(`卸载失败，注册表与视图未改动: ${result.message}`);
+      return;
+    case 'preview':
+      log(`将卸载 ${result.name}@${result.version}`);
+      log(`  目录: ${result.dir}`);
+      log(`  备份到: ${result.backup}`);
+      log('订阅它的场景:');
+      if (result.subscribers.length === 0) log('  (无)');
+      result.subscribers.forEach((s) => log(subscriberLine(s)));
+      log('指向它的视图链接（执行时先备份视图，再只删除链接本身）:');
+      if (result.links.length === 0) log('  (无)');
+      result.links.forEach((l) => log(`  ${l.path}`));
+      if (result.copies.length > 0) {
+        log('视图里的同名副本（不会改动）:');
+        result.copies.forEach((c) => log(`  ${c.path}`));
+      }
+      log('注意: 其他项目的 .skills.toml 无法检查。');
+      if (result.subscribers.length > 0) log('仍被订阅：执行时需加 --force。');
+      log('预览模式（未改动）。确认无误后执行 --apply。');
+      return;
+    case 'ok':
+      log(`已卸载 ${result.name}@${result.version}`);
+      log(`  备份: ${result.backup}`);
+      result.links.forEach((l) => log(`  已删除视图链接 ${l.path}`));
+      result.viewBackups.forEach((b) => log(`  视图备份: ${b}`));
+      result.copies.forEach((c) => log(`  视图里的副本未改动: ${c.path}`));
+      result.warnings.forEach((w) => log(`  ⚠️ ${w}`));
+      if (result.subscribers.length > 0) {
+        log('  以下场景仍订阅着它，下次 sync 会报告找不到:');
+        result.subscribers.forEach((s) => log(`  ${subscriberLine(s)}`));
+      }
+  }
+}

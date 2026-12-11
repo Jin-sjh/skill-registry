@@ -15,6 +15,7 @@ import { hasProjectConfig, readConfig, registryDirOf } from './context.js';
 
 export interface SharedScene {
   scene: string;
+  subscriptions: string[]; // 配置里写的订阅列表（为空且宽松模式时选中全部技能）
   skills: ResolvedSkill[]; // 该场景会选中的版本
 }
 
@@ -24,6 +25,7 @@ export interface SharedAgent {
   configFile: string;
   config: SkillsConfig;
   viewDir: string; // 全局视图
+  marker: string; // 受管技能的标记文件名
   projectViewDir?: string; // 有项目根时：该 Agent 在当前项目里的视图
   scenes: SharedScene[]; // 全部全局场景
 }
@@ -49,22 +51,32 @@ export function sharedAgents(ctx: AgentContext): SharedView {
   const same = (a: string, b: string): boolean =>
     ctx.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
 
-  const agent = (name: string, current: boolean, configFile: string, config: SkillsConfig, viewDir: string, viewName: string): SharedAgent => ({
+  const agent = (
+    name: string,
+    current: boolean,
+    configFile: string,
+    config: SkillsConfig,
+    viewDir: string,
+    viewName: string,
+    marker: string,
+  ): SharedAgent => ({
     name,
     current,
     configFile,
     config,
     viewDir,
+    marker,
     projectViewDir: root ? projectViewDir(root, viewName) : undefined,
     scenes: Object.entries(config.scenes).map(([scene, s]) => ({
       scene,
+      subscriptions: s.global,
       skills: resolveContext(s.global, [], config.mode, skills).globalSkills,
     })),
   });
 
   // 当前 Agent 总是计入（没有配置时按默认配置）；ctx.adapter.name 已是规范名
   const agents: SharedAgent[] = [
-    agent(ctx.adapter.name, true, ctx.paths.configFile, cfg, ctx.paths.viewDir, ctx.paths.projectViewName),
+    agent(ctx.adapter.name, true, ctx.paths.configFile, cfg, ctx.paths.viewDir, ctx.paths.projectViewName, ctx.paths.skillMarker),
   ];
   const seen = new Set([ctx.paths.configFile]);
   for (const adapter of allAdapters(ctx.home)) {
@@ -79,7 +91,7 @@ export function sharedAgents(ctx: AgentContext): SharedView {
       other,
     );
     if (!same(otherRegistry, registry)) continue;
-    agents.push(agent(adapter.name, false, configFile, other, profile.viewDir, profile.projectViewName));
+    agents.push(agent(adapter.name, false, configFile, other, profile.viewDir, profile.projectViewName, profile.skillMarker));
   }
 
   let project: SharedProject | undefined;
@@ -90,6 +102,7 @@ export function sharedAgents(ctx: AgentContext): SharedView {
       configFile: projectConfigPath(root),
       scenes: Object.entries(projectCfg.scenes).map(([scene, s]) => ({
         scene,
+        subscriptions: s.project,
         skills: resolveContext([], s.project, cfg.mode, skills).projectSkills,
       })),
     };
