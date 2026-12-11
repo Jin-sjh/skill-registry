@@ -64,7 +64,7 @@
   - Steps: 先写测试：投影后锁里有两个摘要；受管条目顺序不同摘要相同；旧锁（无摘要）可读；`schema` 仍为 `"1"`；提供从目标文件重算摘要的函数供 C5 使用 → 实现
   - Verify: `npm test -- harness-digest lock harness`；`capture.sh` 比对结果同 2.7
   - Depends on: 2.7
-- [ ] 2.9 C1 检查点核对
+- [x] 2.9 C1 检查点核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 跑全量验证与两组基线比对，记录结果与第 24 条的重新冻结；提交并停下确认
   - Verify: `npm run build`、`npm test` 全部通过；`diff -r` 只有第 24 条不同

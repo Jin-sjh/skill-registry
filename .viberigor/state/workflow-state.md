@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 4，C0（tasks 1.1–1.4）完成，待用户确认后进入 C1（S6-20）。
+- 当前阶段与步骤：registry-foundation 阶段 4，C1（tasks 2.1–2.9）完成，待用户确认后进入 C2（S6-21）。
 - 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
-- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`（阶段 3 提交）；C0 最后一个任务提交 `7fef623`。
-- 阻塞与所需输入：(1) 用户确认 C0 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
-- 下一动作：用户确认后进入 C1（tasks 2.1–2.9：hashTree、来源索引、ZIP 解压、安装事务、mergeLock 修复与摘要字段）。
+- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；C1 最后一个代码提交 `2d0ebe1`。
+- 阻塞与所需输入：(1) 用户确认 C1 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
+- 下一动作：用户确认后进入 C2（tasks 3.1–3.5：`install` 的本地与 ZIP 来源、`import` 与只做引导的 `init`、共用注册表的 Agent 汇总、`uninstall`）。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -309,3 +309,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-19（registry-foundation 阶段 3，规格与任务）：用户确认 design v2 后写增量规格：新能力 `skill-lifecycle`（20 条需求）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8），以及 `sdk-client` 的 MODIFIED（“公开表面分稳定与实验两级”加入 `backups` 分组；“现有命令行输出不变”列出本变更的例外）。tasks.md 40 个任务，按 C0–C6 分组加集成检查，每组以检查点核对收尾；格式与依赖顺序脚本核对通过。proposal.md 的“需保留的现有行为”补写哪些需求是对现状的补记；design.md 的第二个未决问题已定（每个技能版本一条来源记录），移入 D2；issues.md 新增 I-009（`getSkill` 按字符串比较版本）。待用户确认后进入阶段 4。
 
 - `2026-12-11` S6-20（registry-foundation 阶段 4，C0）：用户确认阶段 3，规格与任务提交为 `81b3a6f`（任务起点）。建立 verification.md。完成 1.1 旧输出特征测试与夹具（`9bd2102`）、1.2 I-001 与 I-003 现状复现（`663e574`；另确认切换 harness 后锁的 `harness` 与 `model` 不更新、锁里不写 `scene`）、1.3 新增 `fflate ~0.8.4` 并改规则第 44 行（`ee8a640`）、1.4 本地 HTTP 服务与 ZIP 夹具（`7fef623`）。`npm test` 355 通过、2 跳过；两组基线 `diff -r` 为空。停在 C0 检查点等待确认。
+
+- `2026-12-11` S6-21（registry-foundation 阶段 4，C1）：用户确认 C0。完成 2.1 树哈希（`0c2aa71`）、2.2 注册表扫描跳过点开头的名字（`b6142d8`）、2.3 来源索引与写锁（`b5fcd78`）、2.4 ZIP 安全解压（`6795741`）、2.5 本地来源取用（`3b966f2`）、2.6 安装事务（`f50e802`）、2.7 `mergeLock` 修复并重新冻结基线第 24 条（`0f98431`）、2.8 `harness.lock` 摘要字段（`2d0ebe1`）。`npm test` 452 通过、2 跳过；基线除第 24 条外逐字节一致。新模块尚未接入命令行。停在 C1 检查点等待确认。

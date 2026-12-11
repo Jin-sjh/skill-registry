@@ -22,6 +22,7 @@
 | 2.6 | 对空实现运行 `npx vitest run test/registry-txn.test.ts`；实现后重跑；`npm run build`；`npm test` | 空实现时 30 条失败、1 条通过；实现后 31 通过；构建通过；全量 44 个文件 439 通过、2 跳过 | `src/registry/txn.ts`：`stagingDir`、`cleanStaleStaging`、`findSkillDirs`、`inspectSkill`、`planInstall`、`commitInstall`。回滚用注入的 `FsOps` 让第 N 次改名抛错来验证，其余步骤走真实临时目录；写索引失败通过注入 `writeIndex` 验证。几处设计里没有写明的处理：`SKILL.md` 没有 frontmatter 块时拒绝（解析器本身从不抛错）；技能在来源根目录且没有 `name` 时用调用方给的名字，没有就拒绝；已装版本按 `listSkills` 的 `名@版本` 认，目录名与 frontmatter 版本不同时也能认出；同一批里重复的 `名@版本` 标为 `duplicate`；重装同一版本时替换旧的来源记录。空实现下通过的那 1 条是“预览不改注册表” |
 | 2.7 | 先把 `test/harness-lock-merge.test.ts` 改成目标行为并运行；修复后 `npx vitest run test/harness-lock-merge.test.ts test/harness.test.ts test/harness-text-branches.test.ts test/api-harness-characterization.test.ts test/legacy-output.test.ts`；`npm run build`；两个采集脚本加 `diff -r`；`npm test` | 修复前 5 条里 4 条失败（连续投影那条本来就符合方案 A）；修复后全部通过；构建通过；`out/` 只有第 24 条不同，`out-agents/` 无差异；全量 44 个文件 441 通过、2 跳过 | 第 24 条重新冻结：原来输出“已恢复 … <- ….bak”（用过时备份覆盖了刚投影的文件，并带 I-001 的下标与数组），现在输出“投影无备份记录（投影时目标文件原本不存在，未产生备份）”与“如需清理，请手动处理”两行。第 17 条不变。连带修改两处测试：`legacy-output` 的第 24 条改为断言新输出，对应夹具删除；`two-agents-isolation` 里有一条断言写的就是旧行为（锁保留首次的模型 `sonnet`），改为最近一次的 `opus`。切换 harness 时另一侧字段的处理见 design.md D9 的补充 |
 | 2.8 | 实现前运行 `npx vitest run test/harness-digest.test.ts`；实现后重跑；`npm run build`；`npm test`；两个采集脚本加 `diff -r` | 实现前 9 条失败、2 条通过（dry-run 不写锁、旧锁可读）；实现后 11 通过；构建通过；全量 45 个文件 452 通过、2 跳过；`out/` 与 `out-agents/` 均无差异 | `harness.lock` 新增可选的 `mcp_digest`、`model_digest`，`schema` 仍为 `"1"`。摘要对象是本工具写进目标文件的内容：MCP 是受管条目按名称排序后的规范化序列化（键排序，所以与键顺序、排版无关）；模型按形状取写入的字段（`codebuddy-models` 取 `availableModels` 与该模型的条目，`claude-settings` 取模型字段）。导出 `currentMcpDigest`、`currentModelDigest` 供 C5 从目标文件重算。测试覆盖：改受管条目或删文件会变；手写别的 server、重新排版、只改定义库未重新投影都不变。摘要字段的读写往返放在本测试文件里，没有另改 `lock.test.ts` |
+| 2.9 | `npm run build`；`npm test`；`capture.sh` 与 `capture-agents.sh` 重采后 `diff -r`（与 2.8 同一次运行，其后没有代码改动） | 构建通过；45 个文件 452 通过、2 跳过、0 失败；两组基线均无差异（第 24 条已在 2.7 重新冻结） | 见下方“C1 检查点” |
 
 ### C0 检查点（2026-12-11）
 
@@ -29,6 +30,15 @@
 - `npm run build` 通过；`npm test`：39 个文件，355 通过、2 跳过（跳过基数仍为 2），0 失败。改动前为 36 个文件 327 通过。
 - 基线：`capture.sh` 与 `capture-agents.sh` 重采后，与 `out/`（30 个文件）、`out-agents/`（21 个文件）`diff -r` 均为空。C0 不改业务代码，无重新冻结的条目。
 - 沙箱：新增测试全部在临时主目录下运行，覆盖四个用户目录变量；未触碰真实 Agent 目录。
+
+### C1 检查点（2026-12-11）
+
+- 任务 2.1–2.9 全部打勾。提交：`0c2aa71`（2.1）、`b6142d8`（2.2）、`b5fcd78`（2.3）、`6795741`（2.4）、`3b966f2`（2.5）、`f50e802`（2.6）、`0f98431`（2.7）、`2d0ebe1`（2.8）。
+- `npm run build` 通过；`npm test`：45 个文件，452 通过、2 跳过（基数不变），0 失败。C0 结束时为 39 个文件 355 通过。
+- 基线：`out/` 只重新冻结了第 24 条（I-003 修复，差异见任务 2.7）；其余 29 条与 `out-agents/` 21 个文件逐字节一致。
+- 新模块 `src/registry/{hash,sources,txn}.ts`、`src/registry/fetch/{zip,local}.ts` 目前没有被命令行或 SDK 引用，C2 起接入；对现有命令的行为没有影响。行为上有变化的只有 `listSkills`（跳过点开头的名字）与 harness 锁（I-003 与摘要字段）。
+- 与设计的出入，均已写入 design.md 或任务备注：切换 harness 时另一侧字段的处理（D9 补充）；新增错误码 `REGISTRY_INDEX_LOCKED`；ZIP 不支持 ZIP64、反斜杠在所有平台都当作分隔符；`SKILL.md` 没有 frontmatter 块时拒绝安装。
+- 留给后续检查点的事项：安装需要下载时是异步的，而现有 SDK 方法都是同步的，C3 接入 GitHub 来源时要决定 `registry.install` 与 `registry.update` 的同步或异步形态。
 
 ## 规格一致性
 
