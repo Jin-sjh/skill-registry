@@ -44,7 +44,7 @@
   - Steps: 先写测试：1.4 的每个恶意夹具都被拒绝，临时目录之外无新文件，失败后临时目录被清理；条目数、总量、单文件上限按实际解出字节计数；正常夹具解出内容正确 → 用 `fflate` 流式 `Unzip` 实现，写前以 `path.resolve` 核对仍在目标目录下
   - Verify: `npm test -- registry-zip`
   - Depends on: 1.4
-- [ ] 2.5 本地来源取用
+- [x] 2.5 本地来源取用
   - Files: `src/registry/fetch/local.ts`、`test/registry-local.test.ts`
   - Steps: 先写测试：复制时跳过 `.git/`；来源含符号链接或 junction 时拒绝并列出；与 `hashTree` 用同一套排除规则 → 实现
   - Verify: `npm test -- registry-local`
