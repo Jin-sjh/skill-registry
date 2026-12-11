@@ -49,7 +49,7 @@
   - Steps: 先写测试：复制时跳过 `.git/`；来源含符号链接或 junction 时拒绝并列出；与 `hashTree` 用同一套排除规则 → 实现
   - Verify: `npm test -- registry-local`
   - Depends on: 2.1
-- [ ] 2.6 安装事务与残留清理
+- [x] 2.6 安装事务与残留清理
   - Files: `src/registry/txn.ts`、`test/registry-txn.test.ts`
   - Steps: 先写测试：在临时目录中找技能（找到 `SKILL.md` 后不再向下）；名字与版本校验（D5 第 3 步）；同名同版本哈希相同跳过、不同拒绝；以 `FsOps` 注入“第 N 步抛错”验证回滚后注册表与索引与命令前相同；`rename` 抛 `EPERM`、`EBUSY` 时整体中止、不复制；只清理早于 1 小时的 `.tmp-install-<pid>-<seq>`；预览模式的临时目录由参数注入（缺省 `os.tmpdir()`），预览前后注册表快照相同 → 实现
   - Verify: `npm test -- registry-txn`
