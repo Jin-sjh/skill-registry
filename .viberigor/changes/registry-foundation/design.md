@@ -233,6 +233,14 @@ installed_at = "2026-12-11T…Z"
 - `why <名>`：注册表里的版本与来源；订阅它的场景（全部 Agent 的全局场景与当前项目）；生效的 Agent 与链接状态；它的依赖与依赖它的技能。找不到时区分“注册表没有”“注册表有、没有场景订阅”“订阅了、但当前 Agent 的视图里不是 `link`/`copy`”。显示来源配置的真实路径，一并解决 I-008（用户 2026-12-11 确认）。
 - `doctor`：命令行改为调用 `doctor.check()`，逐项输出 `✓`/`⚠️`/`❌`；`--fix` 见 D12。
 - `store orphans`：按全部共享注册表的 Agent 计算；`store prune` 作为别名，输出相同，并多一行“`store prune` 已改名为 `store orphans`，从不删除”。
+- 实现时补充（C4，任务 5.1–5.3）：
+  - 孤立版本的计算在 `src/service/orphans.ts`，不在 `inventory.ts`：静态守卫按文件检查整条 import 链不含删除或改名函数，而 `list`、`why` 要读的来源索引模块里有删除锁文件的调用。
+  - `list` 与 `why` 的“在哪些 Agent 生效”：只看检测到、且与当前 Agent 共用注册表的 Agent；用各自的上下文调用服务层的链接状态查询，没有各建一个 client。`why` 总是包含当前 Agent。
+  - `list --agent <名>` 点名时不要求该 Agent 已检测到；只有命令行上写的 `--agent` 才作为过滤，环境变量 `SKILLS_AGENT` 只决定当前 Agent。
+  - `list` 每行的“场景”只含当前 Agent 的全局场景与当前项目的场景；别的 Agent 的订阅在 `why` 里看。
+  - `why` 的未生效原因比规格多一种：有场景订阅、但不在当前 Agent 的激活场景里（只被别的 Agent 或非激活场景订阅）。
+  - `why` 把视图里的 `copy-stale` 算作未生效（规格只把 `link` 与 `copy` 算生效），输出“已订阅，视图中为 copy-stale”。
+  - `--json` 的数据结构变化：`list` 由解析结果改为清单（旧结构在 `list --effective`）；`why` 由命中数组改为对象；`store` 去掉 `dryRun`，孤立版本每项多 `bytes`。SDK 的 `scene.effective`、`scene.why` 与桌面端 IPC 不变。
 
 ### D12 健康检查项与 `--fix`
 

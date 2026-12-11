@@ -151,7 +151,7 @@
   - Steps: 先写测试，覆盖“why 说明技能的来源与去向”“why 区分找不到的原因”：来源配置显示真实路径；订阅场景覆盖全部 Agent 与当前项目；依赖与被依赖；三种找不到的情况 → 实现；SDK 的 `scene.why` 与 IPC `why` 不变 → 重新冻结第 08 条
   - Verify: `npm test -- inventory-why api-characterization`
   - Depends on: 3.3
-- [ ] 5.4 C4 检查点核对
+- [x] 5.4 C4 检查点核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 全量验证与基线比对，逐条写明重新冻结的差异与原因；桌面端特征测试不修改即通过；提交并停下确认
   - Verify: `npm test` 全部通过；`diff -r` 只有已列出的差异

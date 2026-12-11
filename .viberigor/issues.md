@@ -91,7 +91,7 @@
 
 ## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
 
-- 状态：纳入 registry-foundation（2026-12-11 用户确认：重做后的 `why` 显示来源配置的真实路径，随该变更关闭）
+- 状态：纳入 registry-foundation（2026-12-11 用户确认：重做后的 `why` 显示来源配置的真实路径，随该变更关闭；已在该变更的 C4 实现，提交 `aa0d0c4`，待随变更交付关闭）
 - 严重程度：低
 - 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
 - 位置：`src/cli/render/registry.ts` 的 `renderWhy` 固定输出 `(未知)`（agent-adapter-sdk 起）；SDK 的 `scene.why` 与 `--json` 已带真实来源。改造前是 `src/index.ts` 的 `cmdWhy` 调用 `resolveContext` 时没有传来源配置
