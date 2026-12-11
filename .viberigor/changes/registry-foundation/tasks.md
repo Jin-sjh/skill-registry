@@ -189,7 +189,7 @@
   - Steps: 先写测试，覆盖“列出全部备份”：已知 Agent 的全局视图与当前项目视图、`harness.lock` 与适配描述给出的投影文件、注册表的卸载与更新备份；改动前格式的备份；ID 为 `<类型>:<目标>:<时间戳>`，只认完全匹配命名、时间戳可解析的条目 → 实现
   - Verify: `npm test -- backups-scan`
   - Depends on: 3.4, 4.5
-- [ ] 7.2 统一的 `restore`
+- [x] 7.2 统一的 `restore`
   - Files: `src/backups/restore.ts`、`src/service/backups.ts`、`src/sdk/client.ts`（`backups.list`、`backups.restore`）、`src/cli/entry.ts`、`src/cli/render/backups.ts`、`test/backups-restore.test.ts`
   - Steps: 先写测试，覆盖“恢复前预览”“恢复视图与投影”“恢复技能备份”：序号与 ID 都可用、预览零写入且总是显示 ID、不存在的编号是业务失败；视图走 `restoreView`；恢复前先备份当前内容；卸载恢复后 `hashSkillDir` 与卸载前相同、来源记录恢复、原位置已存在时拒绝；更新备份先备份当前版本再换入；`sync --restore`、`harness restore` 与新入口结果一致 → 实现；`backups` 分组标注实验性；无参帮助加入 `restore`
   - Verify: `npm test -- backups-restore link-backup harness sdk-exports-smoke`

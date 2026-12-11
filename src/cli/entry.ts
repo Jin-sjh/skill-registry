@@ -14,6 +14,7 @@ import type { Client } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
+import { renderBackupList, renderRestore } from './render/backups.js';
 import { renderHealth, renderHealthFix } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
@@ -324,6 +325,14 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       if (!name) return usage('用法: skills why <name>');
       const r = s.client().registry.why(name);
       return { data: r, render: () => renderWhy(r) };
+    }
+    case 'restore': {
+      if (!name) {
+        const list = s.client().backups.list();
+        return { data: { status: 'list', backups: list }, render: () => renderBackupList(list) };
+      }
+      const r = s.client().backups.restore(name, { apply: flags.includes('--apply') });
+      return { data: r, render: () => renderRestore(r) };
     }
     case 'doctor': {
       if (flags.includes('--fix')) {

@@ -41,7 +41,7 @@ describe('createClient：分组与稳定性标注', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'sdk', 'client.ts'), 'utf8').replace(/\r\n/g, '\n');
     const marker = (group: string) => new RegExp(`/\\*\\*([^*]|\\*(?!/))*\\*/\\n  ${group}: \\{`).exec(src)?.[0] ?? '';
     for (const g of ['agent', 'sync', 'settings']) expect(marker(g), g).toContain('稳定');
-    for (const g of ['scene', 'registry', 'harness', 'mcp', 'doctor']) expect(marker(g), g).toContain('@experimental');
+    for (const g of ['scene', 'registry', 'harness', 'mcp', 'backups', 'doctor']) expect(marker(g), g).toContain('@experimental');
   });
 
   it('client 只暴露约定的分组', () => {
@@ -49,7 +49,7 @@ describe('createClient：分组与稳定性标注', () => {
     mkdirSync(home);
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(Object.keys(c).sort()).toEqual(
-      ['agent', 'context', 'doctor', 'harness', 'links', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
+      ['agent', 'backups', 'context', 'doctor', 'harness', 'links', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
     );
   });
 

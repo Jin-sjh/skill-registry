@@ -33,6 +33,8 @@ export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
 export type { BootstrapResult, ImportResult } from '../service/registry.js';
 export type { Orphan } from '../service/orphans.js';
+export type { BackupListEntry, RestoreResult } from '../service/backups.js';
+export type { BackupEntry, BackupKind } from '../backups/scan.js';
 export type { HealthFixEntry, HealthFixResult, HealthItem, HealthLevel, HealthReport } from '../service/health.js';
 export type {
   InventoryAgentState,

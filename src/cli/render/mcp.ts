@@ -47,6 +47,7 @@ export function renderHelp(agents: string[]): void {
   log('  list [--scene <名>] [--orphans] [--effective]  注册表里的技能：来源、场景、在各 Agent 的状态（--agent 只看一个 Agent）');
   log('                         --effective 显示当前 Agent 的 global/project/effective 三组');
   log('  why <name>             技能的版本与来源、订阅它的场景、在各 Agent 的状态、依赖关系');
+  log('  restore [<序号或 ID>] [--apply]  列出备份；给出序号或 ID 时预览恢复，--apply 执行（先备份当前内容）');
   log('  doctor [--fix]         健康检查：配置、注册表、视图、检出投影、未声明的 depends_on（默认只报告）');
   log('                         --fix 先备份视图，再重建悬空链接、重新复制过期副本；不删除，不改配置与注册表');
   log('  store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）');

@@ -305,7 +305,7 @@ function viewEntryKind(entry: string, versionDir: string, marker: string): 'link
 }
 
 // 目录为空时删除，返回是否删除了
-function removeIfEmpty(dir: string): boolean {
+export function removeIfEmpty(dir: string): boolean {
   if (!existsSync(dir) || readdirSync(dir).length > 0) return false;
   rmSync(dir, { recursive: true });
   return true;
@@ -465,7 +465,7 @@ export type UpdateResult =
 
 const groupKey = (r: SourceRecord): string => JSON.stringify([r.kind, r.location, r.ref ?? null, r.subpath]);
 
-function writeBackupMeta(backup: string, registry: string, name: string, version: string, dir: string, now: Date): void {
+export function writeBackupMeta(backup: string, registry: string, name: string, version: string, dir: string, now: Date): void {
   const rel = relative(registry, dir).split(sep).join('/');
   writeFileSync(
     join(backup, 'backup.toml'),
@@ -473,7 +473,7 @@ function writeBackupMeta(backup: string, registry: string, name: string, version
   );
 }
 
-function ioFailure(e: unknown, what: string): { code: 'busy' | 'io'; message: string } {
+export function ioFailure(e: unknown, what: string): { code: 'busy' | 'io'; message: string } {
   const code = (e as NodeJS.ErrnoException).code;
   const message = e instanceof Error ? e.message : String(e);
   if (code === 'EPERM' || code === 'EBUSY') {

@@ -52,6 +52,8 @@ import {
 } from '../service/registry.js';
 import type { BootstrapResult, EffectiveResult, ImportResult, SkillOverview, WhyHit } from '../service/registry.js';
 import { findOrphans } from '../service/orphans.js';
+import { listBackups, restoreBackup } from '../service/backups.js';
+import type { BackupListEntry, RestoreResult } from '../service/backups.js';
 import { checkHealth, fixHealth } from '../service/health.js';
 import type { HealthFixResult, HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
@@ -280,6 +282,14 @@ export interface Client {
     remove(name: string): RemoveDefinitionResult;
   };
 
+  /** @experimental 统一的备份列出与恢复：视图、MCP 与模型投影、技能卸载与更新。 */
+  backups: {
+    /** 全部备份，从新到旧，带当次序号与稳定 ID。只读。 */
+    list(): BackupListEntry[];
+    /** 按序号或 ID 恢复。默认只预览；apply 时先备份当前内容再恢复。 */
+    restore(ref: string, opts: { apply: boolean }): RestoreResult;
+  };
+
   /** @experimental */
   doctor: {
     /** 依赖扫描：正文里提到、却没有在 depends_on 声明的技能。桌面端的 doctor 接口用它，结构不变。 */
@@ -399,6 +409,10 @@ export function clientFor(ctx: AgentContext): Client {
       list: () => listDefinitions(ctx),
       add: (def) => addDefinition(ctx, def),
       remove: (name) => removeDefinition(ctx, name),
+    },
+    backups: {
+      list: () => listBackups(ctx),
+      restore: (ref, o) => restoreBackup(ctx, ref, { apply: o.apply }),
     },
     doctor: {
       run: () => runDoctor(ctx),

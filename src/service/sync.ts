@@ -59,7 +59,7 @@ function viewLogs(
 
 // 恢复时按当前策略重建链接：copy → 复制；symlink → symlink、复制；auto → 适配描述的顺序。
 // 配置无法读取时按默认 symlink（恢复本身不依赖配置，改动前配置损坏也能恢复）。
-function relinkOrder(ctx: AgentContext): LinkKind[] {
+export function relinkOrder(ctx: AgentContext): LinkKind[] {
   let link: LinkMode = 'symlink';
   try {
     link = readConfig(ctx).link;
