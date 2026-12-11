@@ -69,11 +69,11 @@
   - Files: `src/index.ts`、`src/electron/api.ts`
   - Verify: 上述 grep 结果为空；`npm run build`；`npm test`。
   - Depends on: 4.2
-- [ ] 5.2 桌面端手工走查（由用户在本机执行）：场景切换、订阅增删、`sync`、`harnessUse`（dry-run 与实际运行）、`harnessRestore`、`mcpAdd`、`mcpRemove`，结果与重构前一致。
+- [ ] 5.2 （未完成，随任务关闭：见 verification.md 的“关闭”一节）桌面端手工走查（由用户在本机执行）：场景切换、订阅增删、`sync`、`harnessUse`（dry-run 与实际运行）、`harnessRestore`、`mcpAdd`、`mcpRemove`，结果与重构前一致。
   - Files: `.viberigor/changes/extract-shared-service/verification.md`
   - Verify: 用户确认结果，记入 verification.md。
   - Depends on: 5.1
-- [ ] 5.3 写 `verification.md`：验收条件 1–5 逐条对应的证据（构建输出、测试结果、基线 diff、grep 结果、走查记录）。
+- [ ] 5.3 （未完成，随任务关闭：见 verification.md 的“关闭”一节）写 `verification.md`：验收条件 1–5 逐条对应的证据（构建输出、测试结果、基线 diff、grep 结果、走查记录）。
   - Files: `.viberigor/changes/extract-shared-service/verification.md`
   - Verify: 五条验收条件都有证据，未覆盖的范围写明。
   - Depends on: 5.2

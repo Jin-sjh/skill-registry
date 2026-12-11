@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 6（四个变更）。其中 agent-adapter-sdk 已完成并归档到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）。段 6 其余三个变更 `registry-foundation`、`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）仍暂停在检查点 C5，它的目标已被 agent-adapter-sdk 的服务层与 SDK 覆盖，是否关闭待用户决定。
+- 活跃执行段：段 6（四个变更）。其中 agent-adapter-sdk 已完成并归档到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）。段 6 其余三个变更 `registry-foundation`、`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3（抽取共享服务层）已由用户决定关闭，归档到 `.viberigor/changes/archive/2026-12-11-extract-shared-service/`。
 - 分支：main
 - 当前阶段与步骤：agent-adapter-sdk 的阶段 1 至 7 全部完成（S6-1 至 S6-14）。
 - 当前需求及其目录：无进行中的需求。
 - 本任务起点提交与最近一次提交：agent-adapter-sdk 起点 `cb074fb`，代码最后提交 `78658e9`，规格同步 `555c7df`，归档提交见 S6-14。
 - 阻塞与所需输入：(1) `rules/project.md` 两条过时规则的修订待用户审核（见 S6-14）；(2) 本地 `main` 上的记录与归档提交未推送；(3) 范围外问题 I-001 至 I-008 的去向（I-008 已暂缓）。
-- 下一动作：由用户决定：(1) 审核项目规则修订；(2) 是否推送本地记录与归档提交；(3) 下一个任务（`registry-foundation` 为下一个依赖 agent-adapter-sdk 的变更）；(4) 段 3 `extract-shared-service` 是否关闭。
+- 下一动作：由用户决定：(1) 审核项目规则修订；(2) 是否推送本地记录与归档提交；(3) 下一个任务（`registry-foundation` 为下一个依赖 agent-adapter-sdk 的变更）。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -147,7 +147,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - 关联需求或任务编号、需求目录：`.viberigor/changes/extract-shared-service/`
 - 任务等级（L0–L4）：L3（proposal.md 中给出依据）
 - 开始时间：2026-12-08T02:50:00Z
-- 结束时间：
+- 结束时间：2026-12-11（用户决定关闭，被 agent-adapter-sdk 取代）
 
 ### 步骤表
 
@@ -174,6 +174,7 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-08T09:10:02Z` 任务段 3 阶段 4 检查点 C5（进行中）：验收条件 1–4 有证据（见 verification.md）。新增 IPC 层走查：evidence/walkthrough-ipc.mjs 在临时 HOME 中对重构前（ecac092 构建）与当前构建各跑 29 步 dispatch 并做文件快照，两份输出逐字节一致。界面走查（任务 5.2）待用户在本机完成，之后勾选 5.2、5.3 并提交。
 - `2026-12-09T01:40:12Z` 任务段 3 检查点 C5（暂停）：桌面端走查发现 preload 以 ESM 输出导致 window.api 未定义（I-004），已单独提交 d9f6049 修复；又发现桌面端不识别 Agent（I-005，范围外）。沙箱走查脚本 evidence/launch-sandbox.mjs 已就绪。用户决定先做 Agent 识别，5.2、5.3 保持未勾选，待 Agent 识别任务后用沙箱完成 5b。
 - 过程记录：第一次运行 `api-harness-characterization` 时，一个依赖“当前目录项目根”的用例把 `.skills.toml`、`.skills.lock`、`.workbuddy/` 写进了仓库根目录。已删除这些文件，并移除该用例。以后特征测试不得依赖 `findProjectRoot()` 的回退。
+- `2026-12-11` S3-关闭：用户决定关闭本任务，5.2（桌面端走查）与 5.3 不再完成。原因：目标已被 agent-adapter-sdk（PR #2 已合并）覆盖并超出，C1 至 C4 的服务层是它的起点；替代证据为其桌面端 IPC 特征测试、Electron 启动探针 9/9 与界面重做的沙箱走查。关闭说明写入 verification.md 的“关闭”一节，`knowledge.md` 为“无”并指向 agent-adapter-sdk 的经验记录；需求目录归档到 `.viberigor/changes/archive/2026-12-11-extract-shared-service/`（未完成任务 2 个，带警告归档）；`launch-sandbox.mjs` 的用法路径与 `.viberigor/README.md` 的“进行中的任务”一行同步更新。执行段关闭。
 
 ## 执行段 4
 

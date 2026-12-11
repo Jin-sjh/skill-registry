@@ -54,7 +54,7 @@
 | C2 | 1ab6ffe | 订阅增删：`src/service/subscriptions.ts` |
 | C3 | 4bd43e5 | harness 切换与恢复：`src/service/harness.ts` |
 | C4 | c5983d7 | MCP 定义增删：`src/service/mcp.ts` |
-| C5 | 待提交 | 清理检查（未发现需删除的业务代码），本验证记录 |
+| C5 | 未完成（任务关闭） | 清理检查（未发现需删除的业务代码），本验证记录 |
 
 ## 已知范围外问题（未修复，见 `.viberigor/issues.md`）
 
@@ -66,3 +66,14 @@
 
 - 桌面端 UI（渲染层）未自动化测试，依赖任务 5.2 的手工走查。
 - 两个依赖 symlink 权限的测试在当前 Windows 环境中跳过。
+
+## 关闭（2026-12-11）
+
+用户决定关闭本任务，不再完成 5.2、5.3。
+
+- **原因**：本任务的目标“抽取 CLI 与桌面端重复的业务流程为共享服务层”已被 agent-adapter-sdk 完整覆盖并超出（PR Jin-sjh/skill-registry#2，已合并）。那个变更在本任务 C1 至 C4 的 `src/service/` 基础上让服务层改接 `AgentContext`、补齐其余流程，并让命令行与桌面端都只经 SDK client 调用（ADR-0006）。
+- **已交付的部分**：C0 至 C4 的提交（`200ee42`、`d01d5da`、`907038d`、`1ab6ffe`、`4bd43e5`、`c5983d7`）早已在 `main` 上，是 agent-adapter-sdk 的起点；preload 修复 `d9f6049` 也已在 `main` 上。
+- **未做的部分如何被覆盖**：
+  - 5.2 桌面端走查要证明的“重构后 IPC 行为不变”，由 agent-adapter-sdk 的桌面端三组 IPC 特征测试（未修改即通过）与真实 Electron 启动探针（9/9）覆盖；之后桌面端界面重做又用沙箱走查脚本逐步比对过一次（`archive/2026-12-09-desktop-ui-redesign/`）。
+  - 5.3 的验收证据：条件 1 至 4 已在本文前面各节写明；条件 5（桌面端走查）没有单独的记录，以上一条为替代证据。
+- **范围外问题**：I-001 至 I-003 仍在 `.viberigor/issues.md`，按 agent-adapter-sdk 的提案由 `registry-foundation` 与 `scene-model` 处理。

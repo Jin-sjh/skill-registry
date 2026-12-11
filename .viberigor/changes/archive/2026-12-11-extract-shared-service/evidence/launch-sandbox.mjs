@@ -1,5 +1,5 @@
 // 在临时用户目录中启动桌面应用，用于安全走查：不会读取或修改真实的 ~/.config/skills、~/.skills-registry、~/.claude 等。
-// 用法（在仓库根目录，先 npm run build）：node .viberigor/changes/extract-shared-service/evidence/launch-sandbox.mjs
+// 用法（在仓库根目录，先 npm run build）：node .viberigor/changes/archive/2026-12-11-extract-shared-service/evidence/launch-sandbox.mjs
 // 关闭应用窗口后，临时目录会被删除。
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

@@ -24,5 +24,5 @@
 | 架构（前置阶段 2） | `artifacts/project/architecture/architecture.md` |
 | 术语表（前置阶段 2） | `artifacts/project/architecture/domain-model.md` |
 | 架构决策记录 | `artifacts/project/architecture/decisions/` |
-| 进行中的任务 | `changes/extract-shared-service/`（提案已确认，设计待做） |
+| 进行中的任务 | `changes/` 下未归档的目录；已完成或关闭的在 `changes/archive/`，当前状态以 `state/workflow-state.md` 为准 |
 | 范围外问题清单 | `issues.md`（I-001、I-002，待提交） |
