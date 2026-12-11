@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：无进行中的段。段 4（桌面端 Agent 识别）已完成并归档到 `.viberigor/changes/archive/2026-12-09-desktop-agent-detection/`。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）暂停在检查点 C5：5.2（桌面端 5b 界面走查，用户尚未给逐项结果）与 5.3 未做。另有界面重做任务（`.viberigor/changes/desktop-ui-redesign/`，由独立会话进行，I-006）。
+- 活跃执行段：段 6（四个变更）。其中 agent-adapter-sdk 已完成并归档到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）。段 6 其余三个变更 `registry-foundation`、`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3（抽取共享服务层，`.viberigor/changes/extract-shared-service/`）仍暂停在检查点 C5，它的目标已被 agent-adapter-sdk 的服务层与 SDK 覆盖，是否关闭待用户决定。
 - 分支：main
-- 当前阶段与步骤：段 4 的阶段 1 至 7 全部完成（C1 d1126d1、C2 4f2c7a4、C3 3a2542b、C4 2b08622、走查记录 937c452、C5 a73d233、阶段 5 修复 b31c4ff、规格同步 4760196），已归档；推送、PR、合并、发布未做（用户决定暂不推送）。
-- 当前需求及其目录：无（段 4 已归档）。
-- 本任务起点提交与最近一次提交：段 4 尚未开始编码；最近一次提交 fb04079。段 3 的检查点提交：C1 907038d、C2 1ab6ffe、C3 4bd43e5、C4 c5983d7，preload 修复 d9f6049
-- 阻塞与所需输入：(1) 无；(2) 段 3 的 5b 界面走查需在 Agent 识别完成后用沙箱 `evidence/launch-sandbox.mjs` 完成；(3) contents 模式复制兜底的取舍；(4) `~/.claude/skills/grilling` 是否停用；(5) 2 个 symlink 用例需在有权限环境验证；(6) 范围外问题 I-001 至 I-005 是否提交到问题跟踪系统
-- 下一动作：由用户决定：(1) 是否推送，以及范围；(2) 段 3 的 5b 逐项走查与收尾（5.3、阶段 5 至 7）；(3) knowledge.md 里 5 条预防项是否写进项目规则；(4) I-001 至 I-007 是否提交到问题跟踪。
-- 最后更新时间：2026-12-09T01:41:15Z
+- 当前阶段与步骤：agent-adapter-sdk 的阶段 1 至 7 全部完成（S6-1 至 S6-14）。
+- 当前需求及其目录：无进行中的需求。
+- 本任务起点提交与最近一次提交：agent-adapter-sdk 起点 `cb074fb`，代码最后提交 `78658e9`，规格同步 `555c7df`，归档提交见 S6-14。
+- 阻塞与所需输入：(1) `rules/project.md` 两条过时规则的修订待用户审核（见 S6-14）；(2) 本地 `main` 上的记录与归档提交未推送；(3) 范围外问题 I-001 至 I-008 的去向（I-008 已暂缓）。
+- 下一动作：由用户决定：(1) 审核项目规则修订；(2) 是否推送本地记录与归档提交；(3) 下一个任务（`registry-foundation` 为下一个依赖 agent-adapter-sdk 的变更）；(4) 段 3 `extract-shared-service` 是否关闭。
+- 最后更新时间：2026-12-11
 
 ## 安装结果
 
@@ -292,3 +292,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-12（agent-adapter-sdk 合并）：PR #2 已由用户合并（合并提交 `308ccd3`），本地 main 已快进到 `origin/main`。待办：范围外问题 I-008 的去向由用户决定；阶段 7 归档，并更新 `rules/project.md` 第 54 行与 `architecture.md` 的模块表。
 
 - `2026-12-11` S6-13：I-008 由用户决定暂缓（下一个任务的阶段 6 再问），条目的代码位置已改为当前的 `cli/render/registry.ts`。剩余：阶段 7 归档。
+
+- `2026-12-11` S6-14（agent-adapter-sdk 阶段 7，沉淀与归档）：写 `knowledge.md`（基线先行、检查点提交、静态守卫、模拟文件系统要模拟效果、交付前对照阶段 6 顺序与 PR 模板等 7 条预防项）；决策记录新增 ADR-0006（进程内 SDK 与按实例的上下文）、ADR-0007（带证据等级的适配描述，取代 ADR-0001，ADR-0001 状态改为 Superseded）、ADR-0008（可选 `auto` 链接，默认不变）；`architecture.md` 的模块表、数据流、接口契约（新增 SDK 一节与 `--json`、退出码）、文件格式、测试策略与 ADR 列表按现状更新，`domain-model.md` 的“描述符”术语改为“适配描述”。`vr-spec-archive`：产物齐全，42 个任务全部完成，三份规格已同步，需求目录移到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`。待用户审核：`rules/project.md` 第 54 行（Agent 差异的维护位置）与第 55 行（流程两处各一份）已过时，修订稿已提交审核，未写入。段 6 的 agent-adapter-sdk 部分关闭。

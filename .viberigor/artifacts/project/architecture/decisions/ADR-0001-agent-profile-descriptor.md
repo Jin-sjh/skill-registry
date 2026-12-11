@@ -1,7 +1,7 @@
 # ADR-0001: Agent 用描述符表（profile）表示
 
 ## Status
-Accepted
+Superseded by ADR-0007（2026-12-11，agent-adapter-sdk：`profiles.ts` 已删除，Agent 改由带证据等级的适配描述表示）
 
 ## Date
 2026-08-12（依据 `docs/RFC-multi-agent-extension.md` 第 4 节与第 9 条决策；代码落地于 `src/profiles.ts`）
