@@ -26,6 +26,17 @@ export function stagingDir(base: string, pid: number): string {
   return join(base, `.tmp-install-${pid}-${seq}`);
 }
 
+// 命令结束时删除本次的暂存目录：尽力而为。Windows 上杀毒软件、索引服务可能正打开其中的文件（EPERM/EBUSY），
+// 这时短暂重试；仍删不掉就留下，由下一次命令的残留清理收走，不能让清理失败盖过命令本身的结果。返回是否已删除。
+export function removeStaging(dir: string): boolean {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // 清理注册表下早于 1 小时的暂存残留；较新的可能属于另一个正在运行的进程，不动。返回被清理的名字。
 export function cleanStaleStaging(registryDir: string, nowMs: number): string[] {
   if (!existsSync(registryDir)) return [];

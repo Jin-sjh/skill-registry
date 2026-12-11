@@ -3,6 +3,7 @@
 // 安装不在其中：安装只把临时目录改名到一个尚不存在的版本目录，没有可以事先占用的目标；安装换入失败的回滚由 registry-txn 的注入测试覆盖。
 // 全部在临时目录内进行，不触碰真实用户目录。
 import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -95,4 +96,30 @@ describe.skipIf(!win)('真实占用：改名失败即中止，注册表不变', 
     fd = undefined;
     expect((await json('uninstall', 'demo', '--apply', '--force')).data.status).toBe('ok');
   });
+});
+
+// 阶段 5 审查：命令结束时删除暂存目录是尽力而为的。目录里有打开的文件时不抛错（否则会把已成功的安装报成失败），
+// 留下的目录由一小时后的残留清理收走。
+// Node 打开文件时允许共享删除，占不住删除；这里用 PowerShell 以“只共享读”打开，模拟杀毒软件等程序的占用（本机实测 rmSync 抛 EPERM）。
+describe.skipIf(!win)('暂存目录被占用时的清理', () => {
+  it('removeStaging 不抛错，返回 false；占用解除后可以删掉', async () => {
+    const { removeStaging } = await import('../src/registry/txn.js');
+    const dir = join(base, '.tmp-install-1-1');
+    mkdirSync(dir);
+    const file = join(dir, 'README.md');
+    writeFileSync(file, 'x');
+    const ps = spawn('powershell.exe', ['-NoProfile', '-Command', `$h=[System.IO.File]::Open('${file}','Open','Read','Read'); Write-Output ready; [Console]::In.ReadLine() | Out-Null; $h.Close()`]);
+    try {
+      await new Promise((r) => ps.stdout.once('data', r));
+      expect(() => rmSync(dir, { recursive: true, force: true })).toThrow(); // 前提：确实占住了
+      let result: boolean | undefined;
+      expect(() => (result = removeStaging(dir))).not.toThrow();
+      expect(result).toBe(false);
+    } finally {
+      ps.stdin.end('\n');
+      await new Promise((r) => ps.on('exit', r));
+    }
+    expect(removeStaging(dir)).toBe(true);
+    expect(existsSync(dir)).toBe(false);
+  }, 30_000);
 });

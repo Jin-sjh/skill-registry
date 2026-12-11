@@ -1,6 +1,6 @@
 // registry-foundation C3 任务 4.4、4.5：update 的检查与执行（规格 skill-lifecycle“检查更新”“执行更新”，design D6）。
 // GitHub 来源的下载指向本机的测试服务，不访问外网。
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -277,5 +277,21 @@ describe('执行更新', () => {
     const r = await updateSkills(ctx, { name: 'demo', apply: true }, { fs: failing });
     expect(r).toMatchObject({ status: 'failed', code: 'busy' });
     expect(snapshot(home)).toEqual(before);
+  });
+});
+
+// 阶段 5 审查：新版本的目标目录已被占用（目录名是新版本号，SKILL.md 写的却是旧版本，例如早期 init 留下的不一致）。
+// 以前什么都没装却报告 installed-new；现在报告失败并说明，注册表与索引不变。
+describe('新版本的目标目录已存在但版本不一致', () => {
+  it('update --apply：失败并说明，注册表不变，不报告已安装', async () => {
+    await installLocal('demo-src', 'demo', '1.0.0');
+    renameSync(join(registry, 'demo', '1.0.0'), join(registry, 'demo', '1.2.0'));
+    writeSource('demo-src', 'demo', '1.2.0', 'v2\n');
+    const before = snapshot(registry);
+    const data = (await runJson('update', 'demo', '--apply')).data;
+    expect(data.status).toBe('failed');
+    expect(data.applied).toEqual([]);
+    expect(data.message).toContain(join(registry, 'demo', '1.2.0'));
+    expect(snapshot(registry)).toEqual(before);
   });
 });

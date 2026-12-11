@@ -57,6 +57,23 @@ interface CentralEntry {
   symlink: boolean;
 }
 
+// 文件名解码：中央目录与本地文件头必须用同一套规则，否则同一个名字两处解出来不同。
+// 设置了通用标志位 11（EFS）的按 UTF-8；没设置的先按严格 UTF-8（macOS 访达等工具这样写），
+// 不是合法 UTF-8 时按 GBK（中文 Windows 资源管理器按系统代码页写）。
+const UTF8_STRICT = new TextDecoder('utf-8', { fatal: true });
+const UTF8 = new TextDecoder('utf-8');
+const GBK = new TextDecoder('gbk');
+function decodeLegacyName(bytes: Uint8Array): string {
+  try {
+    return UTF8_STRICT.decode(bytes);
+  } catch {
+    return GBK.decode(bytes);
+  }
+}
+function decodeName(bytes: Uint8Array, efs: boolean): string {
+  return efs ? UTF8.decode(bytes) : decodeLegacyName(bytes);
+}
+
 // 读中央目录。不支持 ZIP64（下载上限 200 MB、条目上限 5000，用不到）。
 function readCentralDirectory(data: Uint8Array): CentralEntry[] | string {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -73,18 +90,18 @@ function readCentralDirectory(data: Uint8Array): CentralEntry[] | string {
   const offset = view.getUint32(eocd + 16, true);
   if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) return '不支持 ZIP64 格式';
   if (offset + size > eocd) return 'ZIP 目录范围无效';
-  const decoder = new TextDecoder('utf-8');
   const entries: CentralEntry[] = [];
   let p = offset;
   for (let i = 0; i < count; i++) {
     if (p + 46 > data.length || view.getUint32(p, true) !== 0x02014b50) return 'ZIP 目录条目损坏';
     const madeBy = view.getUint16(p + 4, true) >>> 8;
+    const efs = (view.getUint16(p + 8, true) & 0x0800) !== 0;
     const nameLen = view.getUint16(p + 28, true);
     const extraLen = view.getUint16(p + 30, true);
     const commentLen = view.getUint16(p + 32, true);
     const external = view.getUint32(p + 38, true);
     if (p + 46 + nameLen > data.length) return 'ZIP 目录条目损坏';
-    const name = decoder.decode(data.subarray(p + 46, p + 46 + nameLen));
+    const name = decodeName(data.subarray(p + 46, p + 46 + nameLen), efs);
     const symlink = madeBy === 3 && ((external >>> 16) & 0o170000) === 0o120000;
     entries.push({ name, symlink });
     p += 46 + nameLen + extraLen + commentLen;
@@ -148,6 +165,7 @@ export function extractZip(data: Uint8Array, destDir: string, opts: ExtractZipOp
     mkdirSync(root, { recursive: true });
     const unzip = new Unzip();
     unzip.register(UnzipInflate);
+    unzip.filenameDecoder = decodeLegacyName; // fflate 只对没有 EFS 标志的名字调用它
     unzip.onfile = (file) => {
       if (failure) return;
       try {

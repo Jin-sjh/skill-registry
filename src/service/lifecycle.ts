@@ -15,6 +15,7 @@ import { listSkills } from '../registry.js';
 import { extractZip } from '../registry/fetch/zip.js';
 import {
   cleanStaleStaging,
+  removeStaging,
   commitInstall,
   findSkillDirs,
   inspectSkill,
@@ -177,7 +178,7 @@ function installWith(ctx: AgentContext, opts: InstallOptions, fetchInto: Fetcher
   if (createdRegistry) mkdirSync(registry, { recursive: true });
   const staging = stagingDir(apply ? registry : (opts.tmpDir ?? tmpdir()), process.pid);
   const cleanup = (): void => {
-    rmSync(staging, { recursive: true, force: true });
+    removeStaging(staging); // 尽力而为：删不掉时不影响结果
     // 本次新建的注册表目录在没有装入任何东西时删掉，失败的命令不留痕迹
     if (createdRegistry && existsSync(registry) && readdirSync(registry).length === 0) rmSync(registry, { recursive: true });
   };
@@ -584,7 +585,19 @@ export async function updateSkills(ctx: AgentContext, opts: UpdateOptions, deps:
         entry.newVersion = candidate.version;
         entry.scripts = candidate.scripts;
         if (!opts.apply) continue;
-        const committed = commitInstall(registry, planInstall(registry, [candidate]), {
+        const plan = planInstall(registry, [candidate]);
+        if (plan[0].status === 'exists-same') {
+          entry.state = 'unchanged'; // 目标目录里已经是这份内容
+          delete entry.newVersion;
+          delete entry.scripts;
+          continue;
+        }
+        if (plan[0].status !== 'new') {
+          // 目录名是新版本号、内容却不同（常见于 SKILL.md 版本与目录名不一致）：不覆盖
+          const message = `注册表里已有目录 ${plan[0].target}，内容与来源的 ${rec.name}@${candidate.version} 不同，未更新。先运行 skills doctor 检查版本目录。`;
+          return { status: 'failed', registry, entries, applied, code: 'io', message };
+        }
+        const committed = commitInstall(registry, plan, {
           source: { kind: rec.kind, location: rec.location, ref: rec.ref },
           now: now.toISOString(),
           fs,
@@ -645,7 +658,7 @@ export async function updateSkills(ctx: AgentContext, opts: UpdateOptions, deps:
       applied.push({ name: rec.name, version: candidate.version, action: 'replaced', backup });
     }
   } finally {
-    for (const s of stagings) rmSync(s, { recursive: true, force: true });
+    for (const s of stagings) removeStaging(s); // 尽力而为：删不掉时不影响结果
   }
   entries.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
   if (opts.apply && applied.length) pruneBackups(ctx, { protect: applied.map((a) => a.backup) });

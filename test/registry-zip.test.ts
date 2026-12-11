@@ -45,6 +45,20 @@ describe('正常 ZIP', () => {
     expect(existsSync(join(dest, 'repo-main', 'skills', 'demo', 'SKILL.md'))).toBe(true);
   });
 
+  // 阶段 5 审查：没有设置 UTF-8 标志位的中文文件名（macOS 访达写 UTF-8、中文 Windows 资源管理器写 GBK）
+  it.each([
+    ['UTF-8 字节', Buffer.from('demo/参考/说明.md', 'utf8')],
+    ['GBK 字节', Buffer.from([...Buffer.from('demo/'), 0xb2, 0xce, 0xbf, 0xbc, 0x2f, 0xcb, 0xb5, 0xc3, 0xf7, ...Buffer.from('.md')])],
+  ])('没有 UTF-8 标志位的中文文件名（%s）：按中文名解出', (_label, nameBytes) => {
+    const { dest } = target();
+    const zip = buildZip([
+      { name: 'demo/SKILL.md', data: skillMd('demo'), efs: false },
+      { name: 'x', nameBytes, data: 'zh', efs: false },
+    ]);
+    expect(extractZip(zip, dest, { platform: 'win32' })).toMatchObject({ ok: true, files: 2 });
+    expect(readFileSync(join(dest, 'demo', '参考', '说明.md'), 'utf8')).toBe('zh');
+  });
+
   it('默认上限是 5000 个条目、总量 200 MB、单文件 50 MB', () => {
     expect(DEFAULT_ZIP_LIMITS).toEqual({ maxEntries: 5000, maxTotalBytes: 200 * MB, maxFileBytes: 50 * MB });
   });

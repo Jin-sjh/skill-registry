@@ -9,6 +9,8 @@ export interface ZipEntry {
   symlinkTarget?: string; // 写成 unix 符号链接条目（外部属性 S_IFLNK），内容为目标路径
   declaredSize?: number; // 条目头里声明的解压后大小；缺省为实际大小
   method?: 'store' | 'deflate';
+  nameBytes?: Buffer; // 文件名的原始字节（缺省为 name 的 UTF-8）
+  efs?: boolean; // 是否设置通用标志位 11（文件名为 UTF-8）；缺省 true
 }
 
 const CRC_TABLE = (() => {
@@ -32,7 +34,8 @@ export function buildZip(entries: ZipEntry[]): Buffer {
   const centrals: Buffer[] = [];
   let offset = 0;
   for (const e of entries) {
-    const name = Buffer.from(e.dir && !e.name.endsWith('/') ? `${e.name}/` : e.name, 'utf8');
+    const name = e.nameBytes ?? Buffer.from(e.dir && !e.name.endsWith('/') ? `${e.name}/` : e.name, 'utf8');
+    const flags = e.efs === false ? 0 : 0x0800;
     const raw = e.symlinkTarget !== undefined ? Buffer.from(e.symlinkTarget, 'utf8') : Buffer.from(e.data ?? '');
     const method = e.dir ? 0 : (e.method ?? 'deflate') === 'deflate' ? 8 : 0;
     const body = method === 8 ? deflateRawSync(raw) : raw;
@@ -44,7 +47,7 @@ export function buildZip(entries: ZipEntry[]): Buffer {
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6); // UTF-8 文件名
+    local.writeUInt16LE(flags, 6); // 0x0800：UTF-8 文件名
     local.writeUInt16LE(method, 8);
     local.writeUInt16LE(0, 10);
     local.writeUInt16LE(0x5b21, 12); // 2025-09-01
@@ -59,7 +62,7 @@ export function buildZip(entries: ZipEntry[]): Buffer {
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE((3 << 8) | 20, 4); // 由 unix 生成，外部属性高 16 位是文件模式
     central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(flags, 8);
     central.writeUInt16LE(method, 10);
     central.writeUInt16LE(0, 12);
     central.writeUInt16LE(0x5b21, 14);
