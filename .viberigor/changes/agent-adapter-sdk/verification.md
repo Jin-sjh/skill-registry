@@ -198,3 +198,57 @@
 6. **设计补齐**：`design.md` D1 写明进程全局的读取位置；D6 写明原子换入的实际范围、`contents` 风格在 `auto` 下的处理、恢复时的策略、`copy-stale` 与 `foreign` 的 lock 依据，以及单技能失败记为动作而不进 `SyncResult.errors`。
 
 复核：`npm run build` 通过；`npm test` 35 个文件，308 通过、2 跳过、0 失败；30 条基线与 21 个补充基线逐字节一致；探针 9/9；真实链接脚本两个运行时通过。5 条 WARNING 与 3 条 SUGGESTION 均已关闭，无 CRITICAL。
+
+## 交付（2026-12-11）
+
+### 规格同步
+
+三份增量规格全部为 ADDED，正式规格里原来没有这三个能力，同步时新建（`vr-spec-sync`）：
+
+- `.viberigor/specs/agent-adapters/spec.md`：6 条需求（适配描述、只靠描述接入自定义 Agent、证据等级、位置只声明不写入、检测规则不变、自定义配置目录只告警）。
+- `.viberigor/specs/sdk-client/spec.md`：8 条需求（按 Agent 与项目创建 client、结构化结果、稳定与实验两级、入口只经 SDK、命令行输出不变、`--json`、按检测选择默认 Agent、提示其他 Agent 的配置）。
+- `.viberigor/specs/view-linking/spec.md`：7 条需求（默认链接行为不变、可选 `auto`、原子复制、备份恢复保留链接、删除链接不触及目标、链接状态查询、启用新默认值需要真机验证）。
+
+自检：没有残留的增量标题；每条需求都有 SHALL/MUST 与至少一个带 WHEN、THEN 的场景；同一份规格内没有重名。现有的 `desktop-agent-selection` 不受影响：它的“应用自己写入的环境变量不算显式指定”仍由 `explicitAgent` 的标记规则保证；桌面端从 C6 起不再写该变量，这个场景照样成立。
+
+### 变更说明
+
+项目没有 CHANGELOG，按流程写在这里。
+
+**改了什么**
+
+- 命令行与桌面端改为经同一个进程内 SDK 调用业务。包入口（`import { createClient } from 'skill-registry-cli'`）可供其他程序使用：`agent`、`sync`、`links`、`settings` 为稳定接口，`scene`、`registry`、`harness`、`mcp`、`doctor` 为实验性接口。
+- 所有命令支持 `--json`，输出机器可读的结果。
+- 配置 `link` 新增可选值 `auto`：Windows 上依次尝试 symlink、junction（不需要管理员权限）、复制。
+- 视图里有链接时，自动备份只记录链接、不复制目标内容，恢复时按当前配置重建链接。
+
+**对使用的影响**
+
+- **默认 Agent**：不带 `--agent`、也没有 `SKILLS_AGENT` 时，命令行改为按检测选择：按内置顺序取第一个在本机检测到的 Agent，都没有时用 `workbuddy`。已有 `~/.workbuddy` 的机器结果不变。要固定目标，用 `--agent` 或 `SKILLS_AGENT`。
+- 无参帮助里的默认 Agent 说明随之改变；其余命令的参数、输出文字与退出码不变。
+- `link` 默认值仍是 `symlink`，各 Agent 的链接方式不变。
+
+**升级时注意**
+
+- 没有 `~/.workbuddy`、但装有其他 Agent 的机器，升级后命令行会作用于检测到的 Agent。若 `~/.config/skills/config.toml` 里有原来的订阅，`agent.info()` 会给出提示；想继续用原来的配置，加 `--agent workbuddy`。
+- 设置了 `link = auto` 之后若退回旧版本，旧版本把 `auto` 当 `symlink` 处理；含链接的新格式备份在旧版本中恢复后，需要再 `sync` 一次重建链接。
+
+### 交付状态
+
+- 推送：已推送到远程分支 `feature/agent-adapter-sdk`（用户 2026-12-11 同意）。
+- PR：待创建。
+- 合并、发布：未做，待 PR 审查。
+
+### 范围外问题
+
+- I-008（命令行 `why` 的“来源配置”总是显示 (未知)）：本任务记录，待用户决定是否提交到问题跟踪系统。
+- I-001、I-002、I-003：按提案由 `registry-foundation` 与 `scene-model` 处理。
+
+### 留给阶段 7 的文档更新
+
+以下文档仍描述已删除的 `agent.ts`、`profiles.ts`，归档时用决策记录一并更新：
+
+- `.viberigor/rules/project.md` 第 54 行（Agent 差异的维护位置，应改为 `src/adapters/`）。
+- `.viberigor/artifacts/project/architecture/architecture.md` 的模块表与依赖说明。
+
+ADR-0001、ADR-0005 与 `docs/` 下的 RFC 是历史记录，不改。
