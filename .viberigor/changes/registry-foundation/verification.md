@@ -12,6 +12,7 @@
 |---|---|---|---|
 | 1.1 | `npx vitest run test/legacy-output.test.ts`；故意改坏夹具 24 的一个字后重跑；`npm test` | 19 通过；改坏后第 24 条失败、其余 18 通过，已还原；全量 36 个文件 327 通过、2 跳过（跳过基数不变） | 夹具复制自 `out/` 10 个与 `out-agents/` 9 个文件。主目录路径与基线采集时等长，因为 util.inspect 打印数组的换行取决于路径长度（I-001 的输出）；系统临时目录过长无法对齐时这些用例跳过 |
 | 1.2 | `npx vitest run test/harness-lock-merge.test.ts test/render-restore-output.test.ts`；`npm test` | 6 通过；全量 38 个文件 333 通过、2 跳过 | 确认的现状（I-003）：目标文件删除后再投影，锁仍指向第一次的 MCP 备份，`harness restore` 用它覆盖当前文件；同一 harness 连续投影时锁保留第一次投影前的备份（即方案 A 的语义，修复后保持）；切换到另一个 harness 后，锁里的 `harness` 与 `model` 仍是旧值，而目标文件写入的是新 harness 的模型；锁里没有写入 `scene` 字段。确认的现状（I-001）：`harness restore`、`sync --restore`、`init --apply` 的逐条输出都多出下标与数组 |
+| 1.3 | `npm install fflate@~0.8.4 --save --ignore-scripts`；`npm ls --omit=dev`；`npm run build`；读取 `node_modules/fflate/package.json` | 运行时依赖只有 `fflate@0.8.4` 与 `smol-toml@1.8.0`；构建通过；许可证 MIT、无 `dependencies` | `package.json` 写为 `~0.8.4`（锁定次版本），`package-lock.json` 只增加 fflate 一项；规则第 44 行改为“只有 `smol-toml` 与 `fflate`”。`npm install` 报告的 audit 告警来自既有开发依赖，与本次无关。`architecture.md` 第 12 行与 `overview.md` 的依赖描述留到阶段 7 更新 |
 
 ## 规格一致性
 

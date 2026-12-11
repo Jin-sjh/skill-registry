@@ -14,7 +14,7 @@
   - Files: `test/harness-lock-merge.test.ts`、`test/render-restore-output.test.ts`
   - Steps: 先按现状断言并确认缺陷存在：目标文件删除后再投影、`harness restore` 用过时备份覆盖当前文件；同一 harness 连续投影两次的锁内容；切换到另一个 harness 后锁里的 `harness` 与 `model` 仍是旧值；`harness restore`、`sync --restore` 的输出带下标与数组。确认到的实际行为写进 verification.md
   - Verify: `npm test -- harness-lock-merge render-restore-output` 在当前代码上通过，且断言的是缺陷现状
-- [ ] 1.3 新增运行时依赖 `fflate` 并修改项目规则的依赖条目
+- [x] 1.3 新增运行时依赖 `fflate` 并修改项目规则的依赖条目
   - Files: `package.json`、`package-lock.json`、`.viberigor/rules/project.md`（“运行时依赖只有 `smol-toml` 与 `fflate`”）
   - Steps: `npm install fflate@~0.8.4`（锁定次版本）；改规则条目；核对许可证为 MIT、无传递依赖
   - Verify: `npm ls --omit=dev` 只列出 `smol-toml` 与 `fflate`；`npm run build` 通过
