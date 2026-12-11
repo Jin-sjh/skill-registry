@@ -87,17 +87,30 @@ npm link            # 可选：注册全局 skills 命令
 
 ---
 
-## 4. 首次接入（init）
+## 4. 首次接入（init、import、install）
 
-`init` 把现有 `~/.workbuddy/skills/*` 中含 `SKILL.md` 的技能**复制进 registry**，建立「真源 + 视图」结构。
+技能进入注册表有三条路：`import` 导入视图里已有的技能，`install` 从本地目录、ZIP 或 GitHub 安装。`init` 只做首次引导，不再搬运技能。三者都默认只预览，加 `--apply` 才写入。
 
-### 4.1 预览（安全，不改任何文件）
+> **BREAKING**：`init` 不再吸入技能。原来的 `init`、`init --apply`、`init --project` 改名为 `import`、`import --apply`、`import --project`，输出与原来相同。旧写法 `init --apply` 与 `init --project` 仍被接受，但只提示改用 `import`，不执行吸入。
+
+### 4.1 首次引导：`skills init`
 
 ```bash
 skills init
 ```
 
-输出先显示扫描来源、registry 目标、技能数量，再逐项列出：
+- 全局配置不存在时创建它（默认 `general` 场景、lenient、symlink）；已存在则跳过并说明；
+- 列出检测到的 Agent；
+- 不碰视图与注册表。
+
+### 4.2 导入已有技能：`skills import`
+
+```bash
+skills import            # 预览：当前 Agent 全局视图里含 SKILL.md 的技能
+skills import --apply    # 复制进注册表；原视图目录不会自动删除（之后由 sync 重建）
+```
+
+预览输出：
 
 ```text
 扫描来源: ~/.workbuddy/skills
@@ -108,28 +121,38 @@ skills init
 预览模式（未改动）。确认无误后执行 --apply。
 ```
 
-### 4.2 执行迁移
+导入的版本在来源索引里记为“导入”，`update` 不检查它们。
+
+### 4.3 项目技能纳管：`skills import --project`
 
 ```bash
-skills init --apply
+skills import --project          # 预览当前项目视图可吸入的技能
+skills import --project --apply  # 执行吸入，并创建 <project>/.skills.toml
 ```
 
-- 把原 `~/.workbuddy/skills/*` 中含 `SKILL.md` 的技能复制到 registry；
-- 原目录**不会自动删除**（view 后续由 sync 重建）；
-- 首次会创建 `~/.config/skills/config.toml`（默认 `general` 场景、lenient、symlink）。
+把当前项目视图中的技能正文吸入**同一个全局 registry**，并按需创建项目 `.skills.toml`（初始将项目技能登记进当前 active 场景的项目订阅）。
 
-### 4.3 项目技能纳管
+> 注意：`import --project` 不是「注册一个项目」，而是「把项目自带的技能纳管进全局 registry + 生成项目订阅配置」。
 
-项目已有本地技能时，在项目根目录执行：
+### 4.4 安装新技能：`skills install <来源>`
 
 ```bash
-skills init --project          # 预览当前项目视图可吸入的技能
-skills init --project --apply  # 执行吸入，并创建 <project>/.skills.toml
+skills install ./my-skill                          # 本地目录
+skills install D:/downloads/skills.zip             # 本地 ZIP（绝对路径）
+skills install https://example.com/skills.zip      # ZIP 地址
+skills install github:owner/repo                   # GitHub 公开仓库的默认分支
+skills install github:owner/repo/skills/demo@v1.2  # 子路径与 ref
+skills install https://github.com/owner/repo/tree/main/skills/demo
+skills install <来源> --skill alpha --skill beta   # 来源里有多个技能时点名
+skills install <来源> --all                        # 或者全部安装
+skills install <来源> --apply                      # 执行
 ```
 
-该命令把当前项目视图中的技能正文吸入**同一个全局 registry**，并按需创建项目 `.skills.toml`（初始将项目技能登记进当前 active 场景的项目订阅）。
-
-> 注意：`init --project` 不是「注册一个项目」，而是「把项目自带的技能纳管进全局 registry + 生成项目订阅配置」。
+- 来源里的每个技能在临时目录里准备和校验（`SKILL.md` 的名字与版本、版本号格式、路径安全），全部通过后才改名换入注册表；任何一步失败都不会留下半装的版本。
+- 注册表里已有同名同版本：内容相同则跳过，内容不同则报告冲突，不覆盖。
+- 预览列出每个技能的名字、版本与其中的可执行脚本（`.sh`、`.ps1`、`.py` 等），安装前请确认来源可信。
+- GitHub 只支持公开仓库，经 `api.github.com` 下载仓库 ZIP；不读取任何令牌。
+- 每个入库的版本都记录来源（注册表根目录的 `.skills-sources.toml`），`update` 据此检查更新。
 
 ---
 
@@ -187,25 +210,32 @@ project = ["test-fixture-helper"]
 
 ## 6. 指令全集（核心）
 
+带 `--apply` 的命令默认只预览，不改任何文件。
+
 | 指令 | 作用 | 改视图？ | 改 registry？ | 备注 |
 |---|---|---|---|---|
-| `init [--project] [--apply]` | 预览/吸入技能到 registry | 否（apply 不改 view） | 是（apply） | 先预览再 apply |
+| `init` | 首次引导：创建全局配置，列出检测到的 Agent | 否 | 否 | **BREAKING**：不再吸入技能，见第 4 节 |
+| `import [--project] [--apply]` | 把视图里已有的技能导入 registry | 否 | 是（apply） | 原 `init` 的行为 |
+| `install <来源> [--skill <名>]... [--all] [--apply]` | 从本地目录、ZIP 或 GitHub 安装 | 否 | 是（apply） | 见 4.4 |
+| `update [<名>] [--apply]` | 检查有来源记录的技能是否有更新；`--apply` 须点名 | 否 | 是（apply） | 同版本替换前先备份 |
+| `uninstall <名>[@版本] [--force] [--apply]` | 从 registry 卸载一个版本 | 是（删除指向它的链接，先备份视图） | 是（apply，先备份） | 仍被订阅时需 `--force` |
 | `use <scene>` | 建场景(若不存在)+切 active_scene + sync | 是（但**默认不 prune**，见第 7 节） | 否 | 切场景主入口 |
 | `sync [--global\|--project] [--prune] [--dry-run] [--restore <path>]` | 按当前配置重建视图 | 是 | 否 | 收窄必须加 `--prune` |
 | `add <name> [--project] [--scene <s>]` | 把技能加入某场景订阅并 sync | 是（只增，不 prune） | 否 | 可指定场景 |
 | `remove <name> [--project] [--scene <s>]` | 从场景订阅移除技能并 sync | 是（只改订阅，不 prune） | 否 | 不删正文 |
-| `list` | 显示 global/project/effective 三组 | 否 | 否 | 查看解析结果 |
-| `why <name>` | 解释某技能来源与依赖 | 否 | 否 | 排错用 |
-| `doctor` | 扫描未声明的 `depends_on` | 否 | 否 | best-effort |
-| `store prune [--dry-run]` | 预览 registry 中未被引用的版本 | 否 | 否（仅预览） | 不自动删 |
+| `list [--scene <名>] [--orphans] [--effective]` | registry 里的每个版本：来源、场景、在各 Agent 的状态 | 否 | 否 | **BREAKING**：旧输出改用 `--effective` |
+| `why <name>` | 版本与来源、订阅它的场景、各 Agent 的状态、依赖关系 | 否 | 否 | **BREAKING**：输出重做 |
+| `restore [<序号或 ID>] [--apply]` | 列出与恢复备份 | 视备份类型 | 视备份类型 | 恢复前先备份当前内容 |
+| `doctor [--fix]` | 健康检查 | `--fix` 时（先备份） | 否 | 默认只报告 |
+| `store orphans` | 列出不被任何场景选中的版本 | 否 | 否 | 只读；`store prune` 为旧名 |
 | `harness ...` | 环境预设切换（`harness list` 查看子命令） | 是（use 重建视图） | 是（use 投影 MCP/模型） | 见第 15 节 |
 | `mcp ...` | MCP 定义库管理（`mcp list` 查看子命令） | 否 | 是 | 定义库增删 |
 
 下面逐个详细说明。
 
-### 6.1 `skills init`
+### 6.1 `skills init`、`import`、`install`
 
-见第 4 节。一句话：把现有技能正文搬进 registry，建立真源。
+见第 4 节。
 
 ### 6.2 `skills use <scene>` —— 切换统一场景
 
@@ -235,7 +265,7 @@ skills sync --dry-run             # 只预览，不改任何文件
 skills sync --global --dry-run
 skills sync --prune               # 重建并【删除】未订阅技能（真正收窄）
 skills sync --global --prune
-skills sync --restore <path>      # 从备份恢复视图（见第 9 节）
+skills sync --restore <path>      # 从备份恢复视图（也可以用 skills restore，见 6.10）
 skills sync --project --restore <path>
 ```
 
@@ -263,43 +293,106 @@ skills remove vue-debug-helper --project
 
 行为：只改订阅配置，**不会删除 registry 正文**，也不会自动从视图删 symlink（需 `sync --prune` 才移除；不 prune 时该技能仍留在视图）。
 
-### 6.6 `skills list` —— 查看解析结果
+### 6.6 `skills list` —— 注册表里有哪些技能
 
 ```bash
-skills list
+skills list                       # 注册表里的每个版本
+skills list --scene work          # 只列 work 场景选中的版本
+skills --agent claude list        # 只看一个 Agent 的状态（别名与大小写都可以）
+skills list --orphans             # 同 store orphans
+skills list --effective           # 旧的输出：当前 Agent 的 global / project / effective 三组
 ```
 
-输出三组：
+每行一个版本：
 
-- **global**：全局场景解析出的技能；
-- **project**：当前项目同名场景解析出的技能；
-- **effective**：两侧去重后的有效技能集合（项目来源优先展示）。
+```text
+  demo@1.0.0  来源: GitHub owner/repo/skills/demo  场景: general, work  当前场景: 是  Agent: claude-code(link), codex(copy-stale)
+```
 
-当前 `active_scene` 和 `mode` 也会打印在开头。
+- **来源**：本变更之前入库的版本没有记录，显示“未知”。
+- **场景**：当前 Agent 的全局场景与当前项目里选中这个版本的场景。
+- **Agent**：检测到、且与当前 Agent 共用注册表的 Agent 的视图状态（`link`、`copy`、`copy-stale`、`dangling` 等）；项目视图标“项目:”。
 
-### 6.7 `skills why <name>` —— 解释技能来源
+> **BREAKING**：`list` 的输出与 `--json` 数据都变了。需要旧输出的脚本改用 `list --effective`，文字与 `--json` 都与原来相同。
+
+### 6.7 `skills why <name>` —— 一个技能从哪来、到哪去
 
 ```bash
 skills why vue-debug-helper
 ```
 
-输出该技能的来源配置文件、绝对路径、`depends_on` 列表，用于排查「为什么这个技能出现在当前场景」。
+输出：
 
-### 6.8 `skills doctor` —— 扫描未声明的依赖
+- 注册表里的各版本、来源、路径与 `depends_on`；
+- 依赖它的技能；
+- 订阅它的场景：共用注册表的全部 Agent 的全局场景，以及当前项目，每条给出选中它的配置文件的真实路径；
+- 各 Agent 视图里的状态；
+- 是否在当前 Agent 生效；未生效时说明原因：注册表没有、没有任何场景订阅、订阅了但不在当前 Agent 的激活场景里、或已订阅但视图中是悬空链接等（给出实际状态）。
 
-```bash
-skills doctor
-```
-
-best-effort 静态扫描，提示哪些技能可能缺少 `depends_on` 声明（动态调用可能漏检，需人工 review）。建议在切到 strict 模式前先跑一遍。
-
-### 6.9 `skills store prune` —— 预览 registry 孤立版本
+### 6.8 `skills doctor` —— 健康检查
 
 ```bash
-skills store prune --dry-run
+skills doctor          # 只报告，不改任何文件
+skills doctor --fix    # 安全修复
 ```
 
-遍历所有场景订阅，找出 registry 中**未被任何当前配置引用**的版本。**当前实现仅输出待清理项、不自动删除**，以免误伤其他项目仍在引用的技能。如需清理，请在核对所有项目的 lock 后手动执行。
+逐项输出 `✓`、`⚠️`、`❌`，末行合计。检查：
+
+- 全局配置、项目配置、来源索引、`harness.lock` 能否解析（某一项损坏不影响其余检查）；
+- Agent 目录是否存在；注册表里版本目录名与 `SKILL.md` 的版本是否一致；
+- 已订阅技能的悬空链接、过期副本；视图里其他条目（链接目标不存在、指向注册表之外、含 `SKILL.md` 却不在订阅里）；
+- harness 投影的 MCP 与模型是否被外部改动（旧的 `harness.lock` 没有摘要时报告“无法判断”，重新 `harness use` 一次即可）；
+- 原有的依赖扫描：正文提到、却没有在 `depends_on` 声明的技能（best-effort，需人工 review）。
+
+`--fix` 只处理订阅解析结果里、且注册表版本存在的条目：悬空链接按当前链接策略重建，过期副本用注册表内容重新复制。动手之前先备份该视图；过期副本可能是你直接改过的内容，结果里写明它在备份中的位置。`--fix` 不删除任何条目，不改配置、注册表、来源索引与两个锁文件；完成后复查并输出结果。
+
+### 6.9 `skills store orphans` —— 不被任何场景选中的版本
+
+```bash
+skills store orphans
+skills list --orphans     # 相同
+skills store prune        # 旧名，输出相同，多一行改名提示
+```
+
+判断范围是共用同一注册表的全部 Agent 的全部场景，以及当前项目的 `.skills.toml`；其他项目的 `.skills.toml` 无法检查。每行给出 `名@版本`、占用空间与目录。**只列出，从不删除**；要移除某个版本，用 `skills uninstall <名>@<版本>`。
+
+> **BREAKING**：`store prune` 已改名为 `store orphans`。旧名仍可用，带任何参数都不会删除。
+
+### 6.10 `skills restore` —— 列出与恢复备份
+
+```bash
+skills restore                       # 列出全部备份，带序号与 ID
+skills restore 3                     # 预览第 3 份（序号会随新备份变化，预览里总会显示 ID）
+skills restore view:claude-code:2026-12-11T10-15-00-000Z --apply
+```
+
+能列出与恢复的备份：
+
+| 类型 | 位置 | 恢复时 |
+|---|---|---|
+| `view` | 视图目录旁的 `<视图目录>.bak.<时间戳>`（含本工具早期版本留下的） | 按“备份与恢复保留链接”的规则恢复视图 |
+| `mcp`、`model` | 投影文件旁的 `<文件>.bak.<时间戳>` | 把备份内容写回目标文件 |
+| `uninstall` | `<registry>/.backups/uninstall/<名>@<版本>.<时间戳>/` | 版本目录移回原位置并恢复来源记录；原位置已有同一版本时拒绝 |
+| `update` | `<registry>/.backups/update/<名>@<版本>.<时间戳>/` | 当前版本先移入一份新的更新备份，再换入备份的内容 |
+
+视图、MCP、模型在恢复之前都会先给当前内容做一份备份，所以恢复本身也能撤销。`sync --restore <路径>` 与 `harness restore <名>` 继续可用。
+
+**保留上限**：每个目标（同一视图目录、同一投影文件、同一技能名的卸载或更新备份）只保留时间戳最新的 20 份，在每个命令的全部写入完成之后清理。不会删除本次命令读取或创建的备份，也不会删除 `harness.lock` 记录的备份。清理只删完全符合上述命名、时间戳可解析的条目；视图备份里的链接与 junction 只删链接本身，不会进入注册表。
+
+### 6.11 `skills update` 与 `skills uninstall`
+
+```bash
+skills update                     # 检查全部有来源记录的技能（只读）
+skills update demo --apply        # 只更新 demo
+skills uninstall demo             # 预览：版本、谁在订阅、哪些视图链接或复制了它
+skills uninstall demo@1.0.0 --apply
+skills uninstall demo --apply --force   # 仍被订阅时
+```
+
+- `update` 重新取来源，比较内容哈希：来源是新版本时作为新版本入库（旧版本保留）；同版本内容变了时，先把旧内容移入更新备份再换入。ZIP 来源、导入的技能与没有来源记录的技能不检查，提示重新 `install`。
+- `uninstall` 检查共用注册表的全部 Agent 与当前项目的订阅；仍被订阅时需要 `--force`。注意：lenient 模式下订阅列表为空表示选中全部技能，所以默认配置下卸载总是需要 `--force`。
+- 卸载把版本目录移入卸载备份（连同来源记录），再删除视图里指向它的链接（之前先备份视图）。复制到视图里的副本不删，只在预览里列出。
+- 两者遇到目录被占用（Windows 上有程序打开了其中的文件）时中止，注册表不变；关闭占用的程序后重试。
 
 ---
 
@@ -383,7 +476,7 @@ agent-created-skills.json   # 受保护元数据（不 prune）
 llm-wiki-init.bak.*         # 受保护备份目录（不 prune）
 ```
 
-> 注：`knowledge-sedimentation` 不在 registry 中（从未吸入），所以本例未纳入。要加它，先 `skills init --apply` 把它搬进 registry，再 `add`。
+> 注：`knowledge-sedimentation` 不在 registry 中（从未吸入），所以本例未纳入。要加它，先 `skills import --apply`（或 `skills install <来源> --apply`）把它放进 registry，再 `add`。
 
 如需切回全量视图：
 
@@ -401,7 +494,7 @@ skills use general && skills sync --prune
 - 只有「含 `SKILL.md` 的目录」视为受管技能；非技能文件永远不会被 prune。
 - 删除 view 中的 symlink **不会删除 registry 内容**。
 - lock 用临时文件写入后 rename，避免半写状态。
-- 真实迁移前，建议先 `skills init` 和 `skills sync --dry-run` 预览。
+- 真实迁移前，建议先 `skills import`（不带 `--apply` 即预览）和 `skills sync --dry-run` 预览。
 
 恢复示例：
 
@@ -425,7 +518,7 @@ skills sync --project --restore /path/to/project/.workbuddy/skills.bak.2026-08-1
 推荐路径：
 
 ```text
-init --apply
+import --apply
 → lenient 运行
 → doctor 检查依赖
 → 人工补全 depends_on
@@ -461,17 +554,38 @@ WorkBuddy 实际可见技能 = ~/.workbuddy/skills + <project>/.workbuddy/skills
 **Q：`use` 之后技能没变少？**
 A：正常。`use` 默认不 prune，视图只增不减。要收窄，跑 `skills sync --prune`。
 
-**Q：`list` 显示 4 个，但 `~/.workbuddy/skills` 里还有 60 个？**
-A：同上。`list` 是「逻辑解析结果」，`sync --prune` 才会让「物理视图」与之对齐。
+**Q：`list --effective` 显示 4 个，但 `~/.workbuddy/skills` 里还有 60 个？**
+A：同上。`list --effective` 是「逻辑解析结果」，`sync --prune` 才会让「物理视图」与之对齐。`skills list` 的“Agent”一栏能直接看到每个版本在视图里的实际状态。
 
 **Q：误 prune 了怎么办？**
-A：① `skills use general && skills sync --prune` 恢复全量；或 ② `skills sync --restore <备份路径>`。备份在 `~/.workbuddy/skills.bak.*`。
+A：① `skills use general && skills sync --prune` 恢复全量；或 ② `skills restore` 找到 prune 之前的视图备份，`skills restore <ID> --apply`。
 
 **Q：`add` 报「跳过缺失技能 X」？**
-A：X 不在 registry 里。先 `skills init --apply`（或 `init --project --apply`）把它吸入 registry。
+A：X 不在 registry 里。用 `skills import --apply`（视图里已有）或 `skills install <来源> --apply`（从目录、ZIP、GitHub）把它放进 registry。
+
+**Q：以前的 `skills init --apply` 不灵了？**
+A：`init` 现在只做首次引导。导入技能改用 `skills import --apply`，项目里用 `skills import --project --apply`。
+
+**Q：脚本里解析 `skills list` 的输出坏了？**
+A：`list` 改为以注册表为主的清单。旧输出（以及旧的 `--json` 数据）用 `skills list --effective`。
+
+**Q：`skills store prune` 不再提示“待移除”了？**
+A：它已改名为 `store orphans`，只列出不被任何场景选中的版本，从不删除。要移除一个版本用 `skills uninstall <名>@<版本> --apply`，卸载会先备份，可用 `skills restore` 取回。
+
+**Q：卸载时提示仍被订阅，但我没有订阅它？**
+A：lenient 模式下订阅列表为空表示选中全部技能，它算“被订阅”。确认后加 `--force`；或者先在其他 Agent、其他场景里检查 `skills why <名>` 的“订阅它的场景”。
+
+**Q：`uninstall` 或 `update --apply` 报“目录被占用”？**
+A：Windows 上有程序打开了该技能目录里的文件（编辑器、终端的当前目录等）。命令已中止，注册表没有变化；关闭占用的程序后重试。
+
+**Q：备份越来越多？**
+A：每个目标只保留最近 20 份，多出的在下一次产生备份的命令结束后自动删除最旧的。`skills restore` 列出现有的全部备份。
+
+**Q：`doctor` 报“投影被外部改动”？**
+A：harness 投影后，有人直接改了目标文件里受管的 MCP 条目或模型。重新 `skills harness use <名>` 会按定义覆盖它；想保留手改的内容，就把它写回 `mcp` 定义库或 harness 配置。
 
 **Q：strict 模式技能变少了？**
-A：strict 只物化订阅 + 依赖闭包，而当前技能普遍无 `depends_on`。先用 `doctor` 补全声明，或退回 lenient。
+A：strict 只物化订阅 + 依赖闭包，而当前技能普遍无 `depends_on`。先用 `doctor` 的依赖扫描补全声明，或退回 lenient。
 
 **Q：项目技能怎么不影响别人？**
 A：项目技能正文也在全局 registry，但只在 `<project>/.workbuddy/skills` 视图暴露；其他项目不订阅就看不到。
@@ -510,7 +624,7 @@ A：项目技能正文也在全局 registry，但只在 `<project>/.workbuddy/sk
 
 ```bash
 skills --agent codebuddy list
-skills --agent codebuddy init --apply
+skills --agent codebuddy import --apply
 skills --agent codebuddy use general
 skills --agent codebuddy sync --prune
 ```
@@ -523,10 +637,10 @@ skills --agent codebuddy sync --prune
 
 ```bash
 # 1. 预览：把 CodeBuddy 现有技能吸入其独立 registry
-skills --agent codebuddy init
+skills --agent codebuddy import
 
 # 2. 执行迁移（建立 ~/.codebuddy/skills-registry 真源）
-skills --agent codebuddy init --apply
+skills --agent codebuddy import --apply
 
 # 3. 接管视图：先 use general，把全部技能替换为指向 registry 的 symlink
 skills --agent codebuddy use general
@@ -703,7 +817,7 @@ skills --agent claude-code --json sync --dry-run
 
 - 成功：`{ "ok": true, "agent": { "name", "source" }, "command", "data" }`，`data` 与 SDK 对应方法的返回值相同。
 - 业务上的失败（技能不存在、重名、参数用法错误等）也在 `data` 里（例如 `"status": "usage"`），退出码为 0。
-- 未处理的异常（如配置文件无法解析）：`{ "ok": false, "error": { "code", "message" } }`，退出码 1。`code` 取值：`CONFIG_PARSE`、`PROJECT_CONFIG_PARSE`、`LOCK_CORRUPT`、`PATH_UNSAFE`、`INTERNAL`。
+- 未处理的异常（如配置文件无法解析）：`{ "ok": false, "error": { "code", "message" } }`，退出码 1。`code` 取值：`CONFIG_PARSE`、`PROJECT_CONFIG_PARSE`、`LOCK_CORRUPT`、`REGISTRY_INDEX_CORRUPT`、`PATH_UNSAFE`、`INTERNAL`。
 - 动作条目形如 `{ "code", "message" }`：`message` 是与文字模式相同的句子，程序请以 `code` 为准（如 `link.symlink`、`link.junction`、`link.copy-fallback`、`prune.removed`）。
 
 ### 17.2 SDK

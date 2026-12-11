@@ -209,7 +209,7 @@
   - Steps: 为 `install`、`update`、`uninstall`、`import`、`restore`、`store orphans`、`list` 的新选项、`doctor --fix` 各加一例 JSON 输出与一例异常时的 `{ ok: false }`；Windows 上在目标目录内保持一个打开的文件句柄，验证安装、更新、卸载的改名失败会中止且注册表不变
   - Verify: `npm test -- cli-json real-rename`（Windows 上不被跳过）
   - Depends on: 7.3
-- [ ] 7.6 README 与无参帮助定稿
+- [x] 7.6 README 与无参帮助定稿
   - Files: `README.md`（第 4、6、12 节）、`out/30-help-noargs.txt`
   - Steps: 写入新命令、BREAKING 命令与兼容别名、备份保留上限的说明；无参帮助定稿并重新冻结第 30 条
   - Verify: `capture.sh` 比对第 30 条只有帮助文字的预期变化；README 中的命令与 `src/cli/entry.ts` 的命令表一致（人工逐条核对，记入 verification.md）
