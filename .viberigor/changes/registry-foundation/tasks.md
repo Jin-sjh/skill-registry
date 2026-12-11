@@ -83,7 +83,7 @@
   - Steps: 先写测试，覆盖“导入已有视图”“init 只做首次引导”“桌面端的 init 接口保持不变”：`import` 的预览与执行等同旧 `init`，原视图不变，导入版本的来源记为 `import`；`init --apply`、`init --project` 只提示 → 实现；IPC `init` 改调 `registry.import`，返回结构不变；`capture-agents.sh` 的第 01、02 步改为 `import`、`import --apply`，另加一步 `init`，使第 03–07 步的前提不变 → 重新冻结 6 个文件并在 verification.md 写明差异
   - Verify: `npm test -- lifecycle-import api-characterization registry`；`capture-agents.sh` 比对只有 `*-01`、`*-02` 不同（及新增的 `init` 步骤文件）
   - Depends on: 3.1
-- [ ] 3.3 共用注册表的 Agent 汇总
+- [x] 3.3 共用注册表的 Agent 汇总
   - Files: `src/service/shared-agents.ts`、`test/shared-agents.test.ts`
   - Steps: 先写测试：对 `allAdapters` 中配置存在、按其 `share_registry` 解析出的注册表与当前相同的 Agent，给出各自的配置、全部场景的解析结果与全局视图；`share_registry = false` 的 Agent 不计入；当前项目的 `.skills.toml` 一并计入；Agent 名别名与大小写归一化 → 实现。供 3.4、5.1、5.2、5.3 共用
   - Verify: `npm test -- shared-agents`
