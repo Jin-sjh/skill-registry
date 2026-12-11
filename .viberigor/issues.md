@@ -127,3 +127,17 @@
 - 影响：本工具解析的 TOML 都是本机文件（配置、锁、来源索引、备份元数据），不解析下载的内容；需要有人在本机放一个特制的大文件才会变慢，不影响数据。
 - 范围外的原因：该依赖在 registry-foundation 之前就存在，升级依赖不属于本变更的任务。
 - 补充：无。
+
+## I-011 注册表根目录里有悬空链接时，读取注册表的命令都以 INTERNAL 失败
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，registry-foundation 阶段 5（代码审查）；提交 18116be
+- 位置：`src/registry.ts` 的 `listSkills`（`statSync(nameDir)`，改动前的 81b3a6f 里已经如此）；`src/service/health.ts` 的 `versionMismatches` 照搬了同样的写法
+- 现象：在注册表根目录放一个目标不存在的 junction（例如 `ghost`），`doctor`、`list`、`update` 的 `--json` 都输出 `ok:false`、`INTERNAL`、`ENOENT: no such file or directory, stat ...`，退出码 1。
+- 预期：读不了的条目跳过；`doctor` 把它作为一项警告报告，其余检查照常。
+- 复现：见上；探针脚本在阶段 5 用构建产物在临时目录运行。
+- 影响：用户手工往注册表里链入技能、之后删掉链接目标时，几乎所有命令都失败，`doctor` 也无法给出诊断。不影响数据。
+- 范围外的原因：根源是改动前就存在的 `listSkills`，影响所有命令；修改它会改变改动前的行为，应单独处理并一起修 `versionMismatches`。
+- 补充：无。
+

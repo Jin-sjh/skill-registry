@@ -203,21 +203,82 @@
 
 ## 规格一致性
 
-（阶段 5 填写）
+用 `vr-spec-verify` 检查（只读子代理逐条对照增量规格、代码与测试，2026-12-11）。
+
+| 维度 | 状态 |
+|---|---|
+| 完整性 | 40/40 个任务已勾选；47 条需求（ADDED 45、MODIFIED 2）都找到了实现 |
+| 正确性 | 89 个场景中 88 个有实际断言的测试，其中 5 个只部分覆盖或在下层测试；1 个没有自动化测试（见 WARNING 1） |
+| 一致性 | D1–D13 抽查，除下列两处外与实现一致 |
+
+### CRITICAL
+
+无。
+
+### WARNING
+
+1. sdk-client“基线命令输出逐字节一致”没有进入 `npm test`：`legacy-output` 只重放重新冻结过的条目，其余基线靠 `capture.sh`、`capture-agents.sh` 加 `diff -r`（项目流程指定的比对命令，每个检查点与本阶段都运行过）。**未解决**，见“未覆盖的范围”，待用户确认。
+2. `install --apply` 遇到损坏的来源索引时不抛 `REGISTRY_INDEX_CORRUPT`，而是 `status: failed`、退出码 0。**已修复**（`1e9fa22`）：`commitInstall` 回滚后重新抛出 `SdkError`；`lifecycle-install`“来源索引损坏”一条先失败后通过。
+
+### SUGGESTION
+
+3. 预览也会清理注册表里一小时前的 `.tmp-install-*`，与 D1“预览零写入”冲突；但规格“写入注册表是原子的”明文要求“每次命令开始时 SHALL 清理”。属于规格内部的冲突，**未解决**，待用户决定改哪一边。
+4. “中途失败回滚”在函数层验证（`registry-txn`），命令层没有“失败后无暂存残留”的断言。未处理：命令层不能注入失败。
+5. install 的“目录被占用”只用注入的 `FsOps` 模拟；理由见 7.5 行。未处理。
+6. “卸载后不留悬空链接”的“视图备份出现在 restore 列表中”没有直接断言。**已补**（`1e9fa22`，`lifecycle-uninstall`）。
+7. “并发写入”在来源索引层测试（两个进程各写 15 条），不是两个进程各运行一次 install。未处理，口径差异。
+8. `harness.lock` 的 `scene`、`projectRoot` 没有调用方写入；切换 harness 时没有投影的一侧保留旧值。design D9 已写明，规格原文未同步。未处理，阶段 6 同步规格时一并核对措辞。
+9. `backup.toml` 的 `dir` 只按 `/` 切分，Windows 上 `..\..\x` 能跳出注册表。**已修复**（`1e9fa22`）：两种分隔符都切分、拒绝盘符；`backups-scan` 新增 6 条，变异检查确认能抓到。
+10. 孤立版本“无删除路径”的静态守卫只覆盖 `service/orphans.ts` 的 import 链，`entry.ts` 靠阅读确认（8.2 已记录）。未处理。
+11. `--fix` 的逐字节测试没有包含项目 `.skills.toml`。**已补**（`1e9fa22`，`health-fix`）。
+
+### 未能核实
+
+- `sdk-exports-smoke`（依赖 `dist/`）与 `legacy-output`（主目录路径长度不齐时跳过）在本机是否实际执行：本阶段 `npm test` 全量只有 2 条跳过，都是 `materialize` 的 symlink 用例（基线里记录的历史跳过），所以这两个文件在本机都执行了。
+- “分支文本一致”只确认了两个测试文件存在，没有逐条核对分支覆盖。
+
+### 结论
+
+没有 CRITICAL。WARNING 2 条：1 条已修复，1 条待用户确认；SUGGESTION 9 条：3 条已修复或补测试，2 条待用户决定或阶段 6 处理，其余记录不改。
 
 ## 回归验证
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
+| 静态检查 | `npm run build`（`tsc` 严格模式）；`npx tsc --noEmit -p tsconfig.json` | 通过 | 无 | Lint 未配置（工程流程记录） |
+| 单元与集成 | `npm test` | 60 个文件，636 通过、2 跳过（`18116be` 之后）；阶段开始时 625 通过 | 无 | 2 条跳过为 `materialize` 的 symlink 用例（本机无 symlink 权限，测试基线已记录） |
+| 兼容性回归 | `capture.sh`、`capture-agents.sh` 与冻结基线 `diff -r` | `out/` 30 个文件、`out-agents/` 24 个文件逐字节一致（每次修复后重跑） | 无 | 无 |
+| 端到端 | `node .viberigor/changes/registry-foundation/evidence/walkthrough.mjs` | 退出码 0，10 步、44 条断言通过，真实目录未变（修复后重跑） | 无 | 无 |
+| Windows 真实环境 | `real-links.windows`、`real-rename.windows` | 6 条与 5 条，本机未跳过，全部通过 | 无 | 无 |
+| 安全 | `npm audit --omit=dev`；代码审查的安全项 | `smol-toml` 一个中等级别公告（GHSA-r4xh-jqrq-34v2） | 无 | `smol-toml` 是改动前就有的依赖，记为 I-010 |
+| 性能 | 未单独测 | 新命令都是一次性的本地文件操作；下载与解压有 60 秒超时与 200 MB 上限 | 无 | 未做性能测量 |
+| Hook 与 CI | 无 | 项目没有 Hook 与 CI 配置 | — | — |
 
 ## 审查
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| 没有 Critical；结论“修复后可合并” | `vr-requesting-code-review`，只读子代理审查 81b3a6f..1e9fa22 | — |
+| I1 ZIP 中没有 UTF-8 标志位的中文文件名被当作“本地文件头与目录不一致”拒绝 | 代码审查 | 实测属实（清掉标志位后被拒）。已修复 `18116be`：两处用同一解码规则（UTF-8，失败时 GBK）；`registry-zip` 新增 UTF-8 字节、GBK 字节两条，先失败后通过 |
+| I2 Windows 上 `finally` 里删除暂存目录抛 EPERM，会把已成功的安装或更新报成失败 | 代码审查 | 实测属实（以不共享删除方式打开文件时 `rmSync` 抛 EPERM，加重试也一样；Node 自己打开的文件不会挡住删除）。已修复 `18116be`：`removeStaging` 尽力而为；`real-rename.windows` 新增一条用 PowerShell 占住文件，先失败后通过。“改名遇到 EPERM 时短暂重试”属于 D5 的行为变化，未采纳 |
+| M3 备份目录已存在时回滚可能删掉另一份备份 | 代码审查 | 核实为不可达：来源索引按“名字@版本”只有一条记录，同一次 `update` 里两个来源组不会落到同一个版本目录。未改 |
+| M4 `update` 的新版本分支在目标目录已存在时什么都没装，却报告 `installed-new` | 代码审查 | 实测属实。已修复 `18116be`：内容相同视为无变化，不同则失败并给出目录；`lifecycle-update` 新增一条，先失败后通过 |
+| M5 内容相同的重复 install 不补写来源记录，之后 `update` 一直显示“来源未记录” | 代码审查 | 规格写明“内容相同则跳过”，改它是规格层面的变化。**未解决**，待用户决定 |
+| M6 残留写锁的接管有竞态（两个进程同时判定锁过期） | 代码审查 | 前提是之前有进程崩溃、且两个写入者在同一时刻判定过期；改名后再删也有同样的窗口，彻底解决需要换锁机制。未改，记入未覆盖的范围 |
+| M7 拿不到写锁时 `sleepSync` 会阻塞 Electron 主进程，最多 5 秒 | 代码审查 | 只在有竞争时发生，桌面端只有 import 会写索引。未改，记入未覆盖的范围 |
+| M8a 本地 ZIP 用 `readFileSync` 读入，没有大小上限 | 代码审查 | 文件由用户自己指定，解压仍受条目数与总量上限约束。未改 |
+| M8b 注册表根目录有悬空链接时 `doctor` 崩溃 | 代码审查 | 实测属实，且 `list`、`update` 同样失败；根源是改动前的 `listSkills`。记为范围外问题 I-011 |
+| M9 `fixHealth` 重写了一遍 `relinkOrder`；修复成败靠匹配动作句子；`.bak` 子串过滤会误伤 `foo.bakery` | 代码审查 | 前两项不影响行为，未改。`.bak` 的过滤与 `sync --prune` 的保护规则（`materialize.ts:58`）一致，改了反而两边不一致，未改 |
+| 建议：`restore <序号> --apply` 提示改用 ID | 代码审查 | 已有：预览输出总会显示 ID 与“执行: skills restore <ID> --apply”，列表末行说明序号会变化 |
 
 ## QA
 
-（阶段 5 填写）
+命令行工具，按真实使用方式运行：构建产物 `node dist/index.js --agent claude-code ...`，文字模式（不加 `--json`），在临时目录里，四个用户目录变量指向沙箱。依次运行 29 条命令：无参帮助、`init`、`init --apply`、`import`、`import --apply`、`install` 预览与执行、重复安装、不存在的来源、`list`、`list --scene nope`、`list --effective`、`why qa-a`、`why ghost`、`sync`、`store orphans`、`store prune`、`update`、`update --apply`、`uninstall`（无参、预览、未加 `--force`、加 `--force`）、`restore`（列表、999、序号预览）、`doctor`、`doctor --fix`、未知命令。
+
+- 输出逐条读过：提示完整，路径都在沙箱内，`init --apply` 给出改用 `import` 的提示，安装预览列出 `run.sh` 并提醒，卸载预览列出订阅、视图副本与“其他项目无法检查”，`restore` 预览给出 ID 与执行命令，`store prune` 多一行改名提示。
+- 退出码全部为 0，包括业务失败（来源不存在、仍被订阅、备份编号不存在）与未知命令：这是 README 17.1 写明的既有约定，未知命令显示帮助与改动前相同。
+- 观察：copy 模式下 `uninstall --force` 之后视图里的副本留下，`doctor` 报为“含 SKILL.md 但不在订阅解析结果里”（警告），符合 D7“副本不动”。
+- 桌面端：IPC 不变，由两个特征测试覆盖；本阶段没有启动桌面应用做手工检查。
 
 ## 验收条件
 
@@ -236,7 +297,19 @@
 
 ## 未覆盖的范围
 
-（阶段 5 填写）
+- **待用户确认**：
+  - 30 条命令行基线与 21 个三 Agent 补充基线中，没有重新冻结过的条目不在 `npm test` 里重放，只由 `capture.sh`、`capture-agents.sh` 加 `diff -r` 保证（规格一致性 WARNING 1）。
+  - 预览命令也会清理一小时前的安装暂存残留：规格内部“预览零写入”与“每次命令开始时清理”冲突（SUGGESTION 3）。
+  - 内容相同的重复 install 不补写来源记录（审查 M5）。
+- 没有验证、也没有改的：
+  - 残留写锁接管的竞态（M6）；拿不到写锁时阻塞 Electron 主进程最多 5 秒（M7）。
+  - 本地 ZIP 没有读入大小上限（M8a）。
+  - 保留清理时某份备份正被占用：代码跳过，留到下次，没有测试。
+  - 恢复其他 Agent 的视图备份只用 claude-code 测过；预览对投影文件只给出路径，不给出内容差异。
+  - 其他项目的 `.skills.toml` 无法检查（D7、D11 已声明）。
+  - 没有启动桌面应用做手工检查；没有性能测量。
+  - GitHub 下载只用本地服务模拟，没有访问真实的 api.github.com。
+- 范围外问题：I-010（`smol-toml` 安全公告）、I-011（注册表根目录的悬空链接让读取注册表的命令失败）。
 
 ## 交付
 
