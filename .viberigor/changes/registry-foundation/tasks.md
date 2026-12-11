@@ -93,7 +93,7 @@
   - Steps: 先写测试，覆盖“卸载必须点名版本”“卸载前检查全部 Agent 的订阅”“卸载时清理指向该版本的链接”“卸载前备份”：以 `SkillMeta.dir` 定位；同一 `名@版本` 多目录时不执行；被另一个 Agent 订阅时拒绝、`--force` 执行；先 `backupView` 再只删链接；副本不动并报告；版本目录改名移入 `.backups/uninstall/<名>@<版本>.<时间戳>/content/`，来源记录写同级 `source.toml`；改名失败同 2.6 → 实现；无参帮助加入 `uninstall`
   - Verify: `npm test -- lifecycle-uninstall link-backup link-status`
   - Depends on: 3.1, 3.3
-- [ ] 3.5 C2 检查点核对
+- [x] 3.5 C2 检查点核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`、`out/30-help-noargs.txt`
   - Steps: 全量验证与基线比对；无参帮助的变化随本组重新冻结；桌面端特征测试不修改即通过；提交并停下确认
   - Verify: `npm test` 全部通过；`diff -r` 只有 2.7、3.2 与第 30 条的已知差异

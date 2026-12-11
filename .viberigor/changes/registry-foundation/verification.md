@@ -27,6 +27,7 @@
 | 3.2 | 实现前运行 `npx vitest run test/lifecycle-import.test.ts`；实现后重跑；`npm run build`；`npm test`；两个采集脚本加 `diff -r` | 实现前 9 条全部失败；实现后 9 通过；构建通过；全量 47 个文件 479 通过、2 跳过；桌面端特征测试未修改即通过；`out-agents/` 的 `*-01`、`*-02` 与旧基线逐字节相同，只多出 3 个新文件 `*-08-init.txt`；`out/` 只有第 30 条不同 | `import` 的输出与旧 `init` 完全相同，所以 `*-01`、`*-02` 六个文件不需要重新冻结（任务原先预计会变）；`capture-agents.sh` 前两步改为 `import`、`import --apply`，沿用原文件名，末尾另加一步 `init` 并冻结 3 个新文件。`import` 在 `src/service/registry.ts` 原地改名（`importRegistry`），没有搬到 `lifecycle.ts`；本次复制进来的版本记入来源索引，类型为 `import`，位置是视图里的技能目录；跳过的版本和并表进来的旧专属注册表内容不记。`init` 直接创建配置，不需要 `--apply`；`init --apply`、`init --project` 只提示、不写任何东西（包括不建配置）。SDK 的 `registry.init` 改为无参数（BREAKING，实验分组），原行为在 `registry.import`；IPC `init` 改调 `registry.import`。连带修改三处旧测试：`sdk-client`（改调 `registry.import`）、`cli-json`（`init --apply`、`init --project` 的预期改为 `moved`，补上 `import`、`install`）、`render-restore-output`（函数改名）。`legacy-output` 的 Agent 序列改用 `import` 重放，仍与旧夹具一致 |
 | 3.3 | `npx vitest run test/shared-agents.test.ts`；去掉“注册表相同”的过滤后重跑；`npm run build`；`npm test` | 6 通过；去掉过滤后 1 条失败，恢复后 6 通过；构建通过；全量 48 个文件 485 通过、2 跳过 | 这一项的实现与测试是一起写的，没有先在空实现上看到失败，改用去掉过滤条件的办法验证测试有效。首次运行有 1 条失败，原因是测试里把设置项写成了 `share_registry`（应为 `shareRegistry`），改的是测试。新模块 `src/service/shared-agents.ts` 只读：当前 Agent 总是计入（没有配置时按默认配置），其他 Agent 要求配置存在且解析出的注册表相同；按配置文件路径去重；有项目根时给出每个 Agent 的项目视图目录，项目有 `.skills.toml` 时给出它各场景的解析结果。目前还没有调用方，3.4 起使用 |
 | 3.4 | 实现前运行 `npx vitest run test/lifecycle-uninstall.test.ts`；实现后 `npx vitest run test/lifecycle-uninstall.test.ts test/shared-agents.test.ts`；`npm run build`；`npm test`（含 link-backup、link-status）；两个采集脚本加 `diff -r` | 实现前 14 条全部失败；实现后 14 加 6 通过；构建通过；全量 49 个文件 499 通过、2 跳过；`out/` 只有第 30 条不同，`out-agents/` 无差异 | `uninstallSkill` 在 `src/service/lifecycle.ts`，`registry.uninstall` 接入 SDK 与命令行。测试里的视图链接在 Windows 上用 junction 创建（本机没有创建符号链接的权限）。改名被占用用注入的 `FsOps` 模拟，断言主目录快照前后相同；没有做“真实打开文件句柄”的测试，这一项与 2.6 一样留到 8.x 的真实 Windows 走查。与设计的出入见 design.md D7 的补充：多了 `backup.toml`、执行顺序、宽松模式空订阅算订阅、副本的判定。`shared-agents` 的场景条目加了 `subscriptions`，Agent 条目加了 `marker` |
+| 3.5 | `npm run build`；`npm test`；`capture.sh` 与 `capture-agents.sh` 重采后 `diff -r`（与 3.4 同一次运行，其后只改了文档与基线文件） | 构建通过；49 个文件 499 通过、2 跳过、0 失败；重新冻结第 30 条后两组基线均无差异 | 见下方“C2 检查点” |
 
 ### C0 检查点（2026-12-11）
 
@@ -43,6 +44,25 @@
 - 新模块 `src/registry/{hash,sources,txn}.ts`、`src/registry/fetch/{zip,local}.ts` 目前没有被命令行或 SDK 引用，C2 起接入；对现有命令的行为没有影响。行为上有变化的只有 `listSkills`（跳过点开头的名字）与 harness 锁（I-003 与摘要字段）。
 - 与设计的出入，均已写入 design.md 或任务备注：切换 harness 时另一侧字段的处理（D9 补充）；新增错误码 `REGISTRY_INDEX_LOCKED`；ZIP 不支持 ZIP64、反斜杠在所有平台都当作分隔符；`SKILL.md` 没有 frontmatter 块时拒绝安装。
 - 留给后续检查点的事项：安装需要下载时是异步的，而现有 SDK 方法都是同步的，C3 接入 GitHub 来源时要决定 `registry.install` 与 `registry.update` 的同步或异步形态。
+
+### C2 检查点（2026-12-11）
+
+- 任务 3.1–3.5 全部打勾。提交：`10e5784`（3.1）、`916f8da`（3.2）、`f360da6`（3.3）、`28f7577`（3.4）。
+- `npm run build` 通过；`npm test`：49 个文件，499 通过、2 跳过（基数不变），0 失败。C1 结束时为 45 个文件 452 通过。
+- 基线：
+  - `out/`：只重新冻结第 30 条（无参帮助）。`init` 一行改为“首次引导”，新增 `import`、`install`、`uninstall` 三行，其余行不变。其余 29 条逐字节一致。
+  - `out-agents/`：原有 21 个文件逐字节一致（`*-01`、`*-02` 改由 `import`、`import --apply` 采集，输出与旧 `init` 相同）；新增 3 个 `*-08-init.txt`。
+- 桌面端特征测试（`api-characterization`、`api-harness-characterization`）未修改即通过；IPC `init` 改调 `registry.import`，返回结构不变。
+- 命令行新增 `install`（本地目录与 ZIP）、`import`、`uninstall`；`init` 改为只做首次引导（BREAKING）。SDK 的 `registry` 分组新增 `install`、`import`、`uninstall`，`registry.init` 改为无参数（BREAKING，实验分组）。
+- 与设计或任务的出入，均已写入 design.md 或任务备注：
+  - `import` 留在 `src/service/registry.ts`，没有搬到 `lifecycle.ts`；`*-01`、`*-02` 六个基线文件不需要重新冻结。
+  - 卸载备份多一个 `backup.toml`；宽松模式空订阅算“被订阅”；执行顺序与副本判定（D7 补充）。
+  - 安装失败时删除本次新建且仍为空的注册表目录。
+- 留给后续检查点的事项：
+  - URL 与 `github:` 来源（C3）。目前 `install` 把它们当作路径，报“来源不存在”。
+  - 下载是异步的，现有 SDK 方法都是同步的，C3 要决定 `registry.install`、`registry.update` 的形态。
+  - 卸载备份的列出与恢复（C6）；在此之前卸载备份只能手动移回。
+  - 改名被占用只用注入的 `FsOps` 验证过，真实文件句柄的情形留到 8.x 的 Windows 走查。
 
 ## 规格一致性
 
