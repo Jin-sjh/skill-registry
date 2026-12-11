@@ -40,7 +40,7 @@
 - 复现：见 `.viberigor/artifacts/project/context/baseline-cli/out/23-harness-use-no-backup.txt` 与 `24-harness-restore-no-backup.txt`（采集脚本的命令顺序：先删除 `.mcp.json` 与 `models.json`，再 `harness use dev`，再 `harness restore dev`）。
 - 影响：删除过目标文件后再投影并恢复，会用旧内容覆盖用户的当前配置。触发条件是“目标文件被删除且投影记录未清理”，不常见，但后果是覆盖配置。
 - 范围外的原因：修复会改变 `harness restore` 的输出与行为，属于 harness 投影的修复，不属于“行为不变”的重构。
-- 补充：无。
+- 补充：2026-12-11 纳入 registry-foundation。用户选择的修复语义（design.md D9 方案 A）：同一 harness 连续投影时保留最早的备份，目标文件不存在（没有备份）时清空备份路径，切换到另一个 harness 时重新开始；`harness`、`model` 等字段一律取本次投影的值。与上面“预期”的差别是保留最早的备份，以便恢复到投影前的原始配置。
 
 ## I-004 桌面端 preload 以 ESM 编译，沙箱中加载失败，界面的 IPC 调用全部不可用
 
@@ -91,7 +91,7 @@
 
 ## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
 
-- 状态：暂缓（2026-12-11 用户决定，下一个任务的阶段 6 再问）
+- 状态：纳入 registry-foundation（2026-12-11 用户确认：重做后的 `why` 显示来源配置的真实路径，随该变更关闭）
 - 严重程度：低
 - 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
 - 位置：`src/cli/render/registry.ts` 的 `renderWhy` 固定输出 `(未知)`（agent-adapter-sdk 起）；SDK 的 `scene.why` 与 `--json` 已带真实来源。改造前是 `src/index.ts` 的 `cmdWhy` 调用 `resolveContext` 时没有传来源配置

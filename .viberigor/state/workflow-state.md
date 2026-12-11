@@ -299,3 +299,9 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-15：用户审核通过，`rules/project.md` 第 54、55 行按修订稿改为“Agent 差异只在适配描述里维护”与“入口只经 SDK 调用业务”；验证方式 `npx vitest run test/static-guards.test.ts` 9 项通过。阻塞项 (1) 解除。
 
 - `2026-12-11` S6-16：用户同意，`rules/project.md` 验证表中“入口行为”一行改为覆盖 `src/cli/`、`src/sdk/`、`src/service/`、`src/electron/`，验证命令加入 `capture-agents.sh` 比对与 `static-guards.test.ts`。
+
+- `2026-12-11` S6-17（registry-foundation 阶段 1 复核）：提案写于 agent-adapter-sdk 之前，对照现状修订：影响范围改为 `src/cli/`、`sdk/client.ts`、`service/`、`linking/backup.ts`、`electron/api.ts`；验收 8 写明 30 条与 21 个基线、BREAKING 命令的基线重新冻结。用户确认四项取舍：桌面端 IPC 名称与结构不变；`uninstall` 单版本可省略版本号；`restore` 先覆盖视图、MCP、模型与卸载备份，指令区块由 scene-model 接入；`update` 支持 GitHub 与本地路径。待用户确认修订后的提案，再进入阶段 2。
+
+- `2026-12-11` S6-18（registry-foundation 阶段 2，方案）：design.md v2 写成。独立工程评审（子代理，只提问题）17 条（必须解决 9、建议 5、存疑 3），关键几条核对代码属实后全部合并，处理对照见 design.md 末尾 Review Resolution。待用户确认：新增运行时依赖 fflate（D3）、I-003 的备份语义方案 A 或 B（D9）、harness.lock 增加可选摘要字段（D13）、新 why 是否一并解决 I-008（D11）。未提交。
+
+- `2026-12-11` S6-18 续：用户确认 design v2 的四项取舍：新增依赖 fflate（D3）；I-003 采用方案 A（D9）；harness.lock 增加可选字段 mcp_digest、model_digest（D13）；新 why 一并解决 I-008（D11）。proposal.md 同步修订（Modified Capabilities 改为 sdk-client、验收 8 的例外、依赖、harness.lock 可选字段、I-008）；issues.md 的 I-003 补充修复语义、I-008 状态改为纳入本变更。待用户确认整体方案后进入阶段 3。
