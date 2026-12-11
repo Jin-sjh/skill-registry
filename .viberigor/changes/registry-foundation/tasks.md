@@ -141,7 +141,7 @@
   - Steps: 先写测试，覆盖“孤立版本只读”“store prune 作为别名保留”“桌面端的查询接口保持不变”（`storePrune`）：按 3.3 的全部 Agent 计算；显示占用空间；静态守卫确认 `store`、`list --orphans` 的调用链不含任何删除函数 → 实现 → 重新冻结第 02 条
   - Verify: `npm test -- inventory-orphans static-guards api-characterization`
   - Depends on: 3.3
-- [ ] 5.2 以注册表为主的 `list` 与 `list --effective`
+- [x] 5.2 以注册表为主的 `list` 与 `list --effective`
   - Files: `src/service/inventory.ts`、`src/sdk/client.ts`（`registry.list`）、`src/cli/entry.ts`、`src/cli/render/registry.ts`、`test/inventory-list.test.ts`、`test/legacy-output.test.ts`、`out/01`、`05`、`26`、`29`、`out-agents/*-05-list.txt`
   - Steps: 先写测试，覆盖“注册表扫描跳过点开头的名字”“以注册表为主的列表”“列表的过滤”“原有的解析结果列表”：多 Agent 的生效情况与链接状态（对 `detectAgents` 的每个 Agent 建 client，读 `links.status()`）；来源“未知”；`--agent` 归一化；未知场景与 Agent 的业务失败；`legacy-output` 的 `list` 改比较 `list --effective` → 实现 → 重新冻结 7 个文件
   - Verify: `npm test -- inventory-list legacy-output cli-json`

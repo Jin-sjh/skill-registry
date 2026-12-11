@@ -121,7 +121,8 @@ describe('--json：每个命令', () => {
   it('data 与 SDK 的返回值一致', () => {
     json(['add', 'alpha']);
     const c = createClient({ agent: 'codex', home, projectRoot: cwd, env: {} });
-    expect(json(['list']).body.data).toEqual(JSON.parse(JSON.stringify(c.scene.effective())));
+    expect(json(['list', '--effective']).body.data).toEqual(JSON.parse(JSON.stringify(c.scene.effective())));
+    expect(json(['list']).body.data).toEqual(JSON.parse(JSON.stringify(c.registry.list({ agent: 'codex' }))));
     expect(json(['why', 'alpha']).body.data).toEqual(JSON.parse(JSON.stringify(c.scene.why('alpha'))));
     expect(json(['store', 'orphans']).body.data).toEqual({ orphans: c.registry.orphans() });
     expect(json(['store', 'prune']).body.data).toEqual({ orphans: c.registry.orphans(), renamedTo: 'store orphans' });

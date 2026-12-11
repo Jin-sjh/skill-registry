@@ -44,7 +44,8 @@ export function renderHelp(agents: string[]): void {
   log('  sync [--global|--project] [--prune] [--dry-run]');
   log('  add <name> [--project] [--scene <scene>]');
   log('  remove <name> [--project] [--scene <scene>]');
-  log('  list                   显示 global/project/effective 三组');
+  log('  list [--scene <名>] [--orphans] [--effective]  注册表里的技能：来源、场景、在各 Agent 的状态（--agent 只看一个 Agent）');
+  log('                         --effective 显示当前 Agent 的 global/project/effective 三组');
   log('  why <name>             解释技能来源与依赖');
   log('  doctor                 扫描未声明的 depends_on');
   log('  store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）');

@@ -103,3 +103,46 @@ export function renderOrphans(orphans: Orphan[], renamed: boolean): void {
   }
   if (renamed) log('`store prune` 已改名为 `store orphans`，从不删除。');
 }
+
+type InventoryResult = ReturnType<Client['registry']['list']>;
+type InventoryRow = Extract<InventoryResult, { status: 'ok' }>['rows'][number];
+
+export function sourceText(source: InventoryRow['source']): string {
+  if (!source) return '未知';
+  const sub = source.subpath ? `/${source.subpath}` : '';
+  switch (source.kind) {
+    case 'github':
+      return `GitHub ${source.location}${sub}${source.ref ? `@${source.ref}` : ''}`;
+    case 'zip':
+      return `ZIP ${source.location}`;
+    case 'local':
+      return `本地 ${source.location}`;
+    case 'import':
+      return `导入 ${source.location}`;
+  }
+}
+
+export const agentStateText = (a: InventoryRow['agents'][number]): string =>
+  `${a.agent}(${a.scope === 'project' ? '项目:' : ''}${a.state})`;
+
+export function renderInventory(result: InventoryResult): void {
+  if (result.status === 'unknown-agent') {
+    err(`未知的 Agent: ${result.agent}（可用: ${result.known.join(', ')}）`);
+    return;
+  }
+  if (result.status === 'unknown-scene') {
+    err(`场景不存在: ${result.scene}（现有场景: ${result.scenes.join(', ') || '无'}）`);
+    return;
+  }
+  log(`注册表: ${result.registry}`);
+  log(`当前 Agent: ${result.agent}  激活场景: ${result.activeScene}  查看的 Agent: ${result.agents.join(', ') || '(未检测到)'}`);
+  if (result.scene !== undefined) log(`只列场景 ${result.scene} 选中的版本`);
+  if (!result.rows.length) log('  (没有技能)');
+  for (const r of result.rows) {
+    log(
+      `  ${r.name}@${r.version}  来源: ${sourceText(r.source)}  场景: ${r.scenes.join(', ') || '-'}  当前场景: ${r.inActiveScene ? '是' : '否'}  Agent: ${r.agents.map(agentStateText).join(', ') || '-'}`,
+    );
+  }
+  result.errors.forEach((e) => log('⚠️', e));
+  log('当前 Agent 的解析结果（全局、项目、有效）: skills list --effective');
+}

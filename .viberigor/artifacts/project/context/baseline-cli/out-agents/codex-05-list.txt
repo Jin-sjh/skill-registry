@@ -1,11 +1,7 @@
-agent: codex  场景: general  模式: lenient
-全局技能 (3)：
-  demo-alpha@1.0.0
-  demo-beta@1.0.0
-  legacy-one@1.0.0
-项目技能 (0)：
-最终有效技能 (3)：
-  demo-alpha@1.0.0 [global]
-  demo-beta@1.0.0 [global]
-  legacy-one@1.0.0 [global]
+注册表: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codex\.skills-registry
+当前 Agent: codex  激活场景: general  查看的 Agent: codex
+  demo-alpha@1.0.0  来源: 未知  场景: general, work  当前场景: 是  Agent: codex(copy)
+  demo-beta@1.0.0  来源: 未知  场景: general  当前场景: 是  Agent: codex(copy)
+  legacy-one@1.0.0  来源: 导入 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codex\.codex\skills\legacy-one  场景: general  当前场景: 是  Agent: codex(copy)
+当前 Agent 的解析结果（全局、项目、有效）: skills list --effective
 exit=0

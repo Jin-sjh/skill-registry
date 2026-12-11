@@ -7,7 +7,7 @@
 // - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
 
 import { resolve } from 'node:path';
-import { resolveDefaultAgent } from '../agents/resolve.js';
+import { explicitAgent, resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
 import { createClient, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
 import type { Client } from '../sdk/index.js';
@@ -16,7 +16,16 @@ import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarness
 import { err, log } from './render/io.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
-import { renderBootstrap, renderDoctor, renderImport, renderInitMoved, renderList, renderOrphans, renderWhy } from './render/registry.js';
+import {
+  renderBootstrap,
+  renderDoctor,
+  renderImport,
+  renderInitMoved,
+  renderInventory,
+  renderList,
+  renderOrphans,
+  renderWhy,
+} from './render/registry.js';
 import { renderSubscription, renderSync, renderUse } from './render/sync.js';
 
 export interface RunOptions {
@@ -68,6 +77,7 @@ export function parseGlobal(rawArgs: string[]): { args: string[]; json: boolean 
 
 interface Session {
   agent: { name: string; source: AgentSource };
+  agentFlag?: string; // 命令行上写的 --agent（不含环境变量）；list 用它过滤
   client: () => Client; // 按需创建：帮助等命令不需要 client
   cwd: string;
   net: { fetch?: typeof fetch; githubApi?: string };
@@ -301,8 +311,14 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       return subscription(s, command, name, flags);
     case 'list': {
       if (flags.includes('--orphans')) return orphansOutcome(s, false);
-      const r = s.client().scene.effective();
-      return { data: r, render: () => renderList(s.agent.name, r) };
+      if (flags.includes('--effective')) {
+        // 改动前 list 的输出：当前 Agent 的全局、项目、有效三组解析结果
+        const r = s.client().scene.effective();
+        return { data: r, render: () => renderList(s.agent.name, r) };
+      }
+      const scene = flags.includes('--scene') ? (flagVal(flags, '--scene') ?? '') : undefined;
+      const r = s.client().registry.list({ scene, agent: s.agentFlag });
+      return { data: r, render: () => renderInventory(r) };
     }
     case 'why': {
       if (!name) return usage('用法: skills why <name>');
@@ -349,6 +365,7 @@ export function run(rawArgs: string[], opts: RunOptions = {}): number | Promise<
       cwd,
       net: { fetch: opts.fetch, githubApi: opts.githubApi },
       agent: { name: resolved.name, source: resolved.source },
+      agentFlag: explicitAgent(['node', 'skills', ...rawArgs], {}),
       client: () =>
         (client ??= createClient({
           agent: resolved.name,

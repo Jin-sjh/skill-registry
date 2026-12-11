@@ -14,7 +14,11 @@ const BASE_HOME = 'C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-basel
 const BASE_AGENTS = 'C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-agents';
 
 // 旧命令 → 在当前代码上得到同样输出的命令。随检查点更新（C2：init → import；C4：list → list --effective）。
-const LEGACY_COMMAND: Record<string, string[]> = { init: ['import'], 'init --apply': ['import', '--apply'] };
+const LEGACY_COMMAND: Record<string, string[]> = {
+  init: ['import'],
+  'init --apply': ['import', '--apply'],
+  list: ['list', '--effective'],
+};
 const legacy = (args: string[]): string[] => LEGACY_COMMAND[args.join(' ')] ?? args;
 
 const parents: string[] = [];
@@ -150,6 +154,7 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   const HELP_CHANGED: string[] = [
     '  init [--project]       预览/吸入技能到全局 registry',
     '  store prune [--dry-run] 预览当前配置未引用版本',
+    '  list                   显示 global/project/effective 三组',
   ];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');

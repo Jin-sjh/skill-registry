@@ -52,6 +52,8 @@ import {
 } from '../service/registry.js';
 import type { BootstrapResult, EffectiveResult, ImportResult, SkillOverview, WhyHit } from '../service/registry.js';
 import { findOrphans } from '../service/orphans.js';
+import { listInventory } from '../service/inventory.js';
+import type { InventoryOptions, InventoryResult } from '../service/inventory.js';
 import type { Orphan } from '../service/orphans.js';
 import { getSettings, setSettings, stateOverview } from '../service/settings.js';
 import type { Settings, StateOverview } from '../service/settings.js';
@@ -242,6 +244,8 @@ export interface Client {
     init(): BootstrapResult;
     /** 把当前 Agent 的全局视图（或项目视图）里的技能导入注册表。原 init 的行为。 */
     import(opts: { apply: boolean; projectOnly?: boolean }): ImportResult;
+    /** 以注册表为主的清单：每个版本的来源、选中它的场景、在各个检测到的 Agent 视图里的状态。只读。 */
+    list(opts?: InventoryOptions): InventoryResult;
     /** 不被任何场景选中的版本（共用注册表的全部 Agent 与当前项目）。只读，从不删除。 */
     orphans(): Orphan[];
     /** 从本地目录、ZIP 文件（须为绝对路径）、ZIP 地址或 GitHub 公开仓库安装。默认只预览，apply 才写入。异步：远程来源需要下载。 */
@@ -360,6 +364,7 @@ export function clientFor(ctx: AgentContext): Client {
     registry: {
       init: () => bootstrap(ctx),
       import: (o) => importRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
+      list: (o) => listInventory(ctx, o),
       orphans: () => findOrphans(ctx),
       install: (o) => installSkills(ctx, o),
       uninstall: (o) => uninstallSkill(ctx, o),
