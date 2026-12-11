@@ -115,6 +115,7 @@ installed_at = "2026-12-11T…Z"
 - **ZIP**：用 `fflate`（MIT，零依赖，0.8.4）的流式 `Unzip`：逐个条目解压，按实际解出的字节计数（不信任条目头里声明的大小），超限立即中止。
 - **GitHub**：来源写法 `github:owner/repo[/subpath][@ref]`，或 `https://github.com/owner/repo[/tree/<ref>/<subpath>]`。下载 `https://codeload.github.com/<owner>/<repo>/zip/<ref>`（未指定 ref 时用 `HEAD`），与 ZIP 走同一条解压路径；包内顶层目录是 `<repo>-<ref>/`，`subpath` 相对于这个顶层目录。只支持公开仓库，不读令牌。下载使用 Node 自带的 `fetch`，由调用方注入，测试替换为本地 HTTP 服务；超时 60 秒，响应体超过 200 MB 中止。
 - 端点、`HEAD` 与顶层目录命名在 C3 开始前用官方文档核实（`vr-source-driven-development`），核实结果与证据等级记入 verification.md；不可用时改用 `api.github.com/repos/<owner>/<repo>/zipball/<ref>`，接口不变。
+- 核实结果（C3，任务 4.1，2026-12-11）：`codeload.github.com/.../zip/<ref>`、`HEAD` 作为 ref、包内顶层目录的命名在官方文档里都没有写明。改用有文档的 `GET https://api.github.com/repos/<owner>/<repo>/zipball/<ref>`：返回 302，需要跟随重定向；省略 `<ref>` 时取默认分支，所以未指定 ref 时不再传 `HEAD`，而是不带 ref。顶层目录的名字不作假设：解压后若只有一个顶层目录，就以它为根，`subpath` 相对它。来源记录里未指定的 ref 不写。详见 verification.md“GitHub 下载端点核实”。
 - **备选**
   - 自写 ZIP 读取（Node `zlib.inflateRawSync` 加中央目录解析，约 150 行）：不加依赖，但要自己维护一个安全敏感的解析器（ZIP64、数据描述符、编码标志都要处理）。作为第二选择。
   - 调用系统工具（`git clone`、`tar -xf`）：Windows 自带的 `tar` 能解 ZIP，Linux 上的 GNU tar 不能；`git` 不一定安装。平台差异大，否决。

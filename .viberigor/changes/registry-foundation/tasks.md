@@ -102,7 +102,7 @@
 
 ## 4. C3 GitHub 来源与 update
 
-- [ ] 4.1 核实 GitHub 的 ZIP 下载端点
+- [x] 4.1 核实 GitHub 的 ZIP 下载端点
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 用官方文档核实 `codeload.github.com/<owner>/<repo>/zip/<ref>` 的可用性、`HEAD` 是否指向默认分支、包内顶层目录的命名；记录来源链接与证据等级；不可用时改用 `api.github.com/repos/<owner>/<repo>/zipball/<ref>` 并在 design.md 写明
   - Verify: verification.md 有核实记录，每条结论附官方链接

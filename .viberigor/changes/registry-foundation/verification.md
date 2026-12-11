@@ -28,6 +28,7 @@
 | 3.3 | `npx vitest run test/shared-agents.test.ts`；去掉“注册表相同”的过滤后重跑；`npm run build`；`npm test` | 6 通过；去掉过滤后 1 条失败，恢复后 6 通过；构建通过；全量 48 个文件 485 通过、2 跳过 | 这一项的实现与测试是一起写的，没有先在空实现上看到失败，改用去掉过滤条件的办法验证测试有效。首次运行有 1 条失败，原因是测试里把设置项写成了 `share_registry`（应为 `shareRegistry`），改的是测试。新模块 `src/service/shared-agents.ts` 只读：当前 Agent 总是计入（没有配置时按默认配置），其他 Agent 要求配置存在且解析出的注册表相同；按配置文件路径去重；有项目根时给出每个 Agent 的项目视图目录，项目有 `.skills.toml` 时给出它各场景的解析结果。目前还没有调用方，3.4 起使用 |
 | 3.4 | 实现前运行 `npx vitest run test/lifecycle-uninstall.test.ts`；实现后 `npx vitest run test/lifecycle-uninstall.test.ts test/shared-agents.test.ts`；`npm run build`；`npm test`（含 link-backup、link-status）；两个采集脚本加 `diff -r` | 实现前 14 条全部失败；实现后 14 加 6 通过；构建通过；全量 49 个文件 499 通过、2 跳过；`out/` 只有第 30 条不同，`out-agents/` 无差异 | `uninstallSkill` 在 `src/service/lifecycle.ts`，`registry.uninstall` 接入 SDK 与命令行。测试里的视图链接在 Windows 上用 junction 创建（本机没有创建符号链接的权限）。改名被占用用注入的 `FsOps` 模拟，断言主目录快照前后相同；没有做“真实打开文件句柄”的测试，这一项与 2.6 一样留到 8.x 的真实 Windows 走查。与设计的出入见 design.md D7 的补充：多了 `backup.toml`、执行顺序、宽松模式空订阅算订阅、副本的判定。`shared-agents` 的场景条目加了 `subscriptions`，Agent 条目加了 `marker` |
 | 3.5 | `npm run build`；`npm test`；`capture.sh` 与 `capture-agents.sh` 重采后 `diff -r`（与 3.4 同一次运行，其后只改了文档与基线文件） | 构建通过；49 个文件 499 通过、2 跳过、0 失败；重新冻结第 30 条后两组基线均无差异 | 见下方“C2 检查点” |
+| 4.1 | 阅读 GitHub 官方文档两页（REST“Download a repository archive (zip)”与“Downloading source code archives”） | `codeload`、`HEAD`、顶层目录命名都没有文档；有文档的是 `GET /repos/{owner}/{repo}/zipball/{ref}`（302，省略 ref 取默认分支） | 改用 `api.github.com` 的 zipball 端点，未指定 ref 时不带 ref，不假设顶层目录名。逐条结论、链接与证据等级见下方“GitHub 下载端点核实”；design.md D3 已补充 |
 
 ### C0 检查点（2026-12-11）
 
@@ -35,6 +36,31 @@
 - `npm run build` 通过；`npm test`：39 个文件，355 通过、2 跳过（跳过基数仍为 2），0 失败。改动前为 36 个文件 327 通过。
 - 基线：`capture.sh` 与 `capture-agents.sh` 重采后，与 `out/`（30 个文件）、`out-agents/`（21 个文件）`diff -r` 均为空。C0 不改业务代码，无重新冻结的条目。
 - 沙箱：新增测试全部在临时主目录下运行，覆盖四个用户目录变量；未触碰真实 Agent 目录。
+
+### GitHub 下载端点核实（任务 4.1，2026-12-11）
+
+读了两页官方文档（均返回 200）：
+
+- REST：<https://docs.github.com/en/rest/repos/contents?apiVersion=2022-11-28>，“Download a repository archive (zip)”一节
+- 指南：<https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives>
+
+| 问题 | 结论 | 证据等级 | 出处 |
+|---|---|---|---|
+| `codeload.github.com/<owner>/<repo>/zip/<ref>` 是否有文档 | 两页都没有提到这个主机或这种写法 | 无文档 | 两页 |
+| 有文档的下载方式 | `GET /repos/{owner}/{repo}/zipball/{ref}`，成功时返回 302，文档要求客户端跟随重定向或读取 `Location` | 官方文档 | REST |
+| 未指定 ref | 说明文字写明省略 ref 时用仓库默认分支。同一页的参数表又把 ref 标成 required，页面自相矛盾，以说明文字为准 | 官方文档（有矛盾） | REST |
+| `HEAD` 能否作为 ref | 没有写明；ref 只说是提交、分支或标签的名字 | 无文档 | REST |
+| 包内顶层目录的名字 | 只写明仓库名是目录结构的一部分，具体格式没有写明 | 无文档 | 指南 |
+| 公开仓库是否需要认证、未认证的限额 | 这两页都没有写明 | 未核实 | — |
+| 网页下载地址 | 有文档的是 `github.com/<owner>/<repo>/archive/refs/heads/<分支>.zip`、`…/refs/tags/<标签>.zip`、`…/archive/<提交>.zip`，需要先知道 ref 是哪一类 | 官方文档 | 指南 |
+| 内容是否稳定 | 同一提交的归档文件内容不变，压缩包的字节布局可能变；分支与标签的归档内容会随之后的提交变化 | 官方文档 | 指南 |
+
+决定：
+
+- 下载用 `https://api.github.com/repos/<owner>/<repo>/zipball[/<ref>]`，未指定 ref 时不带 ref。不用 `codeload` 与 `HEAD`，因为都没有文档。不用网页下载地址，因为要先区分 ref 的类别。
+- 不假设顶层目录的名字，解压后只有一个顶层目录时以它为根。
+- 比较更新用解压后的树哈希，不用压缩包的字节，与“字节布局可能变”一致。
+- 没有核实的一项：未认证请求的限额。`api.github.com` 对未认证请求有按 IP 的限额，这一点来自通常的了解，本次没有找到这两页上的出处；实现把非 2xx 的响应一律报告为“来源不可达”并带上状态码。
 
 ### C1 检查点（2026-12-11）
 
