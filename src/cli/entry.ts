@@ -322,8 +322,8 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
     }
     case 'why': {
       if (!name) return usage('用法: skills why <name>');
-      const r = s.client().scene.why(name);
-      return { data: r, render: () => renderWhy(name, r) };
+      const r = s.client().registry.why(name);
+      return { data: r, render: () => renderWhy(r) };
     }
     case 'doctor': {
       const r = s.client().doctor.run();

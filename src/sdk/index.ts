@@ -33,7 +33,16 @@ export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
 export type { BootstrapResult, ImportResult } from '../service/registry.js';
 export type { Orphan } from '../service/orphans.js';
-export type { InventoryAgentState, InventoryOptions, InventoryResult, InventoryRow } from '../service/inventory.js';
+export type {
+  InventoryAgentState,
+  InventoryOptions,
+  InventoryResult,
+  InventoryRow,
+  WhyReason,
+  WhyResult,
+  WhySubscription,
+  WhyVersion,
+} from '../service/inventory.js';
 export type {
   InstallOptions,
   InstallProblem,

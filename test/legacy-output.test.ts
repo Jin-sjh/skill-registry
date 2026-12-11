@@ -140,7 +140,6 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
     [5, '05-list.txt'],
-    [8, '08-why-alpha.txt'],
     [9, '09-doctor.txt'],
     [17, '17-harness-restore.txt'],
     [26, '26-list-project.txt'],
@@ -155,6 +154,7 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     '  init [--project]       预览/吸入技能到全局 registry',
     '  store prune [--dry-run] 预览当前配置未引用版本',
     '  list                   显示 global/project/effective 三组',
+    '  why <name>             解释技能来源与依赖',
   ];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');

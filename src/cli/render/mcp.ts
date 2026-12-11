@@ -46,7 +46,7 @@ export function renderHelp(agents: string[]): void {
   log('  remove <name> [--project] [--scene <scene>]');
   log('  list [--scene <名>] [--orphans] [--effective]  注册表里的技能：来源、场景、在各 Agent 的状态（--agent 只看一个 Agent）');
   log('                         --effective 显示当前 Agent 的 global/project/effective 三组');
-  log('  why <name>             解释技能来源与依赖');
+  log('  why <name>             技能的版本与来源、订阅它的场景、在各 Agent 的状态、依赖关系');
   log('  doctor                 扫描未声明的 depends_on');
   log('  store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）');
   log('  harness ...            环境预设切换（harness list 查看子命令）');

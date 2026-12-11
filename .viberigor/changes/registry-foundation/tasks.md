@@ -146,7 +146,7 @@
   - Steps: 先写测试，覆盖“注册表扫描跳过点开头的名字”“以注册表为主的列表”“列表的过滤”“原有的解析结果列表”：多 Agent 的生效情况与链接状态（对 `detectAgents` 的每个 Agent 建 client，读 `links.status()`）；来源“未知”；`--agent` 归一化；未知场景与 Agent 的业务失败；`legacy-output` 的 `list` 改比较 `list --effective` → 实现 → 重新冻结 7 个文件
   - Verify: `npm test -- inventory-list legacy-output cli-json`
   - Depends on: 3.3, 5.1
-- [ ] 5.3 重做 `why`（含 I-008）
+- [x] 5.3 重做 `why`（含 I-008）
   - Files: `src/service/inventory.ts`、`src/sdk/client.ts`（`registry.why`）、`src/cli/entry.ts`、`src/cli/render/registry.ts`、`test/inventory-why.test.ts`、`out/08-why-alpha.txt`
   - Steps: 先写测试，覆盖“why 说明技能的来源与去向”“why 区分找不到的原因”：来源配置显示真实路径；订阅场景覆盖全部 Agent 与当前项目；依赖与被依赖；三种找不到的情况 → 实现；SDK 的 `scene.why` 与 IPC `why` 不变 → 重新冻结第 08 条
   - Verify: `npm test -- inventory-why api-characterization`

@@ -141,3 +141,89 @@ export function listInventory(ctx: AgentContext, opts: InventoryOptions = {}): I
     errors,
   };
 }
+
+// ---- why：一个技能从哪来、被谁订阅、在哪里生效 ----
+
+export interface WhyVersion {
+  version: string;
+  dir: string;
+  source: SourceRecord | null;
+  dependsOn: string[];
+}
+
+export interface WhySubscription {
+  owner: string; // Agent 的规范名；项目订阅时为项目根
+  kind: 'global' | 'project';
+  scene: string;
+  version: string; // 该场景选中的版本
+  configFile: string; // 选中它的配置文件的真实路径
+  implicit: boolean; // 宽松模式下空订阅选中全部，不是显式订阅
+}
+
+export type WhyReason = 'not-subscribed' | 'not-active' | 'not-linked';
+
+export type WhyResult =
+  | { status: 'not-in-registry'; name: string; registry: string }
+  | {
+      status: 'ok';
+      name: string;
+      registry: string;
+      agent: string; // 当前 Agent（规范名）
+      versions: WhyVersion[];
+      dependents: Array<{ name: string; version: string; range: string }>; // 依赖它的技能
+      subscriptions: WhySubscription[]; // 共用注册表的全部 Agent 的全局场景，加当前项目
+      agents: Array<InventoryAgentState & { version: string }>; // 各 Agent 视图里的实际状态
+      effective: boolean; // 在当前 Agent 的视图里是 link 或 copy
+      reason?: WhyReason; // 未生效的原因
+      viewState?: LinkState; // reason 为 not-linked 时：当前 Agent 视图里的实际状态
+      errors: string[];
+    };
+
+export function whyInventory(ctx: AgentContext, name: string): WhyResult {
+  const shared = sharedAgents(ctx);
+  const mine = shared.skills.filter((s) => s.name === name);
+  if (!mine.length) return { status: 'not-in-registry', name, registry: shared.registry };
+
+  const sources = new Map(readSources(shared.registry).map((r) => [keyOf(r), r]));
+  const dependents = shared.skills.flatMap((s) =>
+    s.dependsOn
+      .filter((d) => d === name || d.startsWith(`${name}@`))
+      .map((range) => ({ name: s.name, version: s.version, range })),
+  );
+
+  const subscriptions: WhySubscription[] = [];
+  const collect = (owner: string, kind: 'global' | 'project', configFile: string, scenes: typeof shared.agents[number]['scenes']): void => {
+    for (const scene of scenes) {
+      for (const hit of scene.skills.filter((s) => s.name === name)) {
+        subscriptions.push({ owner, kind, scene: scene.scene, version: hit.version, configFile, implicit: scene.subscriptions.length === 0 });
+      }
+    }
+  };
+  for (const a of shared.agents) collect(a.name, 'global', a.configFile, a.scenes);
+  if (shared.project) collect(shared.project.root, 'project', shared.project.configFile, shared.project.scenes);
+
+  // 当前 Agent 总要看（即使没检测到它的目录），其余只看检测到的
+  const detected = inventoryAgents(ctx);
+  const contexts = Array.isArray(detected) ? detected : [];
+  if (!contexts.includes(ctx)) contexts.unshift(ctx);
+  const { states, errors } = agentStates(contexts);
+  const agents = mine.flatMap((s) => (states.get(keyOf(s)) ?? []).map((st) => ({ ...st, version: s.version })));
+
+  const own = agents.filter((a) => a.agent === ctx.adapter.name);
+  const effective = own.some((a) => a.state === 'link' || a.state === 'copy');
+  const base = {
+    status: 'ok' as const,
+    name,
+    registry: shared.registry,
+    agent: ctx.adapter.name,
+    versions: mine.map((s) => ({ version: s.version, dir: s.dir, source: sources.get(keyOf(s)) ?? null, dependsOn: s.dependsOn })),
+    dependents,
+    subscriptions,
+    agents,
+    effective,
+    errors,
+  };
+  if (effective) return base;
+  if (own.length) return { ...base, reason: 'not-linked', viewState: own[0].state };
+  return { ...base, reason: subscriptions.length ? 'not-active' : 'not-subscribed' };
+}

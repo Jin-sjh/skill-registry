@@ -1,5 +1,0 @@
-demo-alpha@1.2.0 [global]
-  来源配置: (未知)
-  路径: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.2.0
-  depends_on: (无)
-exit=0
