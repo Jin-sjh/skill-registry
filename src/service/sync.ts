@@ -2,6 +2,7 @@
 // 入口（CLI 与桌面端）负责渲染。写入顺序与原 runSync / runSyncApi 保持一致：
 // 配置只读 → 全局视图（备份、物化）→ 全局锁 → 项目视图（备份、物化）→ 项目锁。
 // 从 C3 起接收 AgentContext：路径来自 ctx.paths，项目根来自 ctx.projectRoot。
+import { pruneBackups } from '../backups/retention.js';
 import { projectLockPath } from '../config.js';
 import { writeLock } from '../lock.js';
 import { autoOrderFor } from '../linking/strategy.js';
@@ -78,6 +79,7 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
   if (opts.restore) {
     const target = opts.projectOnly && root ? projectViewOf(ctx, root) : ctx.paths.viewDir;
     result.restore = { lines: restoreView(opts.restore, target, relinkOrder(ctx)), from: opts.restore };
+    pruneBackups(ctx, { protect: [opts.restore] });
     return result;
   }
 
@@ -119,6 +121,7 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
     }
   }
 
+  if (!opts.dryRun) pruneBackups(ctx);
   result.summary = {
     scene: cfg.active_scene,
     globalCount: shouldGlobal ? context.globalSkills.length : undefined,

@@ -8,6 +8,7 @@ import type { SkillsConfig } from '../config.js';
 import { doctor } from '../doctor.js';
 import type { DoctorFinding } from '../doctor.js';
 import { currentMcpDigest, currentModelDigest } from '../harness.js';
+import { pruneBackups } from '../backups/retention.js';
 import { backupView } from '../linking/backup.js';
 import { realFs } from '../linking/fs-ops.js';
 import type { FsOps } from '../linking/fs-ops.js';
@@ -318,6 +319,7 @@ export function fixHealth(ctx: AgentContext, deps: { fs?: FsOps } = {}): HealthF
       }
     }
   }
+  if (result.backups.length) pruneBackups(ctx, { protect: result.backups.map((b) => b.backup) });
   result.after = checkHealth(ctx);
   return result;
 }

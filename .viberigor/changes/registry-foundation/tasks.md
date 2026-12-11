@@ -194,7 +194,7 @@
   - Steps: 先写测试，覆盖“恢复前预览”“恢复视图与投影”“恢复技能备份”：序号与 ID 都可用、预览零写入且总是显示 ID、不存在的编号是业务失败；视图走 `restoreView`；恢复前先备份当前内容；卸载恢复后 `hashSkillDir` 与卸载前相同、来源记录恢复、原位置已存在时拒绝；更新备份先备份当前版本再换入；`sync --restore`、`harness restore` 与新入口结果一致 → 实现；`backups` 分组标注实验性；无参帮助加入 `restore`
   - Verify: `npm test -- backups-restore link-backup harness sdk-exports-smoke`
   - Depends on: 7.1
-- [ ] 7.3 每个目标保留最近 20 份
+- [x] 7.3 每个目标保留最近 20 份
   - Files: `src/backups/retention.ts`、调用点（`service/sync.ts`、`service/harness.ts`、`service/lifecycle.ts`、`service/health.ts`、`service/backups.ts`）、`test/backups-retention.test.ts`
   - Steps: 先写测试，覆盖“每个目标保留最近 20 份备份”“保留上限不删除仍在使用的备份”：超过 20 份删最旧；恢复最旧的一份、`harness.lock` 引用的备份、含 junction 的旧格式备份三种情况；删除含链接的备份时注册表版本目录完整 → 实现，在每个命令的全部写入完成后调用
   - Verify: `npm test -- backups-retention link-backup real-links`

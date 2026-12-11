@@ -1,5 +1,6 @@
 // 技能生命周期（registry-foundation design D1、D5）：install / import / uninstall / update。
 // 本文件只经 AgentContext 取路径；来源路径由入口解析为绝对路径后传入。默认只预览，apply 才写入。
+import { pruneBackups } from '../backups/retention.js';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
@@ -421,6 +422,7 @@ export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: 
     }
   }
   removeIfEmpty(dirname(dir));
+  pruneBackups(ctx, { protect: [backup, ...viewBackups] });
   return { ...plan, status: 'ok', viewBackups, warnings };
 }
 
@@ -646,5 +648,6 @@ export async function updateSkills(ctx: AgentContext, opts: UpdateOptions, deps:
     for (const s of stagings) rmSync(s, { recursive: true, force: true });
   }
   entries.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  if (opts.apply && applied.length) pruneBackups(ctx, { protect: applied.map((a) => a.backup) });
   return opts.apply ? { status: 'ok', registry, entries, applied } : { status: 'checked', registry, entries };
 }

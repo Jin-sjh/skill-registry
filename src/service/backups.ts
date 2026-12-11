@@ -2,6 +2,7 @@
 // 默认预览；apply 才恢复。恢复之前先备份当前内容，恢复本身也能撤销。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pruneBackups } from '../backups/retention.js';
 import { restoreFileBackup, restoreViewBackup, stampOf, viewBackupEntries } from '../backups/restore.js';
 import { scanBackups } from '../backups/scan.js';
 import type { BackupEntry } from '../backups/scan.js';
@@ -137,6 +138,18 @@ function restoreUpdate(b: BackupListEntry, registry: string, fs: FsOps, now: Dat
 }
 
 export function restoreBackup(
+  ctx: AgentContext,
+  ref: string,
+  opts: { apply: boolean; now?: Date },
+  deps: { fs?: FsOps } = {},
+): RestoreResult {
+  const r = restoreWithoutPrune(ctx, ref, opts, deps);
+  // 恢复完成之后才清理；被恢复的那份与恢复前做的那份都不删
+  if (r.status === 'ok') pruneBackups(ctx, { protect: [r.backup.path, r.saved] });
+  return r;
+}
+
+function restoreWithoutPrune(
   ctx: AgentContext,
   ref: string,
   opts: { apply: boolean; now?: Date },
