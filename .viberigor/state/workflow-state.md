@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 6（四个变更）。其中 agent-adapter-sdk 已完成并归档到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）。段 6 其余三个变更 `registry-foundation`、`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3（抽取共享服务层）已由用户决定关闭，归档到 `.viberigor/changes/archive/2026-12-11-extract-shared-service/`。
+- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：agent-adapter-sdk 的阶段 1 至 7 全部完成（S6-1 至 S6-14）。
-- 当前需求及其目录：无进行中的需求。
-- 本任务起点提交与最近一次提交：agent-adapter-sdk 起点 `cb074fb`，代码最后提交 `78658e9`，规格同步 `555c7df`，归档提交见 S6-14。
-- 阻塞与所需输入：(1) `rules/project.md` 两条过时规则的修订待用户审核（见 S6-14）；(2) 本地 `main` 上的记录与归档提交未推送；(3) 范围外问题 I-001 至 I-008 的去向（I-008 已暂缓）。
-- 下一动作：由用户决定：(1) 审核项目规则修订；(2) 是否推送本地记录与归档提交；(3) 下一个任务（`registry-foundation` 为下一个依赖 agent-adapter-sdk 的变更）。
+- 当前阶段与步骤：registry-foundation 阶段 3（规格与任务）已写成，待用户确认后进入阶段 4 的 C0（S6-19）。
+- 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
+- 本任务起点提交与最近一次提交：阶段 4 开始时写入 verification.md 与此处；阶段 2 提交 `5f5df7d`，阶段 3 提交见 S6-19。
+- 阻塞与所需输入：(1) 用户确认阶段 3 的规格与任务；(2) 本地 `main` 上的阶段 2、3 提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
+- 下一动作：用户确认后进入阶段 4，从 C0（tasks 1.1–1.4）开始，建立 verification.md 并记下任务起点提交。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -305,3 +305,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-18（registry-foundation 阶段 2，方案）：design.md v2 写成。独立工程评审（子代理，只提问题）17 条（必须解决 9、建议 5、存疑 3），关键几条核对代码属实后全部合并，处理对照见 design.md 末尾 Review Resolution。待用户确认：新增运行时依赖 fflate（D3）、I-003 的备份语义方案 A 或 B（D9）、harness.lock 增加可选摘要字段（D13）、新 why 是否一并解决 I-008（D11）。未提交。
 
 - `2026-12-11` S6-18 续：用户确认 design v2 的四项取舍：新增依赖 fflate（D3）；I-003 采用方案 A（D9）；harness.lock 增加可选字段 mcp_digest、model_digest（D13）；新 why 一并解决 I-008（D11）。proposal.md 同步修订（Modified Capabilities 改为 sdk-client、验收 8 的例外、依赖、harness.lock 可选字段、I-008）；issues.md 的 I-003 补充修复语义、I-008 状态改为纳入本变更。待用户确认整体方案后进入阶段 3。
+
+- `2026-12-11` S6-19（registry-foundation 阶段 3，规格与任务）：用户确认 design v2 后写增量规格：新能力 `skill-lifecycle`（20 条需求）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8），以及 `sdk-client` 的 MODIFIED（“公开表面分稳定与实验两级”加入 `backups` 分组；“现有命令行输出不变”列出本变更的例外）。tasks.md 40 个任务，按 C0–C6 分组加集成检查，每组以检查点核对收尾；格式与依赖顺序脚本核对通过。proposal.md 的“需保留的现有行为”补写哪些需求是对现状的补记；design.md 的第二个未决问题已定（每个技能版本一条来源记录），移入 D2；issues.md 新增 I-009（`getSkill` 按字符串比较版本）。待用户确认后进入阶段 4。

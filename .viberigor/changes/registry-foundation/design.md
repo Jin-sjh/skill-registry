@@ -106,6 +106,7 @@ installed_at = "2026-12-11T…Z"
 - 并发（桌面端与命令行可能同时运行）：写索引前以 `O_EXCL` 创建 `.skills-sources.lock`，在锁内重新读取、合并本次改动、写入、删除锁；锁文件超过 10 分钟视为残留，可接管。拿不到锁时等待最多 5 秒，超时报错、不写入。
 - 读取损坏时抛 `SdkError('REGISTRY_INDEX_CORRUPT')`，不当作“没有记录”（与 `harness.lock` 的规则一致）。
 - `share_registry = false` 时，每个 Agent 的注册表各有一份索引。
+- 一次安装多个技能（`--all`）时，每个技能版本各记一条，`subpath` 各不相同。
 - 备选：在版本目录内放 `.skill-source.toml`。否决：它会成为技能内容的一部分，被链接进视图、计入 `hashSkillDir`，使 `links.status()` 的副本比较与旧 lock 的哈希都发生变化。
 - 备选：记进 `.skills.lock`。否决：锁属于视图，一个注册表对应多个视图；且锁的格式是对外契约。
 
@@ -320,8 +321,7 @@ installed_at = "2026-12-11T…Z"
 
 ## Open Questions
 
-- `getSkill` 的版本排序修复归哪个变更（建议记为 I-009，由 `scene-model` 在重写解析时处理）。
-- `--all` 安装多个技能时是否需要每个技能单独的来源条目：本设计按“每个版本一条”记录，`subpath` 不同。
+- `getSkill` 的版本排序修复归哪个变更：已记为 I-009，建议由 `scene-model` 在重写解析时处理；不影响本变更的实现。
 
 ## Review Resolution
 

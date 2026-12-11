@@ -29,6 +29,7 @@
 - `sync --restore <路径>` 在新 `restore` 上线后继续可用（兼容窗口见 design.md）。
 - 项目 `.skills.toml` 与 `.skills.lock` 的文件格式不变；`harness.lock` 只增加可选字段 `mcp_digest`、`model_digest`（用于检出投影被外部改动），`schema` 不变。
 - 桌面端 IPC 方法名与 `{ ok, data }` 返回结构不变（`init`、`storePrune`、`listSkills`、`why`、`doctor` 照常可用；`init` 的 IPC 内部改调 `import`）；IPC 的改名与新结构留给 `desktop-ui-v2`。依据：用户 2026-12-11 确认。
+- 对现状的补记（规格里以 ADDED 写出、以现有代码与测试的实际行为为准）：`skill-lifecycle` 的“导入已有视图”（即旧 `init` 的预览与吸入行为）；`skill-inventory` 的“原有的解析结果列表”（旧 `list` 的输出）；`health-check` 的“依赖扫描保持不变”（旧 `doctor` 与 `doctor.run()`）；`backup-restore` 的“原有的恢复入口继续可用”（旧 `sync --restore` 与 `harness restore`，去掉 I-001 的多余输出）。
 - 运行时依赖：新增 `fflate`（ZIP 解压，用户 2026-12-11 确认），项目规则的依赖条目同步修改；不再新增其他运行时依赖。
 
 ## Acceptance Criteria
