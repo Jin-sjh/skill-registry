@@ -23,6 +23,8 @@ export interface RunOptions {
   env?: Record<string, string | undefined>;
   home?: string;
   cwd?: string;
+  fetch?: typeof fetch; // 远程来源的下载，缺省用全局 fetch
+  githubApi?: string; // 测试用：GitHub 接口的地址
 }
 
 // 一条命令的执行结果：data 给 --json，render 给文字输出。
@@ -68,6 +70,7 @@ interface Session {
   agent: { name: string; source: AgentSource };
   client: () => Client; // 按需创建：帮助等命令不需要 client
   cwd: string;
+  net: { fetch?: typeof fetch; githubApi?: string };
 }
 
 // --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
@@ -214,7 +217,7 @@ function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcom
 }
 
 // install <来源> [--skill <名>]... [--all] [--apply]：--skill 的值不算来源。
-function installCommand(s: Session, flags: string[]): Outcome {
+async function installCommand(s: Session, flags: string[]): Promise<Outcome> {
   const skills: string[] = [];
   let source: string | undefined;
   for (let i = 0; i < flags.length; i++) {
@@ -224,9 +227,10 @@ function installCommand(s: Session, flags: string[]): Outcome {
     } else if (!flags[i].startsWith('--')) source ??= flags[i];
   }
   if (!source) return usage('用法: skills install <来源> [--skill <名>]... [--all] [--apply]');
-  // 相对路径按当前目录解析（服务层不读 process.cwd()）
-  const r = s.client().registry.install({
-    source: resolve(s.cwd, source),
+  // 本地路径按当前目录解析（服务层不读 process.cwd()）；github: 与 http(s) 地址原样传入
+  const r = await s.client().registry.install({
+    ...s.net,
+    source: /^(github:|https?:\/\/)/i.test(source) ? source : resolve(s.cwd, source),
     apply: flags.includes('--apply'),
     skills,
     all: flags.includes('--all'),
@@ -234,7 +238,7 @@ function installCommand(s: Session, flags: string[]): Outcome {
   return { data: r, render: () => renderInstall(r) };
 }
 
-function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome {
+function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
   const name = firstPositional(flags);
   switch (command) {
     case 'init': {
@@ -311,18 +315,25 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
   }
 }
 
-// 返回退出码。文字模式下的未处理异常照旧抛出（由 Node 打印堆栈并以 1 退出）。
-export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
+// 返回退出码；需要下载的命令（install、update）返回 Promise。文字模式下的未处理异常照旧抛出（由 Node 打印堆栈并以 1 退出）。
+export function run(rawArgs: string[], opts: RunOptions = {}): number | Promise<number> {
   const env = opts.env ?? process.env;
   const { args, json } = parseGlobal(rawArgs);
   const command = args[0] ?? '';
   const flags = args.slice(1);
+  const fail = (e: unknown): number => {
+    if (!json) throw e;
+    const error = toSdkError(e);
+    console.log(JSON.stringify({ ok: false, error: { code: error.code, message: error.message } }, null, 2));
+    return 1;
+  };
   try {
     const resolved = resolveDefaultAgent({ argv: ['node', 'skills', ...rawArgs], env, home: opts.home });
     let client: Client | undefined;
     const cwd = opts.cwd ?? process.cwd();
     const session: Session = {
       cwd,
+      net: { fetch: opts.fetch, githubApi: opts.githubApi },
       agent: { name: resolved.name, source: resolved.source },
       client: () =>
         (client ??= createClient({
@@ -332,17 +343,31 @@ export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
           env: { ...env },
         })),
     };
+    const finish = (outcome: Outcome): number => {
+      if (json) {
+        console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
+      } else {
+        outcome.render();
+      }
+      return 0;
+    };
     const outcome = dispatch(session, command, flags, opts.home);
-    if (json) {
-      console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
-    } else {
-      outcome.render();
-    }
-    return 0;
+    return outcome instanceof Promise ? outcome.then(finish, fail) : finish(outcome);
   } catch (e) {
-    if (!json) throw e;
-    const error = toSdkError(e);
-    console.log(JSON.stringify({ ok: false, error: { code: error.code, message: error.message } }, null, 2));
-    return 1;
+    return fail(e);
   }
+}
+
+// 同步命令用。install、update 需要下载，请用 runCliAsync。
+export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
+  const r = run(rawArgs, opts);
+  if (typeof r !== 'number') {
+    r.catch(() => undefined);
+    throw new Error('该命令是异步的，请用 runCliAsync');
+  }
+  return r;
+}
+
+export async function runCliAsync(rawArgs: string[], opts: RunOptions = {}): Promise<number> {
+  return run(rawArgs, opts);
 }

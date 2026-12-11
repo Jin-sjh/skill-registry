@@ -112,7 +112,7 @@
   - Steps: 先写测试：两种写法解析出 owner、repo、ref、子路径；未指定 ref 时为 `HEAD`；下载由注入的 `fetch` 指向 1.4 的本地服务；去掉包内顶层目录后再取子路径；60 秒超时与 200 MB 上限（测试用可注入的更小阈值）；404 与网络失败报告“来源不可达”；不读任何环境变量 → 实现
   - Verify: `npm test -- registry-github static-guards`
   - Depends on: 4.1, 2.4
-- [ ] 4.3 `install` 支持 GitHub 来源
+- [x] 4.3 `install` 支持 GitHub 来源
   - Files: `src/service/lifecycle.ts`、`src/cli/entry.ts`、`test/lifecycle-install.test.ts`
   - Steps: 先写测试：“GitHub 仓库的子路径”场景，来源记录含 `ref` 与 `subpath` → 实现；命令行入口读取进程全局后把 `fetch` 注入 client
   - Verify: `npm test -- lifecycle-install`

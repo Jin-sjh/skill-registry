@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { hashSkillDir } from '../src/crypto.js';
 import { readSources } from '../src/registry/sources.js';
 import { createClient } from '../src/sdk/index.js';
-import { cli, makeCwd } from './_cli.js';
-import { badZips, goodZips, skillMd } from './_zip.js';
+import { cliAsync, makeCwd } from './_cli.js';
+import { startServer } from './_http.js';
+import type { TestServer } from './_http.js';
+import { badZips, buildZip, goodZips, skillMd } from './_zip.js';
 
 let base: string;
 let home: string;
@@ -27,8 +29,8 @@ beforeEach(() => {
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
 const AGENT = ['--agent', 'claude-code'];
-const run = (...args: string[]) => cli([...AGENT, ...args], { home, cwd });
-const runJson = (...args: string[]) => JSON.parse(cli([...AGENT, '--json', ...args], { home, cwd }).out);
+const run = (...args: string[]) => cliAsync([...AGENT, ...args], { home, cwd });
+const runJson = async (...args: string[]) => JSON.parse((await cliAsync([...AGENT, '--json', ...args], { home, cwd })).out);
 
 function write(root: string, rel: string, content: string): void {
   const p = join(root, ...rel.split('/'));
@@ -72,10 +74,10 @@ const installed = (): string[] =>
     : [];
 
 describe('默认预览', () => {
-  it('ZIP 预览列出技能、版本与文件数，主目录零写入', () => {
+  it('ZIP 预览列出技能、版本与文件数，主目录零写入', async () => {
     const zip = zipFile('demo.zip', goodZips.single());
     const before = snapshot(home);
-    const r = run('install', zip);
+    const r = (await run('install', zip));
     expect(r.code).toBe(0);
     expect(r.out).toContain('demo@1.0.0');
     expect(r.out).toContain('2 个文件');
@@ -83,25 +85,25 @@ describe('默认预览', () => {
     expect(snapshot(home)).toEqual(before);
   });
 
-  it('预览列出可执行脚本并提醒', () => {
+  it('预览列出可执行脚本并提醒', async () => {
     const zip = zipFile('s.zip', goodZips.withScript());
-    const r = run('install', zip);
+    const r = (await run('install', zip));
     expect(r.out).toContain('scripts/run.sh');
     expect(r.out).toContain('可执行脚本');
-    const data = runJson('install', zip).data;
+    const data = (await runJson('install', zip)).data;
     expect(data.status).toBe('preview');
     expect(data.skills[0]).toMatchObject({ name: 'demo', version: '1.0.0', state: 'new', scripts: ['scripts/run.sh'] });
   });
 
-  it('不带来源时给出用法', () => {
-    expect(run('install').err).toContain('用法: skills install');
+  it('不带来源时给出用法', async () => {
+    expect((await run('install')).err).toContain('用法: skills install');
   });
 });
 
 describe('本地路径与 ZIP', () => {
-  it('本地路径：入库到 <名>/<版本>，内容一致，来源记录为 local', () => {
+  it('本地路径：入库到 <名>/<版本>，内容一致，来源记录为 local', async () => {
     const dir = localSkill('demo-src', 'demo', '1.0.0');
-    const r = run('install', dir, '--apply');
+    const r = (await run('install', dir, '--apply'));
     expect(r.out).toContain('已入库 demo@1.0.0');
     expect(installed()).toEqual(['demo@1.0.0']);
     expect(readFileSync(join(registry, 'demo', '1.0.0', 'notes.md'), 'utf8')).toBe('notes demo\n');
@@ -115,123 +117,209 @@ describe('本地路径与 ZIP', () => {
     expect(readdirSync(registry).filter((n) => n.startsWith('.tmp-install'))).toEqual([]);
   });
 
-  it('ZIP：入库，来源记录为 zip 与子路径', () => {
+  it('ZIP：入库，来源记录为 zip 与子路径', async () => {
     const zip = zipFile('demo.zip', goodZips.single());
-    run('install', zip, '--apply');
+    (await run('install', zip, '--apply'));
     expect(installed()).toEqual(['demo@1.0.0']);
     expect(readSources(registry)[0]).toMatchObject({ kind: 'zip', location: zip, subpath: 'demo' });
     expect(readSources(registry)[0].hash).toMatch(/^tree:sha256:[0-9a-f]{64}$/);
   });
 
-  it('相对路径按当前目录解析', () => {
+  it('相对路径按当前目录解析', async () => {
     write(cwd, 'rel-skill/SKILL.md', skillMd('rel', '1.0.0'));
-    run('install', 'rel-skill', '--apply');
+    (await run('install', 'rel-skill', '--apply'));
     expect(installed()).toEqual(['rel@1.0.0']);
     expect(readSources(registry)[0].location).toBe(join(cwd, 'rel-skill'));
   });
 
-  it('技能目录内的嵌套 SKILL.md：只算外层一个技能', () => {
+  it('技能目录内的嵌套 SKILL.md：只算外层一个技能', async () => {
     const zip = zipFile('nested.zip', goodZips.nested());
-    run('install', zip, '--apply');
+    (await run('install', zip, '--apply'));
     expect(installed()).toEqual(['outer@1.0.0']);
     expect(existsSync(join(registry, 'outer', '1.0.0', 'inner', 'SKILL.md'))).toBe(true);
   });
 
-  it('.git 目录不入库', () => {
+  it('.git 目录不入库', async () => {
     const dir = localSkill('with-git', 'demo', '1.0.0', { '.git/config': '[core]' });
-    run('install', dir, '--apply');
+    (await run('install', dir, '--apply'));
     expect(existsSync(join(registry, 'demo', '1.0.0', '.git'))).toBe(false);
   });
 
-  it('缺省版本为 0.0.0；根目录没有 name 时用来源目录名', () => {
+  it('缺省版本为 0.0.0；根目录没有 name 时用来源目录名', async () => {
     const dir = join(src, 'plain-skill');
     write(dir, 'SKILL.md', '---\ndescription: x\n---\n');
-    run('install', dir, '--apply');
+    (await run('install', dir, '--apply'));
     expect(installed()).toEqual(['plain-skill@0.0.0']);
   });
 });
 
 describe('来源含多个技能', () => {
-  it('未选择时列出全部，不执行', () => {
+  it('未选择时列出全部，不执行', async () => {
     const zip = zipFile('multi.zip', goodZips.multi());
-    const r = run('install', zip, '--apply');
+    const r = (await run('install', zip, '--apply'));
     expect(r.out).toContain('alpha@1.0.0');
     expect(r.out).toContain('beta@1.0.0');
     expect(r.out).toContain('--skill');
     expect(installed()).toEqual([]);
-    expect(runJson('install', zip, '--apply').data.status).toBe('need-selection');
+    expect((await runJson('install', zip, '--apply')).data.status).toBe('need-selection');
   });
 
-  it('--skill 只装点名的技能，可重复；--all 装全部', () => {
+  it('--skill 只装点名的技能，可重复；--all 装全部', async () => {
     const zip = zipFile('multi.zip', goodZips.multi());
-    run('install', zip, '--skill', 'beta', '--apply');
+    (await run('install', zip, '--skill', 'beta', '--apply'));
     expect(installed()).toEqual(['beta@1.0.0']);
     rmSync(registry, { recursive: true, force: true });
-    run('install', zip, '--skill', 'beta', '--skill', 'alpha', '--apply');
+    (await run('install', zip, '--skill', 'beta', '--skill', 'alpha', '--apply'));
     expect(installed()).toEqual(['alpha@1.0.0', 'beta@1.0.0']);
     rmSync(registry, { recursive: true, force: true });
-    run('install', '--all', zip, '--apply');
+    (await run('install', '--all', zip, '--apply'));
     expect(installed()).toEqual(['alpha@1.0.0', 'beta@1.0.0']);
     expect(readSources(registry).map((s) => s.subpath).sort()).toEqual(['skills/alpha', 'skills/beta']);
   });
 
-  it('点名的技能不在来源里：不执行并报告', () => {
+  it('点名的技能不在来源里：不执行并报告', async () => {
     const zip = zipFile('multi.zip', goodZips.multi());
-    const r = run('install', zip, '--skill', 'gamma', '--skill', 'beta', '--apply');
+    const r = (await run('install', zip, '--skill', 'gamma', '--skill', 'beta', '--apply'));
     expect(r.err).toContain('gamma');
     expect(installed()).toEqual([]);
   });
 });
 
 describe('校验与已存在的版本', () => {
-  it('名字不合法：拒绝并说明，注册表不变', () => {
+  it('名字不合法：拒绝并说明，注册表不变', async () => {
     const dir = join(src, 'evil');
     write(dir, 'x/SKILL.md', '---\nname: ../evil\nversion: 1.0.0\n---\n');
-    const r = run('install', dir, '--apply');
+    const r = (await run('install', dir, '--apply'));
     expect(r.err).toContain('技能名不合法');
     expect(existsSync(registry) ? readdirSync(registry) : []).toEqual([]);
   });
 
-  it('内容相同：已存在，跳过', () => {
+  it('内容相同：已存在，跳过', async () => {
     const dir = localSkill('demo-src', 'demo', '1.0.0');
-    run('install', dir, '--apply');
+    (await run('install', dir, '--apply'));
     const before = snapshot(registry);
-    const r = run('install', dir, '--apply');
+    const r = (await run('install', dir, '--apply'));
     expect(r.out).toContain('已存在，跳过');
     expect(snapshot(registry)).toEqual(before);
   });
 
-  it('内容不同：拒绝并提示用 update，原有版本不变', () => {
+  it('内容不同：拒绝并提示用 update，原有版本不变', async () => {
     const dir = localSkill('demo-src', 'demo', '1.0.0');
-    run('install', dir, '--apply');
+    (await run('install', dir, '--apply'));
     const before = snapshot(registry);
     writeFileSync(join(dir, 'notes.md'), 'changed\n');
-    const r = run('install', dir, '--apply');
+    const r = (await run('install', dir, '--apply'));
     expect(r.err).toContain('skills update demo');
     expect(snapshot(registry)).toEqual(before);
-    expect(runJson('install', dir, '--apply').data.status).toBe('conflict');
+    expect((await runJson('install', dir, '--apply')).data.status).toBe('conflict');
   });
 });
 
 describe('来源有问题', () => {
-  it('恶意 ZIP：拒绝，主目录不变', () => {
+  it('恶意 ZIP：拒绝，主目录不变', async () => {
     const zip = zipFile('bad.zip', badZips.dotdotSlash());
     const before = snapshot(home);
-    const r = run('install', zip, '--apply');
+    const r = (await run('install', zip, '--apply'));
     expect(r.err).toContain('demo/../../outside.txt');
     expect(snapshot(home)).toEqual(before);
     expect(existsSync(join(base, 'outside.txt'))).toBe(false);
   });
 
-  it('来源不存在、来源里没有技能', () => {
-    expect(run('install', join(src, 'nope'), '--apply').err).toContain('来源不存在');
+  it('来源不存在、来源里没有技能', async () => {
+    expect((await run('install', join(src, 'nope'), '--apply')).err).toContain('来源不存在');
     write(src, 'empty/readme.txt', 'x');
-    expect(run('install', join(src, 'empty')).err).toContain('没有找到');
+    expect((await run('install', join(src, 'empty'))).err).toContain('没有找到');
     expect(installed()).toEqual([]);
   });
 
-  it('SDK：相对路径不被接受（入口负责解析）', () => {
+  it('SDK：相对路径不被接受（入口负责解析）', async () => {
     const c = createClient({ agent: 'claude-code', home, env: {} });
-    expect(c.registry.install({ source: 'some/relative', apply: false })).toMatchObject({ status: 'source-error' });
+    expect(await c.registry.install({ source: 'some/relative', apply: false })).toMatchObject({ status: 'source-error' });
+  });
+});
+
+// ---- C3 任务 4.3：GitHub 与 ZIP 地址（下载指向本机的测试服务，不访问外网）----
+describe('GitHub 仓库与 ZIP 地址', () => {
+  let server: TestServer | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+  const remote = (...args: string[]) => cliAsync([...AGENT, ...args], { home, cwd, fetch, githubApi: server!.url });
+
+  it('GitHub 仓库的子路径：只有该子路径下的技能入库，来源记录含 ref 与子路径', async () => {
+    server = await startServer({
+      '/repos/owner/repo/zipball/main': {
+        kind: 'body',
+        body: buildZip([
+          { name: 'owner-repo-abc123/README.md', data: '# repo\n' },
+          { name: 'owner-repo-abc123/skills/demo/SKILL.md', data: skillMd('demo', '1.0.0') },
+          { name: 'owner-repo-abc123/skills/demo/notes.md', data: 'n\n' },
+          { name: 'owner-repo-abc123/skills/other/SKILL.md', data: skillMd('other', '1.0.0') },
+        ]),
+      },
+    });
+    const r = await remote('install', 'github:owner/repo/skills/demo@main', '--apply');
+    expect(r.out).toContain('已入库 demo@1.0.0');
+    expect(r.out).toContain('GitHub');
+    expect(installed()).toEqual(['demo@1.0.0']);
+    expect(server.requests).toEqual(['/repos/owner/repo/zipball/main']);
+    expect(readSources(registry)).toEqual([
+      expect.objectContaining({ name: 'demo', kind: 'github', location: 'owner/repo', ref: 'main', subpath: 'skills/demo' }),
+    ]);
+    expect(readdirSync(join(registry, 'demo', '1.0.0')).sort()).toEqual(['SKILL.md', 'notes.md']);
+  });
+
+  it('未指定 ref：请求不带 ref（取默认分支），来源记录没有 ref；仓库里多个技能时须点名', async () => {
+    server = await startServer({ '/repos/owner/repo/zipball': { kind: 'body', body: goodZips.github('repo', 'main') } });
+    await remote('install', 'github:owner/repo', '--apply');
+    expect(installed()).toEqual(['demo@1.0.0']);
+    const rec = readSources(registry)[0];
+    expect(rec).toMatchObject({ kind: 'github', location: 'owner/repo', subpath: 'skills/demo' });
+    expect(rec.ref).toBeUndefined();
+  });
+
+  it('https://github.com 写法的预览：列出技能，主目录零写入', async () => {
+    server = await startServer({ '/repos/owner/repo/zipball/main': { kind: 'body', body: goodZips.github('repo', 'main') } });
+    const before = snapshot(home);
+    const r = await remote('install', 'https://github.com/owner/repo/tree/main/skills/demo');
+    expect(r.out).toContain('(待入库) demo@1.0.0');
+    expect(r.out).toContain('预览模式（未改动）');
+    expect(snapshot(home)).toEqual(before);
+  });
+
+  it('仓库不存在、子路径不存在：来源不可达，主目录不变', async () => {
+    server = await startServer({ '/repos/owner/repo/zipball': { kind: 'body', body: goodZips.github('repo', 'main') } });
+    const before = snapshot(home);
+    const a = await remote('install', 'github:owner/nope', '--apply');
+    expect(a.err).toContain('来源不可达');
+    expect(a.err).toContain('404');
+    const b = await remote('install', 'github:owner/repo/no/such/dir', '--apply');
+    expect(b.err).toContain('来源不可达');
+    expect(b.err).toContain('no/such/dir');
+    expect(snapshot(home)).toEqual(before);
+  });
+
+  it('写法不合法：不发请求', async () => {
+    server = await startServer({});
+    const r = await remote('install', 'github:owner', '--apply');
+    expect(r.err).toContain('写法不合法');
+    expect(server.requests).toEqual([]);
+  });
+
+  it('ZIP 地址：下载后与本地 ZIP 同样处理，来源记录为 zip 与该地址', async () => {
+    server = await startServer({ '/dl/pack.zip': { kind: 'body', body: goodZips.single() } });
+    const url = `${server.url}/dl/pack.zip`;
+    await remote('install', url, '--apply');
+    expect(installed()).toEqual(['demo@1.0.0']);
+    expect(readSources(registry)[0]).toMatchObject({ kind: 'zip', location: url, subpath: 'demo' });
+  });
+
+  it('恶意的仓库包同样被拒绝', async () => {
+    server = await startServer({ '/repos/owner/repo/zipball': { kind: 'body', body: badZips.dotdotSlash() } });
+    const before = snapshot(home);
+    const r = await remote('install', 'github:owner/repo', '--apply');
+    expect(r.err).toContain('ZIP 无法安装');
+    expect(snapshot(home)).toEqual(before);
   });
 });

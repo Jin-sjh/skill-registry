@@ -235,8 +235,8 @@ export interface Client {
     /** 把当前 Agent 的全局视图（或项目视图）里的技能导入注册表。原 init 的行为。 */
     import(opts: { apply: boolean; projectOnly?: boolean }): ImportResult;
     orphans(): Orphan[];
-    /** 从本地目录或 ZIP 文件安装；source 须为绝对路径。默认只预览，apply 才写入。 */
-    install(opts: InstallOptions): InstallResult;
+    /** 从本地目录、ZIP 文件（须为绝对路径）、ZIP 地址或 GitHub 公开仓库安装。默认只预览，apply 才写入。异步：远程来源需要下载。 */
+    install(opts: InstallOptions): Promise<InstallResult>;
     /** 卸载一个版本：检查全部共用注册表的 Agent 的订阅，备份后移出注册表。默认只预览。 */
     uninstall(opts: UninstallOptions): UninstallResult;
   };

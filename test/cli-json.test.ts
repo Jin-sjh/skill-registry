@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createClient } from '../src/sdk/index.js';
-import { cli, makeCwd } from './_cli.js';
+import { cli, cliAsync, makeCwd } from './_cli.js';
 
 let base: string;
 let home: string;
@@ -43,8 +43,6 @@ describe('--json：每个命令', () => {
       ['import'],
       ['import', '--apply'],
       ['import', '--project'],
-      ['install'],
-      ['install', join(base, 'nope')],
       ['use', 'work'],
       ['use'],
       ['sync', '--dry-run'],
@@ -96,7 +94,6 @@ describe('--json：每个命令', () => {
       'init --apply': 'moved', // 只提示改用 import
       'init --project': 'moved',
       'import --project': 'ok', // 当前目录有 .git，项目根就是它
-      install: 'usage',
       use: 'usage',
       why: 'usage',
       store: 'usage',
@@ -106,6 +103,19 @@ describe('--json：每个命令', () => {
       'harness remove dev': 'missing',
       'mcp remove search': 'missing',
     });
+  });
+
+  it('异步命令 install：同样只输出一份 JSON，业务失败退出码 0', async () => {
+    for (const [args, status] of [
+      [['install'], 'usage'],
+      [['install', join(base, 'nope')], 'source-error'],
+    ] as Array<[string[], string]>) {
+      const r = await cliAsync([...AGENT, '--json', ...args], { home, cwd });
+      expect(r.err).toBe('');
+      expect(r.code).toBe(0);
+      const body = JSON.parse(r.out);
+      expect(body).toMatchObject({ ok: true, command: 'install', data: { status } });
+    }
   });
 
   it('data 与 SDK 的返回值一致', () => {

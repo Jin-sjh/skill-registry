@@ -36,7 +36,8 @@ export function renderHelp(agents: string[]): void {
   log('命令:');
   log('  init                   首次引导：创建全局配置，列出检测到的 Agent');
   log('  import [--project] [--apply]  把已有视图里的技能导入注册表（默认预览）');
-  log('  install <来源> [--skill <名>]... [--all] [--apply]  从本地目录或 ZIP 安装到注册表（默认预览）');
+  log('  install <来源> [--skill <名>]... [--all] [--apply]  从本地目录、ZIP 或 GitHub 公开仓库安装到注册表（默认预览）');
+  log('                         来源: 路径 | ZIP 地址 | github:owner/repo[/子路径][@ref] | https://github.com/owner/repo[/tree/<ref>/<子路径>]');
   log('  uninstall <名>[@版本] [--force] [--apply]  从注册表卸载一个版本（先备份，默认预览）');
   log('  use <scene>            统一切换 active_scene 并 sync');
   log('  sync [--global|--project] [--prune] [--dry-run]');

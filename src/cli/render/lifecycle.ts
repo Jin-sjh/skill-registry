@@ -2,7 +2,7 @@
 import type { Client } from '../../sdk/index.js';
 import { err, log } from './io.js';
 
-type InstallResult = ReturnType<Client['registry']['install']>;
+type InstallResult = Awaited<ReturnType<Client['registry']['install']>>;
 type InstallSkill = Extract<InstallResult, { status: 'preview' }>['skills'][number];
 
 const KIND: Record<string, string> = { local: '本地目录', zip: 'ZIP', github: 'GitHub', import: '导入' };

@@ -21,7 +21,7 @@ import { readSources } from '../src/registry/sources.js';
 import { buildContext } from '../src/sdk/context.js';
 import { createClient } from '../src/sdk/index.js';
 import { uninstallSkill } from '../src/service/lifecycle.js';
-import { cli, makeCwd } from './_cli.js';
+import { cli, cliAsync, makeCwd } from './_cli.js';
 import { skillMd } from './_zip.js';
 
 let base: string;
@@ -49,12 +49,12 @@ function client(agent: string, projectRoot?: string) {
 }
 
 // 经 install 入库，带来源记录
-function install(name: string, version: string): string {
+async function install(name: string, version: string): Promise<string> {
   const dir = join(src, `${name}-${version}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'SKILL.md'), skillMd(name, version));
   writeFileSync(join(dir, 'notes.md'), `notes ${name} ${version}\n`);
-  expect(run('install', dir, '--apply').out).toContain(`已入库 ${name}@${version}`);
+  expect((await cliAsync([...AGENT, 'install', dir, '--apply'], { home, cwd })).out).toContain(`已入库 ${name}@${version}`);
   return join(registry, name, version);
 }
 // 直接放进注册表，没有来源记录
@@ -99,17 +99,17 @@ const uninstallBackups = (): string[] => {
 };
 
 describe('卸载必须点名版本', () => {
-  it('不带名字时给出用法；技能不存在时报告', () => {
+  it('不带名字时给出用法；技能不存在时报告', async () => {
     expect(run('uninstall').err).toContain('用法: skills uninstall');
     expect(run('uninstall', 'nope', '--apply').err).toContain('注册表里没有 nope');
-    install('demo', '1.0.0');
+    (await install('demo', '1.0.0'));
     expect(run('uninstall', 'demo@9.9.9').err).toContain('注册表里没有 demo@9.9.9');
     expect(runJson('uninstall', 'demo@9.9.9')).toMatchObject({ status: 'not-found', versions: ['1.0.0'] });
   });
 
-  it('多版本未点名：列出版本，注册表不变', () => {
-    install('demo', '1.0.0');
-    install('demo', '1.1.0');
+  it('多版本未点名：列出版本，注册表不变', async () => {
+    (await install('demo', '1.0.0'));
+    (await install('demo', '1.1.0'));
     const before = snapshot(home);
     const r = run('uninstall', 'demo', '--apply');
     expect(r.out).toContain('1.0.0');
@@ -119,15 +119,15 @@ describe('卸载必须点名版本', () => {
     expect(runJson('uninstall', 'demo', '--apply')).toMatchObject({ status: 'need-version', versions: ['1.0.0', '1.1.0'] });
   });
 
-  it('单版本省略版本号：卸载', () => {
-    const dir = install('demo', '1.0.0');
+  it('单版本省略版本号：卸载', async () => {
+    const dir = (await install('demo', '1.0.0'));
     const r = run('uninstall', 'demo', '--apply');
     expect(r.out).toContain('已卸载 demo@1.0.0');
     expect(existsSync(dir)).toBe(false);
     expect(existsSync(join(registry, 'demo'))).toBe(false);
   });
 
-  it('同一 名@版本 对应多个目录：列出目录，不执行', () => {
+  it('同一 名@版本 对应多个目录：列出目录，不执行', async () => {
     const a = plant('demo', '1.0.0', '1.0.0');
     const b = plant('demo', 'copy-of-1.0.0', '1.0.0');
     const r = run('uninstall', 'demo@1.0.0', '--apply');
@@ -137,7 +137,7 @@ describe('卸载必须点名版本', () => {
     expect(runJson('uninstall', 'demo@1.0.0', '--apply').status).toBe('ambiguous');
   });
 
-  it('目录名与 frontmatter 版本不同：按扫描到的实际目录卸载', () => {
+  it('目录名与 frontmatter 版本不同：按扫描到的实际目录卸载', async () => {
     const dir = plant('demo', 'v1', '1.0.0');
     run('uninstall', 'demo@1.0.0', '--apply');
     expect(existsSync(dir)).toBe(false);
@@ -146,8 +146,8 @@ describe('卸载必须点名版本', () => {
 });
 
 describe('默认预览', () => {
-  it('预览列出版本、备份位置、订阅与链接，任何文件都不变', () => {
-    const dir = install('demo', '1.0.0');
+  it('预览列出版本、备份位置、订阅与链接，任何文件都不变', async () => {
+    const dir = (await install('demo', '1.0.0'));
     client('claude-code').scene.add('demo@1.0.0');
     const view = join(home, '.claude', 'skills');
     rmSync(join(view, 'demo'), { recursive: true, force: true });
@@ -167,8 +167,8 @@ describe('默认预览', () => {
 });
 
 describe('卸载前检查全部 Agent 的订阅', () => {
-  it('被另一个 Agent 订阅：拒绝并列出；--force 执行', () => {
-    const dir = install('demo', '1.0.0');
+  it('被另一个 Agent 订阅：拒绝并列出；--force 执行', async () => {
+    const dir = (await install('demo', '1.0.0'));
     const codex = client('codex');
     codex.settings.set({ mode: 'strict', link: 'copy' });
     codex.scene.create('work');
@@ -188,8 +188,8 @@ describe('卸载前检查全部 Agent 的订阅', () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  it('当前项目的 .skills.toml 订阅：拒绝', () => {
-    install('demo', '1.0.0');
+  it('当前项目的 .skills.toml 订阅：拒绝', async () => {
+    (await install('demo', '1.0.0'));
     saveProjectConfig(cwd, { inherit_global: true, scenes: { general: { project: ['demo@1.0.0'] } } });
     const r = run('uninstall', 'demo', '--apply');
     expect(r.err).toContain(join(cwd, '.skills.toml'));
@@ -198,17 +198,17 @@ describe('卸载前检查全部 Agent 的订阅', () => {
     ]);
   });
 
-  it('宽松模式下的空订阅会选中全部技能，也算订阅', () => {
-    install('demo', '1.0.0');
+  it('宽松模式下的空订阅会选中全部技能，也算订阅', async () => {
+    (await install('demo', '1.0.0'));
     client('claude-code').settings.set({ mode: 'lenient' });
     const data = runJson('uninstall', 'demo', '--apply');
     expect(data.status).toBe('subscribed');
     expect(data.subscribers).toEqual([expect.objectContaining({ agent: 'claude-code', scene: 'general', implicit: true })]);
   });
 
-  it('较低的版本没有被选中时可以直接卸载', () => {
-    const old = install('demo', '1.0.0');
-    install('demo', '1.1.0');
+  it('较低的版本没有被选中时可以直接卸载', async () => {
+    const old = (await install('demo', '1.0.0'));
+    (await install('demo', '1.1.0'));
     client('claude-code').scene.add('demo'); // 选中最高版本 1.1.0
     expect(run('uninstall', 'demo@1.0.0', '--apply').out).toContain('已卸载 demo@1.0.0');
     expect(existsSync(old)).toBe(false);
@@ -217,9 +217,9 @@ describe('卸载前检查全部 Agent 的订阅', () => {
 });
 
 describe('卸载时清理指向该版本的链接', () => {
-  it('先备份视图，再只删链接本身；副本不动并报告', () => {
-    const dir = install('demo', '1.0.0');
-    install('keep', '1.0.0');
+  it('先备份视图，再只删链接本身；副本不动并报告', async () => {
+    const dir = (await install('demo', '1.0.0'));
+    (await install('keep', '1.0.0'));
     const claudeView = join(home, '.claude', 'skills');
     link(dir, join(claudeView, 'demo'));
     link(join(registry, 'keep', '1.0.0'), join(claudeView, 'keep'));
@@ -254,9 +254,9 @@ describe('卸载时清理指向该版本的链接', () => {
 });
 
 describe('卸载前备份', () => {
-  it('版本目录整体移入备份，来源记录另存，索引里删除；内容哈希不变', () => {
-    const dir = install('demo', '1.0.0');
-    install('other', '1.0.0');
+  it('版本目录整体移入备份，来源记录另存，索引里删除；内容哈希不变', async () => {
+    const dir = (await install('demo', '1.0.0'));
+    (await install('other', '1.0.0'));
     const hash = hashSkillDir(dir);
     const record = readSources(registry).find((s) => s.name === 'demo')!;
     const data = runJson('uninstall', 'demo', '--apply');
@@ -275,15 +275,15 @@ describe('卸载前备份', () => {
     expect(client('claude-code').scene.overview().registry.map((s) => s.name)).toEqual(['other']);
   });
 
-  it('没有来源记录时不写 source.toml', () => {
+  it('没有来源记录时不写 source.toml', async () => {
     plant('demo', '1.0.0', '1.0.0');
     run('uninstall', 'demo', '--apply');
     const backup = join(registry, '.backups', 'uninstall', uninstallBackups()[0]);
     expect(readdirSync(backup).sort()).toEqual(['backup.toml', 'content']);
   });
 
-  it('改名因目录被占用失败：中止，注册表、索引与视图都不变', () => {
-    const dir = install('demo', '1.0.0');
+  it('改名因目录被占用失败：中止，注册表、索引与视图都不变', async () => {
+    const dir = (await install('demo', '1.0.0'));
     link(dir, join(home, '.claude', 'skills', 'demo'));
     const before = snapshot(home);
     const ctx = buildContext({ agent: 'claude-code', home, env: {} });

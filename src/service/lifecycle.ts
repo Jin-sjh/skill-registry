@@ -7,6 +7,7 @@ import { backupView } from '../linking/backup.js';
 import { realFs } from '../linking/fs-ops.js';
 import type { FsOps } from '../linking/fs-ops.js';
 import { q } from '../lock.js';
+import { archiveRoot, downloadArchive, githubArchiveUrl, parseRemoteSource } from '../registry/fetch/github.js';
 import { copyLocalSource } from '../registry/fetch/local.js';
 import { extractZip } from '../registry/fetch/zip.js';
 import {
@@ -24,8 +25,15 @@ import type { AgentContext } from '../sdk/context.js';
 import { registryDirOf } from './context.js';
 import { sharedAgents } from './shared-agents.js';
 
-export interface InstallOptions {
-  source: string; // 本地目录或 ZIP 文件的绝对路径
+// 远程来源的下载方式：由调用方注入，测试指向本机服务。
+export interface NetOptions {
+  fetch?: typeof fetch; // 缺省用全局 fetch
+  githubApi?: string; // 缺省 https://api.github.com
+}
+
+export interface InstallOptions extends NetOptions {
+  // 本地目录或 ZIP 文件的绝对路径；github:owner/repo[/子路径][@ref]；https://github.com/owner/repo[/tree/<ref>/<子路径>]；ZIP 的 http(s) 地址
+  source: string;
   apply: boolean;
   skills?: string[]; // --skill，可重复
   all?: boolean; // --all
@@ -77,25 +85,80 @@ function toSkill(plan: InstallPlan): InstallSkill {
   return { name: c.name, version: c.version, subpath: c.subpath, files: c.files, scripts: c.scripts, state: STATE[plan.status] };
 }
 
-type Fetched = { ok: true; kind: SourceKind; rootName: string } | { ok: false; reason: string };
+// 取来源的结果。root：子路径相对的目录（本地与 ZIP 是暂存目录，GitHub 是压缩包里的仓库根）；prefix：只在这个子路径下找技能。
+type Fetched =
+  | { ok: true; kind: SourceKind; location: string; ref?: string; root: string; prefix: string; rootName: string }
+  | { ok: false; reason: string };
 
 // 把来源取到 staging（尚不存在的目录）。
-function fetchSource(ctx: AgentContext, source: string, staging: string): Fetched {
-  if (!isAbsolute(source)) return { ok: false, reason: `来源须为绝对路径: ${source}` };
-  const st = statSync(source, { throwIfNoEntry: false });
-  if (!st) return { ok: false, reason: `来源不存在: ${source}` };
-  if (st.isDirectory()) {
-    const r = copyLocalSource(source, staging);
-    if (r.ok) return { ok: true, kind: 'local', rootName: basename(source) };
-    if (r.code === 'links') return { ok: false, reason: `来源含符号链接或 junction，已拒绝: ${r.links.join(', ')}` };
-    return { ok: false, reason: r.code === 'not-found' ? `来源不存在: ${source}` : `暂存目录已存在: ${staging}` };
-  }
-  const r = extractZip(readFileSync(source), staging, { platform: ctx.platform });
-  if (r.ok) return { ok: true, kind: 'zip', rootName: basename(source, extname(source)) };
-  return { ok: false, reason: `ZIP 无法安装: ${r.reason}${r.entry ? `（条目 ${r.entry}）` : ''}` };
+type Fetcher = (staging: string) => Fetched;
+
+function localFetcher(ctx: AgentContext, source: string): Fetcher {
+  return (staging) => {
+    if (!isAbsolute(source)) return { ok: false, reason: `来源须为绝对路径: ${source}` };
+    const st = statSync(source, { throwIfNoEntry: false });
+    if (!st) return { ok: false, reason: `来源不存在: ${source}` };
+    if (st.isDirectory()) {
+      const r = copyLocalSource(source, staging);
+      if (r.ok) return { ok: true, kind: 'local', location: source, root: staging, prefix: '', rootName: basename(source) };
+      if (r.code === 'links') return { ok: false, reason: `来源含符号链接或 junction，已拒绝: ${r.links.join(', ')}` };
+      return { ok: false, reason: r.code === 'not-found' ? `来源不存在: ${source}` : `暂存目录已存在: ${staging}` };
+    }
+    const r = extractZip(readFileSync(source), staging, { platform: ctx.platform });
+    if (r.ok) return { ok: true, kind: 'zip', location: source, root: staging, prefix: '', rootName: basename(source, extname(source)) };
+    return { ok: false, reason: `ZIP 无法安装: ${r.reason}${r.entry ? `（条目 ${r.entry}）` : ''}` };
+  };
 }
 
-export function installSkills(ctx: AgentContext, opts: InstallOptions): InstallResult {
+type Remote = Exclude<NonNullable<ReturnType<typeof parseRemoteSource>>, { kind: 'invalid' }>;
+
+// 已下载的压缩包：GitHub 的仓库包去掉唯一的顶层目录后再取子路径；ZIP 地址与本地 ZIP 文件同样处理。
+function archiveFetcher(ctx: AgentContext, data: Uint8Array, remote: Remote): Fetcher {
+  return (staging) => {
+    const r = extractZip(data, staging, { platform: ctx.platform });
+    if (!r.ok) return { ok: false, reason: `ZIP 无法安装: ${r.reason}${r.entry ? `（条目 ${r.entry}）` : ''}` };
+    if (remote.kind === 'zip-url') {
+      const name = basename(remote.url.replace(/[?#].*$/, ''));
+      return { ok: true, kind: 'zip', location: remote.url, root: staging, prefix: '', rootName: basename(name, extname(name)) };
+    }
+    const root = archiveRoot(staging);
+    const at = remote.subpath ? join(root, ...remote.subpath.split('/')) : root;
+    if (!statSync(at, { throwIfNoEntry: false })?.isDirectory()) {
+      return { ok: false, reason: `来源不可达：仓库 ${remote.owner}/${remote.repo} 里没有子路径 ${remote.subpath}` };
+    }
+    const fetched: Fetched = {
+      ok: true,
+      kind: 'github',
+      location: `${remote.owner}/${remote.repo}`,
+      root,
+      prefix: remote.subpath,
+      rootName: remote.repo,
+    };
+    if (remote.ref !== undefined) fetched.ref = remote.ref;
+    return fetched;
+  };
+}
+
+type Downloaded = { ok: true; fetcher: Fetcher } | { ok: false; reason: string };
+
+// 远程来源先下载到内存（异步），之后的解压、校验、换入都是同步的。
+async function downloadRemote(ctx: AgentContext, remote: Remote, net: NetOptions): Promise<Downloaded> {
+  const url = remote.kind === 'github' ? githubArchiveUrl(remote, net.githubApi) : remote.url;
+  const dl = await downloadArchive(url, { fetch: net.fetch ?? globalThis.fetch });
+  if (!dl.ok) return { ok: false, reason: dl.reason };
+  return { ok: true, fetcher: archiveFetcher(ctx, dl.data, remote) };
+}
+
+export async function installSkills(ctx: AgentContext, opts: InstallOptions): Promise<InstallResult> {
+  const remote = parseRemoteSource(opts.source);
+  if (!remote) return installWith(ctx, opts, localFetcher(ctx, opts.source));
+  if (remote.kind === 'invalid') return { status: 'source-error', source: opts.source, reason: remote.reason };
+  const dl = await downloadRemote(ctx, remote, opts);
+  if (!dl.ok) return { status: 'source-error', source: opts.source, reason: dl.reason };
+  return installWith(ctx, opts, dl.fetcher);
+}
+
+function installWith(ctx: AgentContext, opts: InstallOptions, fetchInto: Fetcher): InstallResult {
   const registry = registryDirOf(ctx);
   const { source, apply } = opts;
   const now = opts.now ?? new Date();
@@ -112,17 +175,18 @@ export function installSkills(ctx: AgentContext, opts: InstallOptions): InstallR
   };
 
   try {
-    const fetched = fetchSource(ctx, source, staging);
+    const fetched = fetchInto(staging);
     if (!fetched.ok) return { status: 'source-error', source, reason: fetched.reason };
     const base: InstallBase = { source, kind: fetched.kind, registry };
 
-    const dirs = findSkillDirs(staging);
+    const searchRoot = fetched.prefix ? join(fetched.root, ...fetched.prefix.split('/')) : fetched.root;
+    const dirs = findSkillDirs(searchRoot).map((rel) => [fetched.prefix, rel].filter(Boolean).join('/'));
     if (dirs.length === 0) return { status: 'source-error', source, reason: `来源里没有找到含 SKILL.md 的目录: ${source}` };
 
     const candidates: Candidate[] = [];
     const problems: InstallProblem[] = [];
     for (const sub of dirs) {
-      const r = inspectSkill(staging, sub, { rootName: fetched.rootName, platform: ctx.platform });
+      const r = inspectSkill(fetched.root, sub, { rootName: fetched.rootName, platform: ctx.platform });
       if (r.ok) candidates.push(r.candidate);
       else problems.push({ subpath: r.subpath, reason: r.reason });
     }
@@ -147,7 +211,7 @@ export function installSkills(ctx: AgentContext, opts: InstallOptions): InstallR
     if (skills.some((s) => s.state === 'conflict' || s.state === 'duplicate')) return { ...base, status: 'conflict', skills };
 
     const committed = commitInstall(registry, plans, {
-      source: { kind: fetched.kind, location: source },
+      source: { kind: fetched.kind, location: fetched.location, ref: fetched.ref },
       now: now.toISOString(),
     });
     if (!committed.ok) return { ...base, status: 'failed', code: committed.code, message: committed.message };

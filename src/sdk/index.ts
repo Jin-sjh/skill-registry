@@ -38,6 +38,7 @@ export type {
   InstallResult,
   InstallSkill,
   InstallState,
+  NetOptions,
   UninstallOptions,
   UninstallResult,
   UninstallSubscriber,
