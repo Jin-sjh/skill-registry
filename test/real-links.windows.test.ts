@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { backupView, restoreView } from '../src/linking/backup.js';
 import { materialize } from '../src/materialize.js';
 import { actionCode } from '../src/sdk/result.js';
+import { createClient } from '../src/sdk/index.js';
 import type { ResolvedSkill } from '../src/types.js';
 
 const win = process.platform === 'win32';
@@ -90,5 +91,29 @@ describe.skipIf(!win)('真实 junction（Node）', () => {
     expect(['link.symlink', 'link.junction']).toContain(actionCode(out[0]));
     expect(lstatSync(join(view, 'a')).isSymbolicLink()).toBe(true);
     expect(readdirSync(view)).toEqual(['a']);
+  });
+});
+
+// registry-foundation C5 任务 6.3：doctor --fix 在真实 junction 上重建悬空链接。
+describe.skipIf(!win)('doctor --fix：真实 junction 悬空后重建', () => {
+  it('junction 指向已不存在的目录 → 重建为指向注册表版本目录的链接，备份里记有原链接', () => {
+    const home = join(root, 'home');
+    const dir = join(home, '.skills-registry', 'a', '1.0.0');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), ['---', 'name: a', 'version: 1.0.0', '---', '# a'].join('\n'));
+    const c = createClient({ agent: 'claude-code', home, env: {} });
+    c.settings.set({ mode: 'strict', link: 'auto' });
+    c.scene.add('a');
+    const at = join(home, '.claude', 'skills', 'a');
+    rmSync(at, { recursive: true, force: true });
+    symlinkSync(join(root, 'gone'), at, 'junction');
+    expect(c.links.status().entries[0].state).toBe('dangling');
+
+    const r = c.doctor.fix();
+    expect(r.fixed).toMatchObject([{ name: 'a', was: 'dangling', ok: true, overwritten: false }]);
+    expect(lstatSync(at).isSymbolicLink() || readdirSync(at).every((e) => lstatSync(join(at, e)).isSymbolicLink())).toBe(true);
+    expect(c.links.status().entries[0].state).toBe('link');
+    expect(existsSync(join(r.backups[0].backup, '.skills-links.json'))).toBe(true);
+    expect(r.after.summary.error).toBe(0);
   });
 });

@@ -15,3 +15,23 @@ export function renderHealth(report: HealthReport): void {
   const { ok, warn, error } = report.summary;
   log(`合计: ${ok} 项通过，${warn} 项警告，${error} 项错误`);
 }
+
+type HealthFixResult = ReturnType<Client['doctor']['fix']>;
+
+export function renderHealthFix(result: HealthFixResult): void {
+  if (!result.fixed.length) {
+    log('没有可自动修复的项（只处理订阅解析结果里、注册表版本存在的悬空链接与过期副本）。');
+  } else {
+    log('修复:');
+    for (const b of result.backups) log(`  已备份${b.scope === 'project' ? '项目' : '全局'}视图 -> ${b.backup}`);
+    for (const f of result.fixed) {
+      const id = `${f.name}@${f.version}`;
+      if (!f.ok) log(`  ❌ ${id}：未修复（${f.action}）`);
+      else if (f.overwritten) log(`  ✓ ${id}：过期副本已被注册表内容覆盖，原内容在 ${f.backupEntry}`);
+      else log(`  ✓ ${id}：悬空链接已重建（${f.action}）`);
+    }
+    log('  撤销: skills sync --restore <备份路径>');
+  }
+  log('复查:');
+  renderHealth(result.after);
+}

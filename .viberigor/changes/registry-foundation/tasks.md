@@ -170,7 +170,7 @@
   - Steps: 先写测试：逐项输出 `✓`、`⚠️`、`❌`；“默认只报告”的前后快照相同；`--json` → 实现 → 重新冻结第 09 条
   - Verify: `npm test -- health-check cli-json`
   - Depends on: 6.1
-- [ ] 6.3 `doctor --fix`
+- [x] 6.3 `doctor --fix`
   - Files: `src/service/health.ts`、`src/cli/entry.ts`、`src/cli/render/health.ts`、`test/health-fix.test.ts`、`test/real-links.windows.test.ts`
   - Steps: 先写测试，覆盖“--fix 的修复范围”“--fix 先备份视图”“--fix 不删除、不改配置与注册表”：只处理解析结果中且注册表版本存在的条目，经 `placeEntry` 重建或重新复制；修改前 `backupView`，结果写明被覆盖的条目与备份位置；注册表、配置、来源索引、两个锁前后逐字节相同；完成后复查；Windows 真实测试加一例 junction 悬空后重建 → 实现
   - Verify: `npm test -- health-fix real-links`（Windows 上 `real-links.windows` 不被跳过）

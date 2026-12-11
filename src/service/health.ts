@@ -1,12 +1,17 @@
 // 健康检查（registry-foundation design D12、D13，规格 health-check）。
-// checkHealth 只读；某个文件无法解析时该项报错，其余检查继续。fixHealth 见文件末尾。
+// checkHealth 只读；某个文件无法解析时该项报错，其余检查继续。fixHealth（doctor --fix）见文件末尾。
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { loadProjectConfig, projectConfigPath } from '../config.js';
+import type { LinkKind } from '../adapters/schema.js';
 import type { SkillsConfig } from '../config.js';
 import { doctor } from '../doctor.js';
 import type { DoctorFinding } from '../doctor.js';
 import { currentMcpDigest, currentModelDigest } from '../harness.js';
+import { backupView } from '../linking/backup.js';
+import { realFs } from '../linking/fs-ops.js';
+import type { FsOps } from '../linking/fs-ops.js';
+import { autoOrderFor, placeEntry } from '../linking/strategy.js';
 import { readHarnessLock } from '../lock.js';
 import { readSources } from '../registry/sources.js';
 import type { AgentContext } from '../sdk/context.js';
@@ -249,4 +254,70 @@ export function checkHealth(ctx: AgentContext): HealthReport {
 
   const count = (level: HealthLevel): number => items.filter((i) => i.level === level).length;
   return { items, findings, summary: { ok: count('ok'), warn: count('warn'), error: count('error') } };
+}
+
+// ---- doctor --fix ----
+// 只处理“在订阅解析结果里、注册表版本目录存在”的条目：悬空链接按当前链接策略重建，过期副本用注册表内容重新复制。
+// 动手之前先备份该视图。不删除任何条目，不改配置、注册表、来源索引与两个锁文件。
+
+export interface HealthFixEntry {
+  scope: 'global' | 'project';
+  name: string;
+  version: string;
+  path: string; // 视图中的条目
+  was: 'dangling' | 'copy-stale';
+  ok: boolean;
+  action: string; // placeEntry 的动作句子
+  overwritten: boolean; // 过期副本被注册表内容覆盖（可能是用户直接改过的内容）
+  backupEntry?: string; // overwritten 时：原内容在备份里的位置
+}
+
+export interface HealthFixResult {
+  backups: Array<{ scope: 'global' | 'project'; viewDir: string; backup: string }>;
+  fixed: HealthFixEntry[];
+  after: HealthReport; // 修复后的复查
+}
+
+export function fixHealth(ctx: AgentContext, deps: { fs?: FsOps } = {}): HealthFixResult {
+  const ops = deps.fs ?? realFs;
+  const result: HealthFixResult = { backups: [], fixed: [], after: { items: [], findings: [], summary: { ok: 0, warn: 0, error: 0 } } };
+  let cfg: SkillsConfig | undefined;
+  try {
+    cfg = readConfig(ctx);
+  } catch {
+    cfg = undefined; // 配置无法解析：没有可靠的解析结果，什么都不修
+  }
+  if (cfg) {
+    const order: LinkKind[] = cfg.link === 'copy' ? ['copy'] : cfg.link === 'auto' ? autoOrderFor(ctx.adapter, ctx.platform) : ['symlink', 'copy'];
+    const scopes: Array<'global' | 'project'> = ctx.projectRoot && hasProjectConfig(ctx.projectRoot) ? ['global', 'project'] : ['global'];
+    for (const scope of scopes) {
+      let status: LinksStatusResult;
+      try {
+        status = linksStatus(ctx, scope);
+      } catch {
+        continue;
+      }
+      const targets = status.entries.filter((e) => (e.state === 'dangling' || e.state === 'copy-stale') && existsSync(e.source));
+      if (!targets.length || !status.viewDir) continue;
+      const backup = backupView(status.viewDir);
+      result.backups.push({ scope, viewDir: status.viewDir, backup });
+      for (const e of targets) {
+        const stale = e.state === 'copy-stale';
+        const action = placeEntry(e.source, e.path, stale ? ['copy'] : order, ctx.profile.linkStyle, ops);
+        result.fixed.push({
+          scope,
+          name: e.name,
+          version: e.version,
+          path: e.path,
+          was: stale ? 'copy-stale' : 'dangling',
+          ok: !/^(复制|链接)失败/.test(action),
+          action,
+          overwritten: stale,
+          ...(stale ? { backupEntry: join(backup, e.name) } : {}),
+        });
+      }
+    }
+  }
+  result.after = checkHealth(ctx);
+  return result;
 }

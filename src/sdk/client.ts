@@ -52,8 +52,8 @@ import {
 } from '../service/registry.js';
 import type { BootstrapResult, EffectiveResult, ImportResult, SkillOverview, WhyHit } from '../service/registry.js';
 import { findOrphans } from '../service/orphans.js';
-import { checkHealth } from '../service/health.js';
-import type { HealthReport } from '../service/health.js';
+import { checkHealth, fixHealth } from '../service/health.js';
+import type { HealthFixResult, HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
 import type { InventoryOptions, InventoryResult, WhyResult } from '../service/inventory.js';
 import type { Orphan } from '../service/orphans.js';
@@ -286,6 +286,8 @@ export interface Client {
     run(): DoctorFinding[];
     /** 健康检查：配置、注册表、视图、检出投影与依赖扫描。只读，不抛出解析错误。 */
     check(): HealthReport;
+    /** 安全修复：先备份视图，再重建悬空链接、重新复制过期副本（仅限解析结果里且注册表版本存在的条目），最后复查。不删除，不改配置与注册表。 */
+    fix(): HealthFixResult;
   };
 }
 
@@ -401,6 +403,7 @@ export function clientFor(ctx: AgentContext): Client {
     doctor: {
       run: () => runDoctor(ctx),
       check: () => checkHealth(ctx),
+      fix: () => fixHealth(ctx),
     },
   };
 }
