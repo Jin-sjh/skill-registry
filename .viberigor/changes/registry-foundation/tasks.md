@@ -73,7 +73,7 @@
 
 ## 3. C2 install（本地与 ZIP）、import、init、uninstall
 
-- [ ] 3.1 `install` 的本地路径与 ZIP 来源
+- [x] 3.1 `install` 的本地路径与 ZIP 来源
   - Files: `src/service/lifecycle.ts`、`src/sdk/client.ts`（`registry.install`）、`src/cli/entry.ts`、`src/cli/render/lifecycle.ts`、`test/lifecycle-install.test.ts`
   - Steps: 先写测试，覆盖 skill-lifecycle 规格的“生命周期命令默认预览”“从本地路径、ZIP 与 GitHub 仓库安装”（本地与 ZIP 场景）“来源含多个技能时须显式选择”“技能名与版本校验”“同名同版本已存在时不覆盖”“预览列出可执行脚本”“记录每个版本的来源与内容哈希”；预览零写入用命令前后的目录快照比较；`--json` 输出 → 实现；无参帮助加入 `install`
   - Verify: `npm test -- lifecycle-install cli-json static-guards`

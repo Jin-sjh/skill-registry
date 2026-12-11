@@ -31,6 +31,7 @@ export { resolveDefaultAgent } from '../agents/resolve.js';
 export type { AgentSource, StartupResolution } from '../agents/resolve.js';
 export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
+export type { InstallOptions, InstallProblem, InstallResult, InstallSkill, InstallState } from '../service/lifecycle.js';
 export type { LinksStatusResult } from '../service/links.js';
 export type { LinkState, LinkStatusEntry } from '../linking/status.js';
 export type { AgentDetection } from '../adapters/detect.js';

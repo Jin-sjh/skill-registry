@@ -31,6 +31,8 @@ import type {
   HarnessEditResult,
   HarnessListResult,
 } from '../service/harness-admin.js';
+import { installSkills } from '../service/lifecycle.js';
+import type { InstallOptions, InstallResult } from '../service/lifecycle.js';
 import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
 import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
 import {
@@ -229,6 +231,8 @@ export interface Client {
   registry: {
     init(opts: { apply: boolean; projectOnly?: boolean }): InitResult;
     orphans(): Orphan[];
+    /** 从本地目录或 ZIP 文件安装；source 须为绝对路径。默认只预览，apply 才写入。 */
+    install(opts: InstallOptions): InstallResult;
   };
 
   /** @experimental harness 将并入场景。 */
@@ -339,6 +343,7 @@ export function clientFor(ctx: AgentContext): Client {
     registry: {
       init: (o) => initRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
       orphans: () => findOrphans(ctx),
+      install: (o) => installSkills(ctx, o),
     },
     harness: {
       list: () => listHarnesses(ctx),

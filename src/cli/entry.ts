@@ -6,6 +6,7 @@
 //   （业务失败也在 data 里，以 status 区分，退出码 0）；未处理的异常为 { ok: false, error: { code, message } }，退出码 1。
 // - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
 
+import { resolve } from 'node:path';
 import { resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
 import { createClient, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
@@ -13,6 +14,7 @@ import type { Client } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
+import { renderInstall } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
 import { renderDoctor, renderInit, renderList, renderOrphans, renderWhy } from './render/registry.js';
 import { renderSubscription, renderSync, renderUse } from './render/sync.js';
@@ -65,6 +67,7 @@ export function parseGlobal(rawArgs: string[]): { args: string[]; json: boolean 
 interface Session {
   agent: { name: string; source: AgentSource };
   client: () => Client; // 按需创建：帮助等命令不需要 client
+  cwd: string;
 }
 
 // --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
@@ -210,6 +213,27 @@ function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcom
   }
 }
 
+// install <来源> [--skill <名>]... [--all] [--apply]：--skill 的值不算来源。
+function installCommand(s: Session, flags: string[]): Outcome {
+  const skills: string[] = [];
+  let source: string | undefined;
+  for (let i = 0; i < flags.length; i++) {
+    if (flags[i] === '--skill') {
+      if (flags[i + 1] !== undefined) skills.push(flags[i + 1]);
+      i++;
+    } else if (!flags[i].startsWith('--')) source ??= flags[i];
+  }
+  if (!source) return usage('用法: skills install <来源> [--skill <名>]... [--all] [--apply]');
+  // 相对路径按当前目录解析（服务层不读 process.cwd()）
+  const r = s.client().registry.install({
+    source: resolve(s.cwd, source),
+    apply: flags.includes('--apply'),
+    skills,
+    all: flags.includes('--all'),
+  });
+  return { data: r, render: () => renderInstall(r) };
+}
+
 function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome {
   const name = firstPositional(flags);
   switch (command) {
@@ -218,6 +242,8 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       const r = s.client().registry.init({ apply, projectOnly: flags.includes('--project') });
       return { data: r, render: () => renderInit(r, apply) };
     }
+    case 'install':
+      return installCommand(s, flags);
     case 'use': {
       if (!name) return usage('用法: skills use <scene>');
       const r = s.client().scene.use(name);
@@ -279,12 +305,14 @@ export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
   try {
     const resolved = resolveDefaultAgent({ argv: ['node', 'skills', ...rawArgs], env, home: opts.home });
     let client: Client | undefined;
+    const cwd = opts.cwd ?? process.cwd();
     const session: Session = {
+      cwd,
       agent: { name: resolved.name, source: resolved.source },
       client: () =>
         (client ??= createClient({
           agent: resolved.name,
-          projectRoot: findProjectRoot(opts.cwd ?? process.cwd()),
+          projectRoot: findProjectRoot(cwd),
           home: opts.home,
           env: { ...env },
         })),

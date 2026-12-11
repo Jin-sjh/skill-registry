@@ -142,10 +142,23 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     [17, '17-harness-restore.txt'],
     [26, '26-list-project.txt'],
     [29, '29-list-final.txt'],
-    [30, '30-help-noargs.txt'],
   ];
   it.skipIf(!home).each(cases)('第 %i 条与旧基线 %s 一致', (n, file) => {
     expect(normalize(outputs.get(n) ?? '', home!)).toBe(normalize(fixture(file), BASE_HOME));
+  });
+
+  // 无参帮助随 C2 起加入新命令（install 等）；旧基线的每一行仍须按原顺序出现，HELP_CHANGED 里的行除外。
+  const HELP_CHANGED: string[] = [];
+  it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
+    const now = normalize(outputs.get(30) ?? '', home!).split('\n');
+    const old = normalize(fixture('30-help-noargs.txt'), BASE_HOME).split('\n').filter((l) => !HELP_CHANGED.includes(l));
+    let at = -1;
+    for (const line of old) {
+      const i = now.indexOf(line, at + 1);
+      expect(i, `帮助里缺少或错位: ${line}`).toBeGreaterThan(at);
+      at = i;
+    }
+    expect(now.length).toBeGreaterThan(old.length);
   });
 
   // I-003 修复（任务 2.7）后第 24 条不再用过时备份覆盖当前文件，旧输出不再成立；这里固定新的输出。

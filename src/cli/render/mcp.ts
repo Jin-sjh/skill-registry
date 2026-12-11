@@ -35,6 +35,7 @@ export function renderHelp(agents: string[]): void {
   log(`自定义 agent: 在 ~/.config/skills/agents.toml 注册（见 docs/RFC-multi-agent-extension.md）`);
   log('命令:');
   log('  init [--project]       预览/吸入技能到全局 registry');
+  log('  install <来源> [--skill <名>]... [--all] [--apply]  从本地目录或 ZIP 安装到注册表（默认预览）');
   log('  use <scene>            统一切换 active_scene 并 sync');
   log('  sync [--global|--project] [--prune] [--dry-run]');
   log('  add <name> [--project] [--scene <scene>]');
