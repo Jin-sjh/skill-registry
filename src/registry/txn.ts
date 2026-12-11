@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { basename, dirname, join } from 'node:path';
 import { realFs } from '../linking/fs-ops.js';
 import type { FsOps } from '../linking/fs-ops.js';
+import { SdkError } from '../sdk/errors.js';
 import { listSkills } from '../registry.js';
 import { parseFrontmatter } from '../yaml.js';
 import { hashTree, walkTree } from './hash.js';
@@ -205,6 +206,7 @@ export function commitInstall(registryDir: string, plans: InstallPlan[], opts: C
     }
   } catch (e) {
     rollback();
+    if (e instanceof SdkError) throw e; // 索引损坏、写锁超时等：与 update 一样作为异常交给入口（--json 为 ok:false）
     return { ok: false, code: 'io', message: e instanceof Error ? e.message : String(e) };
   }
   return { ok: true, installed: todo.map((p) => `${p.candidate.name}@${p.candidate.version}`) };

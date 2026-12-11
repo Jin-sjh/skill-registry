@@ -77,9 +77,9 @@ function skillBackups(registry: string, kind: 'uninstall' | 'update'): BackupEnt
       continue;
     }
     if (meta.name !== m[1] || typeof meta.version !== 'string' || typeof meta.dir !== 'string') continue;
-    // dir 是相对注册表的路径；不接受跳出注册表的写法
-    const rel = meta.dir.split('/');
-    if (rel.some((seg) => seg === '' || seg === '.' || seg === '..')) continue;
+    // dir 是相对注册表的路径；不接受跳出注册表的写法。两种分隔符都切分（Windows 上 `..\` 也是上一级），不接受盘符
+    const rel = meta.dir.split(/[\\/]/);
+    if (rel.some((seg) => seg === '' || seg === '.' || seg === '..' || seg.includes(':'))) continue;
     out.push({
       id: `${kind}:${m[1]}@${m[2]}:${m[3]}`,
       kind,

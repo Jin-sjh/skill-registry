@@ -109,3 +109,13 @@ describe('列出全部备份', () => {
     expect(() => scanBackups(ctx('codex'))).not.toThrow();
   });
 });
+
+// registry-foundation 阶段 5 审查：backup.toml 的 dir 用反斜杠或绝对路径跳出注册表时不列出（Windows 上 `..\` 是同一段）。
+describe('技能备份的 dir 不能跳出注册表', () => {
+  it.each(['..\\..\\evil', 'demo\\..\\..\\evil', 'C:\\evil', 'C:evil', '/abs/evil', 'demo/../../evil'])('dir = %s：不列出', (dir) => {
+    const root = join(registry, '.backups', 'uninstall', `demo@1.0.0.${STAMP}`);
+    mkdirSync(join(root, 'content'), { recursive: true });
+    writeFileSync(join(root, 'backup.toml'), `name = "demo"\nversion = "1.0.0"\ndir = ${JSON.stringify(dir)}\n`);
+    expect(scanBackups(ctx()).filter((b) => b.kind === 'uninstall')).toEqual([]);
+  });
+});

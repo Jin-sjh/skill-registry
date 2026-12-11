@@ -247,6 +247,9 @@ describe('卸载时清理指向该版本的链接', () => {
     const bak = readdirSync(join(home, '.claude')).find((n) => n.startsWith('skills.bak.'))!;
     const manifest = JSON.parse(readFileSync(join(home, '.claude', bak, LINKS_MANIFEST), 'utf8'));
     expect(manifest.links.map((l: { path: string }) => l.path).sort()).toEqual(['demo', 'keep']);
+    // 视图备份出现在 restore 的列表里
+    const listed = client('claude-code', cwd).backups.list().filter((b) => b.kind === 'view').map((b) => b.path);
+    expect(listed).toEqual(expect.arrayContaining(data.viewBackups));
     // 链接目标的内容没有被删：在卸载备份里
     const backup = join(registry, '.backups', 'uninstall', uninstallBackups()[0]);
     expect(readFileSync(join(backup, 'content', 'notes.md'), 'utf8')).toBe('notes demo 1.0.0\n');

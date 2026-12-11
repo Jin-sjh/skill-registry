@@ -323,3 +323,16 @@ describe('GitHub 仓库与 ZIP 地址', () => {
     expect(snapshot(home)).toEqual(before);
   });
 });
+
+// registry-foundation 阶段 5 审查：来源索引损坏时 install --apply 与 update 一样抛出 REGISTRY_INDEX_CORRUPT，换入的版本被撤回。
+describe('来源索引损坏', () => {
+  it('install --apply：--json 输出 REGISTRY_INDEX_CORRUPT，退出码 1，注册表不留新版本', async () => {
+    await run('install', localSkill('a', 'alpha', '1.0.0'), '--apply');
+    writeFileSync(join(registry, '.skills-sources.toml'), 'this is = not [valid toml');
+    const before = snapshot(registry);
+    const r = await cliAsync([...AGENT, '--json', 'install', localSkill('b', 'beta', '1.0.0'), '--apply'], { home, cwd });
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({ ok: false, error: { code: 'REGISTRY_INDEX_CORRUPT' } });
+    expect(snapshot(registry)).toEqual(before);
+  });
+});

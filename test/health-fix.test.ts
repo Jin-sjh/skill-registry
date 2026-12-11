@@ -181,8 +181,9 @@ describe('--fix 不删除、不改配置与注册表', () => {
     writeFileSync(join(registry, '.skills-sources.toml'), 'schema = "1"\n');
     breakBoth();
     link(join(base, 'gone'), join(view, 'ghost'));
+    saveProjectConfig(cwd, { inherit_global: true, scenes: { general: { project: [] } } });
     const paths = c.context.paths;
-    const files = [paths.configFile, paths.lockFile, paths.harnessLockFile, join(registry, '.skills-sources.toml')];
+    const files = [paths.configFile, paths.lockFile, paths.harnessLockFile, join(registry, '.skills-sources.toml'), join(cwd, '.skills.toml')];
     for (const f of files) expect(existsSync(f), f).toBe(true);
     const read = () => files.map((f) => readFileSync(f, 'utf8'));
     const before = { files: read(), registry: snapshot(registry), entries: readdirSync(view).sort() };
