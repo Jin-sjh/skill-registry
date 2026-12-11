@@ -144,3 +144,54 @@ export function renderUninstall(result: UninstallResult): void {
       }
   }
 }
+
+type UpdateResult = Awaited<ReturnType<Client['registry']['update']>>;
+type UpdateEntry = Extract<UpdateResult, { status: 'checked' }>['entries'][number];
+
+function updateLine(e: UpdateEntry): string {
+  const what: Record<UpdateEntry['state'], string> = {
+    changed: '有更新（同版本内容变化）',
+    'new-version': `有新版本 ${e.newVersion}`,
+    unchanged: '无变化',
+    unreachable: `来源不可达: ${e.reason}`,
+    'no-source': '来源未记录，请重新 install',
+    zip: 'ZIP 来源请重新 install',
+  };
+  const from = e.kind === 'github' ? `  [github:${e.location}${e.subpath ? `/${e.subpath}` : ''}${e.ref ? `@${e.ref}` : ''}]` : e.kind === 'local' ? `  [${e.location}]` : '';
+  return `  ${e.name}@${e.version}  ${what[e.state]}${from}`;
+}
+
+function updateEntries(entries: UpdateEntry[]): void {
+  if (entries.length === 0) log('  (注册表里没有技能)');
+  for (const e of entries) {
+    log(updateLine(e));
+    if (e.scripts && e.scripts.length > 0) log(`      可执行脚本: ${e.scripts.join(', ')}`);
+  }
+  if (entries.some((e) => e.scripts && e.scripts.length > 0)) log('⚠️ 含可执行脚本：这些内容会被 Agent 读取或执行，请确认来源可信。');
+}
+
+export function renderUpdate(result: UpdateResult): void {
+  switch (result.status) {
+    case 'need-name':
+      err('update --apply 需要点名，一次只更新一个技能: skills update <名> --apply');
+      return;
+    case 'not-found':
+      err(`注册表里没有 ${result.name}（${result.registry}）。`);
+      return;
+    case 'checked':
+      log(`注册表: ${result.registry}`);
+      updateEntries(result.entries);
+      log('检查完成（未改动）。系统不会自动更新；执行更新: skills update <名> --apply');
+      return;
+    case 'failed':
+      err(`更新失败，已回到更新前的状态: ${result.message}`);
+      return;
+    case 'ok':
+      log(`注册表: ${result.registry}`);
+      updateEntries(result.entries.filter((e) => e.state !== 'changed' && e.state !== 'new-version'));
+      for (const a of result.applied) {
+        if (a.action === 'replaced') log(`  已更新 ${a.name}@${a.version}（旧内容备份到 ${a.backup}）`);
+        else log(`  已入库新版本 ${a.name}@${a.version}（旧版本保留）`);
+      }
+  }
+}

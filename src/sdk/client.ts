@@ -31,8 +31,15 @@ import type {
   HarnessEditResult,
   HarnessListResult,
 } from '../service/harness-admin.js';
-import { installSkills, uninstallSkill } from '../service/lifecycle.js';
-import type { InstallOptions, InstallResult, UninstallOptions, UninstallResult } from '../service/lifecycle.js';
+import { installSkills, uninstallSkill, updateSkills } from '../service/lifecycle.js';
+import type {
+  InstallOptions,
+  InstallResult,
+  UninstallOptions,
+  UninstallResult,
+  UpdateOptions,
+  UpdateResult,
+} from '../service/lifecycle.js';
 import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
 import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
 import {
@@ -239,6 +246,8 @@ export interface Client {
     install(opts: InstallOptions): Promise<InstallResult>;
     /** 卸载一个版本：检查全部共用注册表的 Agent 的订阅，备份后移出注册表。默认只预览。 */
     uninstall(opts: UninstallOptions): UninstallResult;
+    /** 检查有来源记录的技能是否有更新；apply 时只更新点名的技能。异步：GitHub 来源需要下载。 */
+    update(opts: UpdateOptions): Promise<UpdateResult>;
   };
 
   /** @experimental harness 将并入场景。 */
@@ -352,6 +361,7 @@ export function clientFor(ctx: AgentContext): Client {
       orphans: () => findOrphans(ctx),
       install: (o) => installSkills(ctx, o),
       uninstall: (o) => uninstallSkill(ctx, o),
+      update: (o) => updateSkills(ctx, o),
     },
     harness: {
       list: () => listHarnesses(ctx),

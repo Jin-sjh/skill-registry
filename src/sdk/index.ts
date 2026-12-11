@@ -43,6 +43,11 @@ export type {
   UninstallResult,
   UninstallSubscriber,
   UninstallViewEntry,
+  UpdateApplied,
+  UpdateEntry,
+  UpdateOptions,
+  UpdateResult,
+  UpdateState,
 } from '../service/lifecycle.js';
 export type { LinksStatusResult } from '../service/links.js';
 export type { LinkState, LinkStatusEntry } from '../linking/status.js';

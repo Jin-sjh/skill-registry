@@ -9,6 +9,8 @@ import type { FsOps } from '../linking/fs-ops.js';
 import { q } from '../lock.js';
 import { archiveRoot, downloadArchive, githubArchiveUrl, parseRemoteSource } from '../registry/fetch/github.js';
 import { copyLocalSource } from '../registry/fetch/local.js';
+import { hashTree } from '../registry/hash.js';
+import { listSkills } from '../registry.js';
 import { extractZip } from '../registry/fetch/zip.js';
 import {
   cleanStaleStaging,
@@ -20,7 +22,7 @@ import {
 } from '../registry/txn.js';
 import type { Candidate, InstallPlan } from '../registry/txn.js';
 import { readSources, serializeSourceRecord, updateSources } from '../registry/sources.js';
-import type { SourceKind } from '../registry/sources.js';
+import type { SourceKind, SourceRecord } from '../registry/sources.js';
 import type { AgentContext } from '../sdk/context.js';
 import { registryDirOf } from './context.js';
 import { sharedAgents } from './shared-agents.js';
@@ -142,9 +144,14 @@ function archiveFetcher(ctx: AgentContext, data: Uint8Array, remote: Remote): Fe
 type Downloaded = { ok: true; fetcher: Fetcher } | { ok: false; reason: string };
 
 // 远程来源先下载到内存（异步），之后的解压、校验、换入都是同步的。
-async function downloadRemote(ctx: AgentContext, remote: Remote, net: NetOptions): Promise<Downloaded> {
+async function downloadData(remote: Remote, net: NetOptions): Promise<{ ok: true; data: Uint8Array } | { ok: false; reason: string }> {
   const url = remote.kind === 'github' ? githubArchiveUrl(remote, net.githubApi) : remote.url;
   const dl = await downloadArchive(url, { fetch: net.fetch ?? globalThis.fetch });
+  return dl.ok ? { ok: true, data: dl.data } : { ok: false, reason: dl.reason };
+}
+
+async function downloadRemote(ctx: AgentContext, remote: Remote, net: NetOptions): Promise<Downloaded> {
+  const dl = await downloadData(remote, net);
   if (!dl.ok) return { ok: false, reason: dl.reason };
   return { ok: true, fetcher: archiveFetcher(ctx, dl.data, remote) };
 }
@@ -390,11 +397,7 @@ export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: 
 
   // 2. 备份的元数据与来源记录；索引里删掉这一条。失败时把目录移回。
   try {
-    const rel = relative(registry, dir).split(sep).join('/');
-    writeFileSync(
-      join(backup, 'backup.toml'),
-      ['schema = "1"', `name = ${q(name)}`, `version = ${q(version)}`, `dir = ${q(rel)}`, `created_at = ${q(now.toISOString())}`, ''].join('\n'),
-    );
+    writeBackupMeta(backup, registry, name, version, dir, now);
     if (record) {
       writeFileSync(join(backup, 'source.toml'), serializeSourceRecord(record));
       updateSources(registry, (current) => current.filter((r) => !(r.name === name && r.version === version)));
@@ -419,4 +422,229 @@ export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: 
   }
   removeIfEmpty(dirname(dir));
   return { ...plan, status: 'ok', viewBackups, warnings };
+}
+
+// ---- update（design D6）----
+
+export interface UpdateOptions extends NetOptions {
+  name?: string; // 只检查或更新这个技能；执行时必须给
+  apply: boolean;
+  tmpDir?: string;
+  now?: Date;
+}
+
+// changed：同版本内容变化；new-version：来源是一个还没装过的版本；zip：ZIP 来源不支持检查；no-source：没有来源记录或是导入的
+export type UpdateState = 'changed' | 'new-version' | 'unchanged' | 'unreachable' | 'no-source' | 'zip';
+
+export interface UpdateEntry {
+  name: string;
+  version: string; // 已装版本（每个来源取最新安装的一条）
+  state: UpdateState;
+  kind?: SourceKind;
+  location?: string;
+  ref?: string;
+  subpath?: string;
+  newVersion?: string; // new-version 时来源里的版本
+  reason?: string; // unreachable 的原因
+  scripts?: string[]; // changed / new-version 时来源里的可执行脚本
+}
+
+export interface UpdateApplied {
+  name: string;
+  version: string; // 入库或被替换的版本
+  action: 'installed-new' | 'replaced';
+  backup?: string; // replaced 时旧内容的备份目录
+}
+
+export type UpdateResult =
+  | { status: 'need-name' }
+  | { status: 'not-found'; name: string; registry: string }
+  | { status: 'checked'; registry: string; entries: UpdateEntry[] }
+  | { status: 'ok'; registry: string; entries: UpdateEntry[]; applied: UpdateApplied[] }
+  | { status: 'failed'; registry: string; entries: UpdateEntry[]; applied: UpdateApplied[]; code: 'busy' | 'io'; message: string };
+
+const groupKey = (r: SourceRecord): string => JSON.stringify([r.kind, r.location, r.ref ?? null, r.subpath]);
+
+function writeBackupMeta(backup: string, registry: string, name: string, version: string, dir: string, now: Date): void {
+  const rel = relative(registry, dir).split(sep).join('/');
+  writeFileSync(
+    join(backup, 'backup.toml'),
+    ['schema = "1"', `name = ${q(name)}`, `version = ${q(version)}`, `dir = ${q(rel)}`, `created_at = ${q(now.toISOString())}`, ''].join('\n'),
+  );
+}
+
+function ioFailure(e: unknown, what: string): { code: 'busy' | 'io'; message: string } {
+  const code = (e as NodeJS.ErrnoException).code;
+  const message = e instanceof Error ? e.message : String(e);
+  if (code === 'EPERM' || code === 'EBUSY') {
+    return { code: 'busy', message: `目录被占用，无法移动 ${what}。请关闭占用它的程序后重试。（${message}）` };
+  }
+  return { code: 'io', message };
+}
+
+export async function updateSkills(ctx: AgentContext, opts: UpdateOptions, deps: { fs?: FsOps } = {}): Promise<UpdateResult> {
+  const fs = deps.fs ?? realFs;
+  const now = opts.now ?? new Date();
+  if (opts.apply && !opts.name) return { status: 'need-name' };
+  const registry = registryDirOf(ctx);
+  const installed = listSkills(registry).filter((s) => !opts.name || s.name === opts.name);
+  if (opts.name && installed.length === 0) return { status: 'not-found', name: opts.name, registry };
+  const records = readSources(registry); // 索引损坏时抛 REGISTRY_INDEX_CORRUPT
+  cleanStaleStaging(registry, now.getTime());
+
+  const entries: UpdateEntry[] = [];
+  const groups = new Map<string, SourceRecord>(); // 每个来源取 installed_at 最新的一条
+  for (const skill of installed) {
+    const rec = records.find((r) => r.name === skill.name && r.version === skill.version);
+    if (!rec || rec.kind === 'import') {
+      entries.push({ name: skill.name, version: skill.version, state: 'no-source', kind: rec?.kind });
+    } else if (rec.kind === 'zip') {
+      entries.push({ name: skill.name, version: skill.version, state: 'zip', kind: 'zip', location: rec.location });
+    } else {
+      const key = groupKey(rec);
+      const prev = groups.get(key);
+      if (!prev || rec.installedAt > prev.installedAt) groups.set(key, rec);
+    }
+  }
+
+  // 下载（异步）。同一个仓库与 ref 只下载一次。
+  const fetchers = new Map<string, Fetcher | { reason: string }>();
+  const downloads = new Map<string, ReturnType<typeof downloadData>>();
+  for (const [key, rec] of groups) {
+    if (rec.kind === 'local') {
+      fetchers.set(key, localFetcher(ctx, rec.location));
+      continue;
+    }
+    const [owner = '', repo = ''] = rec.location.split('/');
+    const remote: Remote = { kind: 'github', owner, repo, subpath: rec.subpath };
+    if (rec.ref !== undefined) remote.ref = rec.ref;
+    const url = githubArchiveUrl(remote, opts.githubApi);
+    let dl = downloads.get(url);
+    if (!dl) {
+      dl = downloadData(remote, opts);
+      downloads.set(url, dl);
+    }
+    const got = await dl;
+    fetchers.set(key, got.ok ? archiveFetcher(ctx, got.data, remote) : { reason: got.reason });
+  }
+
+  // 解压、比较、（执行时）换入：全部同步。
+  const stagings: string[] = [];
+  const applied: UpdateApplied[] = [];
+  try {
+    for (const [key, rec] of groups) {
+      const entry: UpdateEntry = {
+        name: rec.name,
+        version: rec.version,
+        state: 'unchanged',
+        kind: rec.kind,
+        location: rec.location,
+        subpath: rec.subpath,
+      };
+      if (rec.ref !== undefined) entry.ref = rec.ref;
+      entries.push(entry);
+      const unreachable = (reason: string): void => {
+        entry.state = 'unreachable';
+        entry.reason = reason.replace(/^来源不可达[：:]?\s*/, '');
+      };
+
+      const fetcher = fetchers.get(key)!;
+      if (typeof fetcher !== 'function') {
+        unreachable(fetcher.reason);
+        continue;
+      }
+      const staging = stagingDir(opts.apply ? registry : (opts.tmpDir ?? tmpdir()), process.pid);
+      stagings.push(staging);
+      const fetched = fetcher(staging);
+      if (!fetched.ok) {
+        unreachable(fetched.reason);
+        continue;
+      }
+      const skillDir = rec.subpath ? join(fetched.root, ...rec.subpath.split('/')) : fetched.root;
+      if (!existsSync(join(skillDir, 'SKILL.md'))) {
+        unreachable(`来源里没有 ${rec.subpath || '(根目录)'}/SKILL.md`);
+        continue;
+      }
+      const inspected = inspectSkill(fetched.root, rec.subpath, { rootName: rec.name, platform: ctx.platform });
+      if (!inspected.ok) {
+        unreachable(`来源里的技能未通过校验: ${inspected.reason}`);
+        continue;
+      }
+      const candidate = inspected.candidate;
+      if (candidate.name !== rec.name) {
+        unreachable(`来源里的技能名已变为 ${candidate.name}，请重新 install`);
+        continue;
+      }
+
+      const sameVersion = listSkills(registry).find((s) => s.name === rec.name && s.version === candidate.version);
+      if (!sameVersion) {
+        entry.state = 'new-version';
+        entry.newVersion = candidate.version;
+        entry.scripts = candidate.scripts;
+        if (!opts.apply) continue;
+        const committed = commitInstall(registry, planInstall(registry, [candidate]), {
+          source: { kind: rec.kind, location: rec.location, ref: rec.ref },
+          now: now.toISOString(),
+          fs,
+        });
+        if (!committed.ok) return { status: 'failed', registry, entries, applied, code: committed.code, message: committed.message };
+        applied.push({ name: rec.name, version: candidate.version, action: 'installed-new' });
+        continue;
+      }
+
+      const current = hashTree(sameVersion.dir);
+      if (current.ok && current.hash === candidate.hash) continue; // 无变化
+      entry.state = 'changed';
+      entry.version = candidate.version;
+      entry.scripts = candidate.scripts;
+      if (!opts.apply) continue;
+
+      // 同版本替换：旧目录移入更新备份 → 新目录换入 → 更新索引；后两步失败时把旧目录移回。
+      const dir = sameVersion.dir;
+      const stamp = now.toISOString().replace(/[:.]/g, '-');
+      const backupRoot = join(registry, '.backups', 'update');
+      const backup = join(backupRoot, `${rec.name}@${candidate.version}.${stamp}`);
+      const content = join(backup, 'content');
+      const oldRecord = records.find((r) => r.name === rec.name && r.version === candidate.version);
+      const undoBackupDirs = (): void => {
+        rmSync(backup, { recursive: true, force: true });
+        if (removeIfEmpty(backupRoot)) removeIfEmpty(dirname(backupRoot));
+      };
+      try {
+        mkdirSync(backup, { recursive: true });
+        fs.rename(dir, content);
+      } catch (e) {
+        undoBackupDirs();
+        return { status: 'failed', registry, entries, applied, ...ioFailure(e, dir) };
+      }
+      let placed = false;
+      try {
+        writeBackupMeta(backup, registry, rec.name, candidate.version, dir, now);
+        if (oldRecord) writeFileSync(join(backup, 'source.toml'), serializeSourceRecord(oldRecord));
+        fs.rename(candidate.dir, dir);
+        placed = true;
+        const next: SourceRecord = {
+          name: rec.name,
+          version: candidate.version,
+          kind: rec.kind,
+          location: rec.location,
+          subpath: rec.subpath,
+          hash: candidate.hash,
+          installedAt: now.toISOString(),
+        };
+        if (rec.ref !== undefined) next.ref = rec.ref;
+        updateSources(registry, (cur) => [...cur.filter((r) => !(r.name === next.name && r.version === next.version)), next]);
+      } catch (e) {
+        if (placed) fs.rm(dir);
+        fs.rename(content, dir);
+        undoBackupDirs();
+        return { status: 'failed', registry, entries, applied, ...ioFailure(e, dir) };
+      }
+      applied.push({ name: rec.name, version: candidate.version, action: 'replaced', backup });
+    }
+  } finally {
+    for (const s of stagings) rmSync(s, { recursive: true, force: true });
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  return opts.apply ? { status: 'ok', registry, entries, applied } : { status: 'checked', registry, entries };
 }

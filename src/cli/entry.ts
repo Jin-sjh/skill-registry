@@ -14,7 +14,7 @@ import type { Client } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
-import { renderInstall, renderUninstall } from './render/lifecycle.js';
+import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
 import { renderBootstrap, renderDoctor, renderImport, renderInitMoved, renderList, renderOrphans, renderWhy } from './render/registry.js';
 import { renderSubscription, renderSync, renderUse } from './render/sync.js';
@@ -258,6 +258,11 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
     }
     case 'install':
       return installCommand(s, flags);
+    case 'update':
+      return s
+        .client()
+        .registry.update({ ...s.net, name, apply: flags.includes('--apply') })
+        .then((r) => ({ data: r, render: () => renderUpdate(r) }));
     case 'uninstall': {
       if (!name) return usage('用法: skills uninstall <名>[@版本] [--force] [--apply]');
       const r = s.client().registry.uninstall({ target: name, apply: flags.includes('--apply'), force: flags.includes('--force') });

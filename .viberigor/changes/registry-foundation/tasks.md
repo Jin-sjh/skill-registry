@@ -117,12 +117,12 @@
   - Steps: 先写测试：“GitHub 仓库的子路径”场景，来源记录含 `ref` 与 `subpath` → 实现；命令行入口读取进程全局后把 `fetch` 注入 client
   - Verify: `npm test -- lifecycle-install`
   - Depends on: 4.2, 3.1
-- [ ] 4.4 `update` 检查
+- [x] 4.4 `update` 检查
   - Files: `src/service/lifecycle.ts`、`src/sdk/client.ts`（`registry.update`）、`src/cli/entry.ts`、`src/cli/render/lifecycle.ts`、`test/lifecycle-update.test.ts`
   - Steps: 先写测试，覆盖“检查更新”：按来源分组取最新一条；同版本内容变化、新版本、无变化、来源不可达、来源未记录、ZIP 来源请重新 install；预览零写入 → 实现；无参帮助加入 `update`
   - Verify: `npm test -- lifecycle-update`
   - Depends on: 4.3
-- [ ] 4.5 `update --apply`
+- [x] 4.5 `update --apply`
   - Files: `src/service/lifecycle.ts`、`test/lifecycle-update.test.ts`
   - Steps: 先写测试，覆盖“执行更新”：不点名带 `--apply` 拒绝；新版本并存；同版本替换时旧目录与来源记录移入 `.backups/update/<名>@<版本>.<时间戳>/`；用 `FsOps` 注入换入失败，旧目录移回、索引不变 → 实现
   - Verify: `npm test -- lifecycle-update registry-txn`
