@@ -91,10 +91,10 @@
 
 ## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
 
-- 状态：待提交
+- 状态：暂缓（2026-12-11 用户决定，下一个任务的阶段 6 再问）
 - 严重程度：低
 - 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
-- 位置：`src/index.ts` 的 `cmdWhy`（经 `whySkill(..., { withSource: false })`）；改造前是 `resolveContext` 调用时没有传来源配置
+- 位置：`src/cli/render/registry.ts` 的 `renderWhy` 固定输出 `(未知)`（agent-adapter-sdk 起）；SDK 的 `scene.why` 与 `--json` 已带真实来源。改造前是 `src/index.ts` 的 `cmdWhy` 调用 `resolveContext` 时没有传来源配置
 - 现象：`skills why <name>` 的“来源配置”一行总是 `(未知)`；桌面端的 why 传了来源配置，能显示 `config.toml` 或 `.skills.toml` 的路径。
 - 预期：命令行与桌面端一样显示来源配置路径。
 - 复现：基线采集脚本第 8 条，`.viberigor/artifacts/project/context/baseline-cli/out/08-why-alpha.txt`。

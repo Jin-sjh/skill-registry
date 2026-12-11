@@ -290,3 +290,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-11（agent-adapter-sdk 阶段 6 交付）：三份增量规格同步为正式规格 `agent-adapters`、`sdk-client`、`view-linking`（新建，共 21 条需求）；变更说明写入 verification.md 的“交付”一节。分支已推送到 `feature/agent-adapter-sdk`，PR 待创建。留给阶段 7：`rules/project.md` 第 54 行与 `architecture.md` 的模块表仍描述已删除模块。
 
 - `2026-12-11` S6-12（agent-adapter-sdk 合并）：PR #2 已由用户合并（合并提交 `308ccd3`），本地 main 已快进到 `origin/main`。待办：范围外问题 I-008 的去向由用户决定；阶段 7 归档，并更新 `rules/project.md` 第 54 行与 `architecture.md` 的模块表。
+
+- `2026-12-11` S6-13：I-008 由用户决定暂缓（下一个任务的阶段 6 再问），条目的代码位置已改为当前的 `cli/render/registry.ts`。剩余：阶段 7 归档。
