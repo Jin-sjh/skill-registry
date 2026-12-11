@@ -288,3 +288,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-10` S6-10（agent-adapter-sdk 规格校验与修复）：`vr-spec-verify` 无 CRITICAL、5 WARNING、3 SUGGESTION；按用户决定全部修复：补自定义 Agent 同步与 CODEX_HOME 告警测试，`scene.remove` 对未订阅技能返回 `not-subscribed`，恢复按当前策略重建链接，链接状态用 lock 区分 `copy-stale` 与 `foreign`，设计 D1、D6 补齐。`npm test` 308 通过、2 跳过；基线一致；探针 9/9。未推送；下一步待用户决定：推送与 PR、规格同步与归档。
 
 - `2026-12-11` S6-11（agent-adapter-sdk 阶段 6 交付）：三份增量规格同步为正式规格 `agent-adapters`、`sdk-client`、`view-linking`（新建，共 21 条需求）；变更说明写入 verification.md 的“交付”一节。分支已推送到 `feature/agent-adapter-sdk`，PR 待创建。留给阶段 7：`rules/project.md` 第 54 行与 `architecture.md` 的模块表仍描述已删除模块。
+
+- `2026-12-11` S6-12（agent-adapter-sdk 合并）：PR #2 已由用户合并（合并提交 `308ccd3`），本地 main 已快进到 `origin/main`。待办：范围外问题 I-008 的去向由用户决定；阶段 7 归档，并更新 `rules/project.md` 第 54 行与 `architecture.md` 的模块表。

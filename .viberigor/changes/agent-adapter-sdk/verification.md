@@ -236,8 +236,9 @@
 ### 交付状态
 
 - 推送：已推送到远程分支 `feature/agent-adapter-sdk`（用户 2026-12-11 同意）。
-- PR：待创建。
-- 合并、发布：未做，待 PR 审查。
+- PR：[Jin-sjh/skill-registry#2](https://github.com/Jin-sjh/skill-registry/pull/2)，由用户在网页上创建（本机没有 `gh`，内置浏览器未登录 GitHub）。
+- 合并：已合并，合并提交 `308ccd3`（2026-12-11 核对 `origin/main` 包含 `555c7df`）。
+- 发布：未做（项目没有发布流程要求，未经用户要求不发布）。
 
 ### 范围外问题
 
