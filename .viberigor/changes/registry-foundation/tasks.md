@@ -39,7 +39,7 @@
   - Files: `src/registry/sources.ts`、`src/sdk/errors.ts`（新错误码 `REGISTRY_INDEX_CORRUPT`）、`test/registry-sources.test.ts`
   - Steps: 先写测试：读写 schema 1 的往返；字符串含引号与反斜杠时正确转义；损坏时抛 `REGISTRY_INDEX_CORRUPT`；写入为临时文件加改名；`O_EXCL` 锁等待 5 秒后超时报错且不写；超过 10 分钟的锁被接管；两个子进程并发各写一条后两条都在 → 实现
   - Verify: `npm test -- registry-sources`
-- [ ] 2.4 ZIP 安全解压
+- [x] 2.4 ZIP 安全解压
   - Files: `src/registry/fetch/zip.ts`、`test/registry-zip.test.ts`
   - Steps: 先写测试：1.4 的每个恶意夹具都被拒绝，临时目录之外无新文件，失败后临时目录被清理；条目数、总量、单文件上限按实际解出字节计数；正常夹具解出内容正确 → 用 `fflate` 流式 `Unzip` 实现，写前以 `path.resolve` 核对仍在目标目录下
   - Verify: `npm test -- registry-zip`
