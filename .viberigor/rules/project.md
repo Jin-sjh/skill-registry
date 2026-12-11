@@ -51,8 +51,8 @@
 - **对外契约不随意改**：命令名、参数、输出文本、退出码，桌面端的 IPC 方法名与 `{ ok, data }` 结构，以及 `config.toml`、`.skills.lock`、`harness.lock`、`agents.toml`、`SKILL.md` 的字段名，都已被用户或其他 Agent 读取。改动前先在 architecture.md 的接口契约里核对。
 - **视图写入先备份**：非 dry-run 的视图重建前必须调用 `backupView`；`sync` 默认不 prune，只有 `--prune` 才删除受管技能条目。
 - **harness 投影只动自己管理的条目**：`.mcp.json` 只移除 `harness.lock` 记录的 `managed_mcp`，保留手写条目。读取损坏的 lock 时必须报错，不能当作“没有记录”。
-- **Agent 差异只在 profile 里维护**：路径、链接方式、MCP 与模型投影形状写在 `src/profiles.ts`，`harness.ts` 与 `materialize.ts` 不写死任何 Agent 的路径。
-- **同步、场景、harness 流程目前在两处各有一份**：`src/index.ts` 与 `src/electron/api.ts`。在 `extract-shared-service` 任务完成前，改其中一处时要核对另一处，并运行 `test/api-characterization.test.ts`。
+- **Agent 差异只在适配描述里维护**：检测依据、路径、链接方式、MCP 与模型投影写在 `src/adapters/` 的适配描述里（ADR-0007），`harness.ts`、`materialize.ts` 与 `service/` 不写死任何 Agent 的路径。新增取值必须带证据等级，`secondary` 与 `unverified` 的取值不得驱动默认行为（测试校验）。
+- **入口只经 SDK 调用业务**：命令行（`src/cli/`）与桌面端（`src/electron/`）只经 SDK client 调用业务，不在入口里拼装流程（ADR-0006）。进程全局（`process.cwd()`、`homedir()`、`process.env`、`process.argv`）只在入口文件读取，其他文件只能作为可选参数的缺省值读取，由 `test/static-guards.test.ts` 强制。
 - **已知的现状，改动时注意**：CLI 业务错误只写标准错误，退出码仍为 0；`saveConfig` 与 `saveProjectConfig` 对部分字符串字段没有转义（范围外问题 I-002）；`forEach(log)` 会多打印下标（I-001）。这些是现状，修复要走单独的任务。
 
 ## 工程流程与恢复入口
