@@ -296,3 +296,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-14（agent-adapter-sdk 阶段 7，沉淀与归档）：写 `knowledge.md`（基线先行、检查点提交、静态守卫、模拟文件系统要模拟效果、交付前对照阶段 6 顺序与 PR 模板等 7 条预防项）；决策记录新增 ADR-0006（进程内 SDK 与按实例的上下文）、ADR-0007（带证据等级的适配描述，取代 ADR-0001，ADR-0001 状态改为 Superseded）、ADR-0008（可选 `auto` 链接，默认不变）；`architecture.md` 的模块表、数据流、接口契约（新增 SDK 一节与 `--json`、退出码）、文件格式、测试策略与 ADR 列表按现状更新，`domain-model.md` 的“描述符”术语改为“适配描述”。`vr-spec-archive`：产物齐全，42 个任务全部完成，三份规格已同步，需求目录移到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`。待用户审核：`rules/project.md` 第 54 行（Agent 差异的维护位置）与第 55 行（流程两处各一份）已过时，修订稿已提交审核，未写入。段 6 的 agent-adapter-sdk 部分关闭。
 
 - `2026-12-11` S6-15：用户审核通过，`rules/project.md` 第 54、55 行按修订稿改为“Agent 差异只在适配描述里维护”与“入口只经 SDK 调用业务”；验证方式 `npx vitest run test/static-guards.test.ts` 9 项通过。阻塞项 (1) 解除。
+
+- `2026-12-11` S6-16：用户同意，`rules/project.md` 验证表中“入口行为”一行改为覆盖 `src/cli/`、`src/sdk/`、`src/service/`、`src/electron/`，验证命令加入 `capture-agents.sh` 比对与 `static-guards.test.ts`。

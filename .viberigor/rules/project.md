@@ -91,7 +91,7 @@
 | `src/` 下的任何 TypeScript | `npm run build`（tsc 严格模式类型检查） | 只能手工运行 |
 | 行为变化或新增逻辑 | `npm test`（vitest，测试在 `test/`） | 只能手工运行 |
 | `src/electron/` 或 `public/` | `npm run app:dev` 启动桌面端后，手工走一遍相关路径 | 只能手工运行 |
-| `src/index.ts`、`src/electron/api.ts` 的行为（任何改动） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>`，再与 `baseline-cli/out/` 逐个文件比对；`npm test` 中的 `api-characterization.test.ts` | 只能手工运行 |
+| `src/cli/`、`src/sdk/`、`src/service/`、`src/electron/` 的行为（任何改动） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>` 与 `capture-agents.sh <输出目录>`，分别与 `baseline-cli/out/`、`baseline-cli/out-agents/` 用 `diff -r` 比对；`npm test` 中的 `api-characterization.test.ts` 与 `static-guards.test.ts` | 只能手工运行 |
 | `public/` 的版式、样式或模板 | 沙箱走查：用 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/evidence/` 的 `walkthrough-ui.mjs` 在改动前后各跑一遍，用 `compare-walkthrough.mjs` 逐步比对；浅色与深色、880×600 下的截图与溢出检查；`check-ui.mjs` 量取对比度 | 只能手工运行 |
 
 - 界面改动要有可重复的沙箱走查脚本作基准，不凭眼看。脚本在临时用户目录里启动 Electron，同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`，不触碰真实目录。
