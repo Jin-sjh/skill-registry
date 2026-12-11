@@ -1,14 +1,26 @@
-// init、list、why、doctor、store prune 的文字输出（与改造前 index.ts 逐字相同）。
+// init、import、list、why、doctor、store prune 的文字输出。import 的输出与改造前的 init 逐字相同。
 import type { Client } from '../../sdk/index.js';
 import { err, log } from './io.js';
 
-type InitResult = ReturnType<Client['registry']['init']>;
+type ImportResult = ReturnType<Client['registry']['import']>;
+type BootstrapResult = ReturnType<Client['registry']['init']>;
 type EffectiveResult = ReturnType<Client['scene']['effective']>;
 type WhyHit = ReturnType<Client['scene']['why']>[number];
 type DoctorFinding = ReturnType<Client['doctor']['run']>[number];
 type Orphan = ReturnType<Client['registry']['orphans']>[number];
 
-export function renderInit(result: InitResult, apply: boolean): void {
+export function renderBootstrap(result: BootstrapResult): void {
+  log(result.created ? `已创建配置 ${result.configFile}（含 general 场景）` : `配置已存在，跳过: ${result.configFile}`);
+  log(`检测到的 Agent: ${result.agents.join(', ') || '(无)'}`);
+  log('导入已有技能: skills import（预览），确认后加 --apply；项目视图用 skills import --project');
+}
+
+// init --apply / init --project：不再吸入，只提示改用 import。
+export function renderInitMoved(use: string): void {
+  log(`init 不再导入技能，未执行任何改动。请改用: skills ${use}`);
+}
+
+export function renderImport(result: ImportResult, apply: boolean): void {
   if (result.status === 'no-project-root') {
     err('当前目录未识别到项目根目录。');
     return;

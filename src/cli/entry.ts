@@ -16,7 +16,7 @@ import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarness
 import { err, log } from './render/io.js';
 import { renderInstall } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
-import { renderDoctor, renderInit, renderList, renderOrphans, renderWhy } from './render/registry.js';
+import { renderBootstrap, renderDoctor, renderImport, renderInitMoved, renderList, renderOrphans, renderWhy } from './render/registry.js';
 import { renderSubscription, renderSync, renderUse } from './render/sync.js';
 
 export interface RunOptions {
@@ -238,9 +238,19 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
   const name = firstPositional(flags);
   switch (command) {
     case 'init': {
+      // 只做首次引导；旧的 --apply / --project 仍被接受，但只提示改用 import
+      const moved = ['--project', '--apply'].filter((f) => flags.includes(f));
+      if (moved.length > 0) {
+        const use = ['import', ...moved].join(' ');
+        return { data: { status: 'moved', use }, render: () => renderInitMoved(use) };
+      }
+      const r = s.client().registry.init();
+      return { data: r, render: () => renderBootstrap(r) };
+    }
+    case 'import': {
       const apply = flags.includes('--apply');
-      const r = s.client().registry.init({ apply, projectOnly: flags.includes('--project') });
-      return { data: r, render: () => renderInit(r, apply) };
+      const r = s.client().registry.import({ apply, projectOnly: flags.includes('--project') });
+      return { data: r, render: () => renderImport(r, apply) };
     }
     case 'install':
       return installCommand(s, flags);

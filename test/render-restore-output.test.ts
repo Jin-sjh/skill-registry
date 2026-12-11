@@ -3,7 +3,7 @@
 import { format } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHarnessRestore } from '../src/cli/render/harness.js';
-import { renderInit } from '../src/cli/render/registry.js';
+import { renderImport } from '../src/cli/render/registry.js';
 import { renderSync } from '../src/cli/render/sync.js';
 
 function capture(fn: () => void): string[] {
@@ -43,7 +43,7 @@ describe('I-001 现状：恢复与导入的逐条输出带下标与数组', () =
 
   it('init --apply 的吸入记录', () => {
     const lines = capture(() =>
-      renderInit(
+      renderImport(
         {
           status: 'ok',
           projectOnly: false,

@@ -14,7 +14,7 @@ const BASE_HOME = 'C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-basel
 const BASE_AGENTS = 'C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-agents';
 
 // 旧命令 → 在当前代码上得到同样输出的命令。随检查点更新（C2：init → import；C4：list → list --effective）。
-const LEGACY_COMMAND: Record<string, string[]> = {};
+const LEGACY_COMMAND: Record<string, string[]> = { init: ['import'], 'init --apply': ['import', '--apply'] };
 const legacy = (args: string[]): string[] => LEGACY_COMMAND[args.join(' ')] ?? args;
 
 const parents: string[] = [];
@@ -148,7 +148,7 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
   });
 
   // 无参帮助随 C2 起加入新命令（install 等）；旧基线的每一行仍须按原顺序出现，HELP_CHANGED 里的行除外。
-  const HELP_CHANGED: string[] = [];
+  const HELP_CHANGED: string[] = ['  init [--project]       预览/吸入技能到全局 registry'];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');
     const old = normalize(fixture('30-help-noargs.txt'), BASE_HOME).split('\n').filter((l) => !HELP_CHANGED.includes(l));

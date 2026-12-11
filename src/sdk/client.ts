@@ -38,12 +38,13 @@ import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '
 import {
   effectiveSkills,
   findOrphans,
-  initRegistry,
+  bootstrap,
+  importRegistry,
   runDoctor,
   skillOverview,
   whySkill,
 } from '../service/registry.js';
-import type { EffectiveResult, InitResult, Orphan, SkillOverview, WhyHit } from '../service/registry.js';
+import type { BootstrapResult, EffectiveResult, ImportResult, Orphan, SkillOverview, WhyHit } from '../service/registry.js';
 import { getSettings, setSettings, stateOverview } from '../service/settings.js';
 import type { Settings, StateOverview } from '../service/settings.js';
 import {
@@ -227,9 +228,12 @@ export interface Client {
     why(skill: string): WhyHit[];
   };
 
-  /** @experimental registry-foundation 变更会把 init 改为 import、store prune 改为 store orphans。 */
+  /** @experimental */
   registry: {
-    init(opts: { apply: boolean; projectOnly?: boolean }): InitResult;
+    /** 首次引导：全局配置不存在时创建，返回检测到的 Agent。不吸入技能。 */
+    init(): BootstrapResult;
+    /** 把当前 Agent 的全局视图（或项目视图）里的技能导入注册表。原 init 的行为。 */
+    import(opts: { apply: boolean; projectOnly?: boolean }): ImportResult;
     orphans(): Orphan[];
     /** 从本地目录或 ZIP 文件安装；source 须为绝对路径。默认只预览，apply 才写入。 */
     install(opts: InstallOptions): InstallResult;
@@ -341,7 +345,8 @@ export function clientFor(ctx: AgentContext): Client {
       why: (skill) => whySkill(ctx, skill),
     },
     registry: {
-      init: (o) => initRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
+      init: () => bootstrap(ctx),
+      import: (o) => importRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
       orphans: () => findOrphans(ctx),
       install: (o) => installSkills(ctx, o),
     },

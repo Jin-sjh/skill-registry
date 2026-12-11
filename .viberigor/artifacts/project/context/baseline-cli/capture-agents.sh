@@ -35,13 +35,15 @@ capture_agent() {
     { $CLI "$@" 2>&1; echo "exit=$?"; } > "$file"
     sed -i -E 's/\.bak\.[0-9T:.-]+Z/.bak.<ts>/g' "$file"
   }
-  run init-preview init
-  run init-apply init --apply
+  run init-preview import
+  run init-apply import --apply
   run add add demo-alpha --scene work
   run sync sync
   run list list
   run harness-add harness add dev --scene work
   run harness-use-dry harness use dev --dry-run
+  # registry-foundation C2：第 01、02 步原为 init、init --apply，改名为 import 后沿用原文件名；这里另采一步新的 init
+  run init init
 }
 
 capture_agent claude-code ".claude/skills"

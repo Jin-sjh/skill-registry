@@ -40,6 +40,11 @@ describe('--json：每个命令', () => {
       ['init'],
       ['init', '--apply'],
       ['init', '--project'],
+      ['import'],
+      ['import', '--apply'],
+      ['import', '--project'],
+      ['install'],
+      ['install', join(base, 'nope')],
       ['use', 'work'],
       ['use'],
       ['sync', '--dry-run'],
@@ -87,7 +92,11 @@ describe('--json：每个命令', () => {
     }
     expect(statuses).toMatchObject({
       '(help)': 'help',
-      'init --project': 'ok', // 当前目录有 .git，项目根就是它
+      init: 'ok',
+      'init --apply': 'moved', // 只提示改用 import
+      'init --project': 'moved',
+      'import --project': 'ok', // 当前目录有 .git，项目根就是它
+      install: 'usage',
       use: 'usage',
       why: 'usage',
       store: 'usage',

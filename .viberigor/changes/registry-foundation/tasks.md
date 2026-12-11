@@ -78,7 +78,7 @@
   - Steps: 先写测试，覆盖 skill-lifecycle 规格的“生命周期命令默认预览”“从本地路径、ZIP 与 GitHub 仓库安装”（本地与 ZIP 场景）“来源含多个技能时须显式选择”“技能名与版本校验”“同名同版本已存在时不覆盖”“预览列出可执行脚本”“记录每个版本的来源与内容哈希”；预览零写入用命令前后的目录快照比较；`--json` 输出 → 实现；无参帮助加入 `install`
   - Verify: `npm test -- lifecycle-install cli-json static-guards`
   - Depends on: 2.6
-- [ ] 3.2 `import` 与只做引导的 `init`
+- [x] 3.2 `import` 与只做引导的 `init`
   - Files: `src/service/lifecycle.ts`、`src/service/registry.ts`、`src/sdk/client.ts`（`registry.import`、`registry.init`）、`src/cli/entry.ts`、`src/cli/render/registry.ts`、`src/electron/api.ts`、`test/lifecycle-import.test.ts`、`.viberigor/artifacts/project/context/baseline-cli/capture-agents.sh`、`out-agents/*-01-init-preview.txt`、`*-02-init-apply.txt`
   - Steps: 先写测试，覆盖“导入已有视图”“init 只做首次引导”“桌面端的 init 接口保持不变”：`import` 的预览与执行等同旧 `init`，原视图不变，导入版本的来源记为 `import`；`init --apply`、`init --project` 只提示 → 实现；IPC `init` 改调 `registry.import`，返回结构不变；`capture-agents.sh` 的第 01、02 步改为 `import`、`import --apply`，另加一步 `init`，使第 03–07 步的前提不变 → 重新冻结 6 个文件并在 verification.md 写明差异
   - Verify: `npm test -- lifecycle-import api-characterization registry`；`capture-agents.sh` 比对只有 `*-01`、`*-02` 不同（及新增的 `init` 步骤文件）
