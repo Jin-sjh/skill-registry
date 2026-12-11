@@ -204,7 +204,7 @@
   - Steps: 把 1.2 的 I-001 断言改为“原有的恢复入口继续可用”的场景 → 四处 `forEach(log)` 改为逐条输出 → 重新冻结第 17、24 条
   - Verify: `npm test -- render-restore-output harness-text-branches`；`capture.sh` 比对第 17、24 条的差异只是去掉下标与数组
   - Depends on: 7.2
-- [ ] 7.5 新命令的 `--json` 与 Windows 真实改名测试
+- [x] 7.5 新命令的 `--json` 与 Windows 真实改名测试
   - Files: `test/cli-json.test.ts`、`test/real-rename.windows.test.ts`
   - Steps: 为 `install`、`update`、`uninstall`、`import`、`restore`、`store orphans`、`list` 的新选项、`doctor --fix` 各加一例 JSON 输出与一例异常时的 `{ ok: false }`；Windows 上在目标目录内保持一个打开的文件句柄，验证安装、更新、卸载的改名失败会中止且注册表不变
   - Verify: `npm test -- cli-json real-rename`（Windows 上不被跳过）
