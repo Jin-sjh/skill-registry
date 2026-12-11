@@ -1,6 +1,6 @@
 // registry-foundation C3 任务 4.4、4.5：update 的检查与执行（规格 skill-lifecycle“检查更新”“执行更新”，design D6）。
 // GitHub 来源的下载指向本机的测试服务，不访问外网。
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -292,6 +292,21 @@ describe('新版本的目标目录已存在但版本不一致', () => {
     expect(data.status).toBe('failed');
     expect(data.applied).toEqual([]);
     expect(data.message).toContain(join(registry, 'demo', '1.2.0'));
+    expect(snapshot(registry)).toEqual(before);
+  });
+});
+
+// 任务 9.1：update 只检查时不清理一小时前的安装暂存残留。
+describe('update 只检查时不清理暂存残留', () => {
+  it('残留仍在，注册表不变', async () => {
+    await installLocal('demo-src', 'demo', '1.0.0');
+    const dir = join(registry, '.tmp-install-99999-1');
+    mkdirSync(dir);
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(dir, old, old);
+    const before = snapshot(registry);
+    expect((await runJson('update')).data.status).toBe('checked');
+    expect(existsSync(dir)).toBe(true);
     expect(snapshot(registry)).toEqual(before);
   });
 });

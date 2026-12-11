@@ -171,7 +171,7 @@ function installWith(ctx: AgentContext, opts: InstallOptions, fetchInto: Fetcher
   const registry = registryDirOf(ctx);
   const { source, apply } = opts;
   const now = opts.now ?? new Date();
-  cleanStaleStaging(registry, now.getTime());
+  if (apply) cleanStaleStaging(registry, now.getTime()); // 预览不清理（D1 零写入）
 
   // 预览解到系统临时目录（注册表零写入）；执行解到注册表根目录下，保证同卷改名。
   const createdRegistry = apply && !existsSync(registry);
@@ -493,7 +493,7 @@ export async function updateSkills(ctx: AgentContext, opts: UpdateOptions, deps:
   const installed = listSkills(registry).filter((s) => !opts.name || s.name === opts.name);
   if (opts.name && installed.length === 0) return { status: 'not-found', name: opts.name, registry };
   const records = readSources(registry); // 索引损坏时抛 REGISTRY_INDEX_CORRUPT
-  cleanStaleStaging(registry, now.getTime());
+  if (opts.apply) cleanStaleStaging(registry, now.getTime()); // 只检查时不清理（D1 零写入）
 
   const entries: UpdateEntry[] = [];
   const groups = new Map<string, SourceRecord>(); // 每个来源取 installed_at 最新的一条

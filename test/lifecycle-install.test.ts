@@ -1,6 +1,6 @@
 // registry-foundation C2 任务 3.1：install 的本地路径与 ZIP 来源（规格 skill-lifecycle）。
 // 全部在临时主目录下运行；来源放在主目录之外的另一个临时目录。
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -334,5 +334,31 @@ describe('来源索引损坏', () => {
     expect(r.code).toBe(1);
     expect(JSON.parse(r.out)).toMatchObject({ ok: false, error: { code: 'REGISTRY_INDEX_CORRUPT' } });
     expect(snapshot(registry)).toEqual(before);
+  });
+});
+
+// 任务 9.1：预览不清理一小时前的安装暂存残留（D1 零写入）；带 --apply 时才清理。
+describe('安装暂存残留只在 --apply 时清理', () => {
+  function staleStaging(): string {
+    const dir = join(registry, '.tmp-install-99999-1');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'leftover.txt'), 'x');
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(dir, old, old);
+    return dir;
+  }
+  it('预览：残留仍在，注册表不变', async () => {
+    await run('install', localSkill('a', 'alpha', '1.0.0'), '--apply');
+    const dir = staleStaging();
+    const before = snapshot(registry);
+    await run('install', localSkill('b', 'beta', '1.0.0'));
+    expect(existsSync(dir)).toBe(true);
+    expect(snapshot(registry)).toEqual(before);
+  });
+  it('--apply：清理两小时前的残留', async () => {
+    await run('install', localSkill('a', 'alpha', '1.0.0'), '--apply');
+    const dir = staleStaging();
+    await run('install', localSkill('b', 'beta', '1.0.0'), '--apply');
+    expect(existsSync(dir)).toBe(false);
   });
 });
