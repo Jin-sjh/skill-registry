@@ -50,6 +50,18 @@ describe('registry（显式目录）', () => {
     expect(getSkill(reg, 'zzz')).toBeUndefined();
   });
 
+  it('listSkills 跳过点开头的技能目录与版本目录（registry-foundation 2.2）', () => {
+    const reg = join(root, 'reg');
+    skill(reg, 'demo', '1.0.0');
+    skill(join(reg, '.backups', 'uninstall'), 'x', '1.0.0'); // 三层深，本来就不会被列出
+    skill(reg, '.backups', 'x'); // .backups/x/SKILL.md
+    skill(reg, '.tmp-install-1-1', 'demo'); // .tmp-install-1-1/demo/SKILL.md：旧实现会把它当作技能
+    skill(reg, 'demo', '.hidden'); // demo/.hidden/SKILL.md
+    writeFileSync(join(reg, '.skills-sources.toml'), 'schema = "1"\n');
+    expect(listSkills(reg).map((s) => `${s.name}@${s.version}`)).toEqual(['demo@1.0.0']);
+    expect(getSkill(reg, 'demo')?.version).toBe('1.0.0');
+  });
+
   it('planMigrate / runMigrate：目标已存在则跳过，dry-run 不复制', () => {
     const reg = join(root, 'reg');
     const src = join(root, 'view');

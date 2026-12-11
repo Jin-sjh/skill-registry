@@ -15,6 +15,7 @@
 | 1.3 | `npm install fflate@~0.8.4 --save --ignore-scripts`；`npm ls --omit=dev`；`npm run build`；读取 `node_modules/fflate/package.json` | 运行时依赖只有 `fflate@0.8.4` 与 `smol-toml@1.8.0`；构建通过；许可证 MIT、无 `dependencies` | `package.json` 写为 `~0.8.4`（锁定次版本），`package-lock.json` 只增加 fflate 一项；规则第 44 行改为“只有 `smol-toml` 与 `fflate`”。`npm install` 报告的 audit 告警来自既有开发依赖，与本次无关。`architecture.md` 第 12 行与 `overview.md` 的依赖描述留到阶段 7 更新 |
 | 1.4 | `npx vitest run test/fixtures-selftest.test.ts`；`npm test` | 22 通过；全量 39 个文件 355 通过、2 跳过 | `test/_zip.ts` 手写 ZIP 结构（本地头、中央目录、UTF-8 标志、unix 外部属性），可写出解压库不会产生的条目：6 个正常夹具与 13 个恶意夹具（绝对路径两种、盘符相对、`..` 正反斜杠、符号链接条目、`:`、保留名三种、以点或空格结尾、大小写重名），另有条目数超限、声明大小造假的压缩炸弹、总量超限三个可调参数的生成函数。`test/_http.ts` 只监听 127.0.0.1 随机端口，提供内容、404、不回应、无长度的分块大响应体四种路由，并记录请求路径 |
 | 2.1 | 对空实现运行 `npx vitest run test/registry-hash.test.ts`；实现后重跑；`npm run build`；`npm test` | 空实现时 6 条全部失败；实现后 6 通过；构建通过；全量 40 个文件 361 通过、2 跳过 | `src/registry/hash.ts`：`walkTree` 与 `hashTree` 共用排除规则（跳过 `.git` 目录，链接只记录不进入）。每个文件依次写入相对路径、NUL、长度、NUL、内容。含链接时返回 `{ ok: false, links }`，不计算哈希。junction 用例在本机真实创建 |
+| 2.2 | 改代码前运行 `npx vitest run test/registry.test.ts`；改后 `npx vitest run test/registry.test.ts test/resolver.test.ts`；`npm run build`；`npm test` | 改前新用例失败（列出了 `.backups@x`、`.tmp-install-1-1@demo`、`demo@.hidden`）；改后 13 通过；构建通过；全量 40 个文件 362 通过、2 跳过 | `listSkills` 跳过点开头的技能目录与版本目录。`planMigrate` 与 `migrateLegacyRegistries` 扫描的是视图与旧专属注册表，不在本任务范围，未改 |
 
 ### C0 检查点（2026-12-11）
 

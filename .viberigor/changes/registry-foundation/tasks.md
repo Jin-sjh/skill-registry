@@ -31,7 +31,7 @@
   - Files: `src/registry/hash.ts`、`test/registry-hash.test.ts`
   - Steps: 先写测试：创建顺序不同的两目录哈希相同；文件改名后哈希改变；`.git/` 被跳过；含符号链接或 junction 时返回这些条目、不计算；前缀 `tree:sha256:` 加 64 位十六进制 → 实现
   - Verify: `npm test -- registry-hash`
-- [ ] 2.2 注册表扫描跳过点开头的名字
+- [x] 2.2 注册表扫描跳过点开头的名字
   - Files: `src/registry.ts`、`test/registry.test.ts`
   - Steps: 先写测试：注册表下有 `.backups/x/1.0.0/SKILL.md`、`.tmp-install-1-1/…`、`demo/.hidden/SKILL.md` 时都不出现在 `listSkills` 与解析结果 → 实现
   - Verify: `npm test -- registry resolver`
