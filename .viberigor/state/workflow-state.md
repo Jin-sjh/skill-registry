@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 4，C4（tasks 5.1–5.4）完成，待用户确认后进入 C5（S6-24）。
+- 当前阶段与步骤：registry-foundation 阶段 4，C5（tasks 6.1–6.4）完成，待用户确认后进入 C6（S6-25）。
 - 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
-- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；C4 最后一个代码提交 `aa0d0c4`。
-- 阻塞与所需输入：(1) 用户确认 C4 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
-- 下一动作：用户确认后进入 C5（tasks 第 6 组：健康检查 `doctor`）。
+- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；C5 最后一个代码提交 `966fd74`。
+- 阻塞与所需输入：(1) 用户确认 C5 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
+- 下一动作：用户确认后进入 C6（tasks 第 7 组：统一恢复、保留上限与收尾）。C6 需核对 `doctor --fix` 的视图备份出现在 `restore` 列表中。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -317,3 +317,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-23（registry-foundation 阶段 4，C3）：用户确认 C2，并确认 `registry.install`、`registry.update` 改为异步。完成 4.1 GitHub 下载端点核实（`659bb56`，改用有文档的 zipball 接口）、4.2 远程来源解析与下载（`4e3b2d7`）、4.3 `install` 支持 GitHub 与 ZIP 地址（`3856c5d`）、4.4 与 4.5 `update` 的检查与执行（`70503eb`）。`npm test` 535 通过、2 跳过；基线重新冻结第 30 条，其余逐字节一致。没有访问真实的 GitHub。停在 C3 检查点等待确认。
 
 - `2026-12-11` S6-24（registry-foundation 阶段 4，C4）：用户确认 C3。完成 5.1 孤立版本只读（`b6fe770`，`store orphans`、`list --orphans`，`store prune` 为旧名）、5.2 以注册表为主的 `list` 与 `list --effective`（`afca140`）、5.3 重做 `why`（`aa0d0c4`，一并解决 I-008）。`npm test` 564 通过、2 跳过；重新冻结 10 个基线文件，其余逐字节一致；桌面端特征测试未修改即通过。停在 C4 检查点等待确认。
+
+- `2026-12-11` S6-25（registry-foundation 阶段 4，C5）：用户确认 C4。完成 6.1 与 6.2 健康检查 `doctor.check()` 和命令行 `doctor`（`2f1c73d`）、6.3 `doctor --fix`（`966fd74`）。`npm test` 591 通过、2 跳过；重新冻结第 09、30 条，其余逐字节一致；`real-links.windows` 未被跳过。“备份出现在 restore 列表中”留到 C6 核对。停在 C5 检查点等待确认。

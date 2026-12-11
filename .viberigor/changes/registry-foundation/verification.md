@@ -41,6 +41,7 @@
 | 6.1 | 实现前运行 `npx vitest run test/health-check.test.ts`；实现后重跑；`npm run build`；`npm test` | 实现前 17 条里 16 条失败（通过的一条只用到已有的 `doctor.run()`）；实现后全部通过；构建通过；全量 55 个文件 580 通过、2 跳过；桌面端特征测试未修改即通过 | `checkHealth` 在 `src/service/health.ts`，SDK 新方法 `doctor.check()`，`doctor.run()` 不变。检查项各有稳定的 `id`。全局配置无法解析时，注册表、视图、依赖扫描三类检查跳过并用一条警告说明，其余照常；项目配置无法解析时只扫描视图条目。比规格多报一项：已订阅但尚未同步到视图的技能合并成一条警告（`view.missing`）。解析结果里的悬空链接只由链接状态查询报告，全视图扫描不重复报 |
 | 6.2 | 同 6.1 的同一次运行（“命令行 doctor：默认只报告”3 条，以及各组里对文字输出的断言）；两个采集脚本加 `diff -r` | 3 条通过：逐项 `✓`、`⚠️`、`❌` 与合计行；命令前后主目录快照（文件内容与链接指向）相同；`--json` 的数据与 `doctor.check()` 一致。`out/` 只有第 09、30 条不同，`out-agents/` 无差异 | 与 6.1 一起实现，合为一个提交。重新冻结第 09 条（原来只有“✓ 未检测到未声明的跨技能引用。”一行，现在前面多 6 项检查、末尾多合计行，原来那一行原样保留）和第 30 条（`doctor` 一行改写）。`--json` 的 `doctor` 数据由发现数组改为 `{ items, findings, summary }`，原数组在 `findings`。连带修改：`legacy-output` 去掉第 09 条并删除对应夹具 |
 | 6.3 | 实现前运行 `npx vitest run test/health-fix.test.ts`；实现后 `npx vitest run test/health-fix.test.ts test/health-check.test.ts test/real-links.windows.test.ts`；`npm run build`；`npm test`；两个采集脚本加 `diff -r` | 实现前 10 条里 9 条失败；实现后 `health-fix` 10 条、`health-check` 17 条、`real-links.windows` 6 条（未被跳过）全部通过；构建通过；全量 56 个文件 591 通过、2 跳过；`out/` 只有第 30 条不同，`out-agents/` 无差异 | `fixHealth` 在 `src/service/health.ts`，SDK 新方法 `doctor.fix()`。重新冻结第 30 条（`doctor [--fix]` 与一行说明）。实现后有两条测试失败，原因是测试假设视图旁边只有一个备份，而订阅时的同步本来就会留备份；改为只比较 `--fix` 新增的备份，实现没有改。新增的 Windows 用例第一次写入时字符串里的换行符被脚本写成了真实换行，文件无法加载，全量运行报出后修正。前后逐字节不变与备份的证据见下方“C5 检查点” |
+| 6.4 | `npm run build`；`npm test`；`capture.sh` 与 `capture-agents.sh` 重采后 `diff -r`（与 6.3 同一次运行，其后只改了文档与基线文件） | 构建通过；56 个文件 591 通过、2 跳过、0 失败；重新冻结后两组基线均无差异 | 见下方“C5 检查点” |
 
 ### C0 检查点（2026-12-11）
 
@@ -138,6 +139,31 @@
   - 静态守卫只覆盖服务层 `orphans.ts` 的 import 链。命令行入口是一个含全部命令的文件，没有纳入；`store`、`list --orphans` 在入口里只调用 `registry.orphans()`，这一点靠阅读确认。
   - 多 Agent 的链接状态只在临时目录里用 claude-code 与 codex 两个 Agent 验证，链接用的是 Windows 的 junction。
 - `--json` 的数据结构有变化（`list`、`why`、`store`），见 design.md D11 的补充。这是对脚本使用者的不兼容改动，提案里 `list`、`why` 已列为 BREAKING。
+
+### C5 检查点（2026-12-11）
+
+- 任务 6.1–6.4 全部打勾。提交：`2f1c73d`（6.1 与 6.2 合为一个提交）、`966fd74`（6.3）。
+- `npm run build` 通过；`npm test`：56 个文件，591 通过、2 跳过（基数不变），0 失败。C4 结束时为 54 个文件 564 通过。
+- `real-links.windows` 在本机（Windows）没有被跳过，6 条全部通过，其中新增一条是 `doctor --fix` 在真实 junction 上重建悬空链接。
+- 桌面端特征测试未修改即通过；`doctor` 接口仍返回 `{ findings }`。
+- 重新冻结的基线 2 个文件，其余 `out/` 31 条与 `out-agents/` 24 个文件逐字节一致：
+  - `out/09-doctor.txt`：原来的一行前面多 6 项检查、末尾多合计行。
+  - `out/30-help-noargs.txt`：`doctor` 一行改为 `doctor [--fix]`，多一行 `--fix` 的说明。
+- `--fix` 的证据（`test/health-fix.test.ts`）：
+  - 前后逐字节不变：全局配置、`.skills.lock`、`harness.lock`、来源索引四个文件的内容与整个注册表目录的快照，命令前后相同；视图条目一个不少（不在解析结果里的悬空链接与多余目录原样保留）。
+  - 先备份：结果里的备份路径是 `--fix` 新建的唯一一个 `skills.bak.*`；被覆盖的 beta 副本，用户改过的内容在备份的 `beta/SKILL.md` 里，`sync --restore` 之后视图里恢复为改过的内容。
+  - 注册表版本不存在时不备份、不修改，视图目录快照相同。
+  - 没有可修复的项时整个主目录快照相同。
+- 不带 `--fix` 的只读证据（`test/health-check.test.ts`）：文字与 `--json` 两种模式各运行一次，主目录快照（文件内容与链接指向）相同。
+- 与设计或任务的出入，均已写入 design.md D12 的补充：
+  - 6.1 与 6.2 一起实现，合为一个提交。
+  - 多报一项“已订阅但尚未同步”。
+  - `--fix` 没有单独的预览步骤，不带 `--fix` 的输出即预览。
+- 没有验证的部分：
+  - 规格要求“备份出现在 `restore` 列表中”。`restore` 列表是 C6 的内容，现在只验证了备份的命名与 `sync` 的备份相同、能用 `sync --restore` 恢复。C6 需要补上这一条的核对。
+  - 模型投影的外部改动只用 claude-code 的配置形状测过；workbuddy 的形状由 C1 的摘要测试覆盖，没有再经 `doctor` 走一遍。
+  - `placeEntry` 换入失败（文件被占用）时 `--fix` 的结果没有用注入的文件操作测试，只读了代码：该条目记为未修复，原条目保留。
+- `--json` 的 `doctor` 数据由发现数组改为对象，原数组在 `findings`。
 
 ## 规格一致性
 

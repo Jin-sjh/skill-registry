@@ -175,7 +175,7 @@
   - Steps: 先写测试，覆盖“--fix 的修复范围”“--fix 先备份视图”“--fix 不删除、不改配置与注册表”：只处理解析结果中且注册表版本存在的条目，经 `placeEntry` 重建或重新复制；修改前 `backupView`，结果写明被覆盖的条目与备份位置；注册表、配置、来源索引、两个锁前后逐字节相同；完成后复查；Windows 真实测试加一例 junction 悬空后重建 → 实现
   - Verify: `npm test -- health-fix real-links`（Windows 上 `real-links.windows` 不被跳过）
   - Depends on: 6.2
-- [ ] 6.4 C5 检查点核对
+- [x] 6.4 C5 检查点核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 全量验证与基线比对；记录 `--fix` 前后逐字节不变与视图已备份的证据；提交并停下确认
   - Verify: `npm test` 全部通过；`diff -r` 只有已列出的差异
