@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 5 完成（规格一致性、六类验证、代码审查与修复、QA），待用户确认三项未解决事项后进入阶段 6（S6-28）。
+- 当前阶段与步骤：registry-foundation 阶段 5，追加任务 9.1 已完成（`e661964`），9.2 未开始（规格、design、tasks 已改好）（S6-29）。
 - 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
 - 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；阶段 5 最后一个代码提交 `18116be`。
 - 阻塞与所需输入：(1) 用户确认阶段 5 的三项未解决事项；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
-- 下一动作：用户对三项未解决事项（基线自动重放、预览清理残留、重复 install 补写来源）给出决定后，进入阶段 6（规格同步、变更说明、提交、推送与 PR 需用户同意）。
+- 下一动作：做 9.2（内容相同的 install 补写来源记录：先写失败测试，再改 `src/registry/txn.ts` 的 `commitInstall`，对 exists-same 且记录缺失或来源不同的条目写记录；输出补一句已记录来源），然后更新 verification.md 的审查表（M5 已处理、SUGGESTION 3 已处理），停在阶段 5 结束等待确认。基线自动重放记为后续（用户决定）。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -325,3 +325,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-27（registry-foundation 阶段 4，第 8 组）：用户确认 C6。8.1 沙箱走查脚本 `evidence/walkthrough.mjs`（`66c45a7`）：构建产物在子进程里跑完 10 步、44 条断言，真实目录 22 处监视位置每步都未变。8.2 验收表 10 条逐条写明证据，均通过；`store`、`list --orphans` 的实现不引用删除函数；桌面端特征测试本变更未修改。阶段 4 的任务全部完成，停下等待确认后进入阶段 5。
 
 - `2026-12-11` S6-28（registry-foundation 阶段 5）：用户确认第 8 组。规格一致性：无 CRITICAL，修复 install 遇到损坏索引不抛错、备份 `dir` 的反斜杠与盘符跳出注册表（`1e9fa22`）。代码审查：无 Critical；修复 ZIP 无 UTF-8 标志的中文文件名被拒、Windows 上暂存清理抛错把成功报成失败、update 新版本目录被占用时误报（`18116be`）。`npm test` 636 通过、2 跳过；基线逐字节一致；走查通过；QA 29 条命令。范围外问题 I-010、I-011。三项未解决事项待用户决定。
+
+- `2026-12-11` S6-29（registry-foundation 阶段 5 追加）：用户决定：预览只在 `--apply` 时清理暂存残留；内容相同的 install 补写来源记录；基线自动重放记为后续。已改规格（skill-lifecycle 两处要求与三个场景）、design D5，tasks 追加 9.1、9.2。9.1 完成（`e661964`，639 通过、2 跳过，基线无差异）。9.2 未开始：用量上限，中断于此。
