@@ -1,0 +1,127 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`config.ts 路径常量 > MyAgent 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-MyAgent",
+  "CONFIG_PATH": "<HOME>/.config/skills-MyAgent/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-MyAgent/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-MyAgent/.skills.lock",
+  "PROJECT_VIEW_NAME": ".my",
+  "REGISTRY_DIR": "<HOME>/.MyAgent/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.my/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > claude-code 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-claude-code",
+  "CONFIG_PATH": "<HOME>/.config/skills-claude-code/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-claude-code/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-claude-code/.skills.lock",
+  "PROJECT_VIEW_NAME": ".claude",
+  "REGISTRY_DIR": "<HOME>/.claude-code/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.claude/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > codebuddy 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-codebuddy",
+  "CONFIG_PATH": "<HOME>/.config/skills-codebuddy/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-codebuddy/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-codebuddy/.skills.lock",
+  "PROJECT_VIEW_NAME": ".codebuddy",
+  "REGISTRY_DIR": "<HOME>/.codebuddy/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.codebuddy/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > codex 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-codex",
+  "CONFIG_PATH": "<HOME>/.config/skills-codex/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-codex/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-codex/.skills.lock",
+  "PROJECT_VIEW_NAME": ".codex",
+  "REGISTRY_DIR": "<HOME>/.codex/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.codex/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > copilot 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-copilot",
+  "CONFIG_PATH": "<HOME>/.config/skills-copilot/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-copilot/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-copilot/.skills.lock",
+  "PROJECT_VIEW_NAME": ".agents",
+  "REGISTRY_DIR": "<HOME>/.copilot/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.agents/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > gemini 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-gemini",
+  "CONFIG_PATH": "<HOME>/.config/skills-gemini/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-gemini/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-gemini/.skills.lock",
+  "PROJECT_VIEW_NAME": ".gemini",
+  "REGISTRY_DIR": "<HOME>/.gemini/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.gemini/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > trae 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-trae",
+  "CONFIG_PATH": "<HOME>/.config/skills-trae/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-trae/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-trae/.skills.lock",
+  "PROJECT_VIEW_NAME": ".trae",
+  "REGISTRY_DIR": "<HOME>/.trae/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.traecli/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > unknown-one 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills-unknown-one",
+  "CONFIG_PATH": "<HOME>/.config/skills-unknown-one/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills-unknown-one/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills-unknown-one/.skills.lock",
+  "PROJECT_VIEW_NAME": ".unknown-one",
+  "REGISTRY_DIR": "<HOME>/.unknown-one/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.unknown-one/skills",
+}
+`;
+
+exports[`config.ts 路径常量 > workbuddy 1`] = `
+{
+  "CONFIG_DIR": "<HOME>/.config/skills",
+  "CONFIG_PATH": "<HOME>/.config/skills/config.toml",
+  "HARNESS_LOCK_PATH": "<HOME>/.config/skills/harness.lock",
+  "LOCK_PATH": "<HOME>/.config/skills/.skills.lock",
+  "PROJECT_VIEW_NAME": ".workbuddy",
+  "REGISTRY_DIR": "<HOME>/.workbuddy/skills-registry",
+  "SHARED_REGISTRY_DIR": "<HOME>/.skills-registry",
+  "SKILL_MARKER": "SKILL.md",
+  "VIEW_DIR": "<HOME>/.workbuddy/skills",
+}
+`;

@@ -16,9 +16,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname } from 'node:path';
-import { HARNESS_LOCK_PATH } from './config.js';
 import { readHarnessLock, writeHarnessLock } from './lock.js';
-import type { AgentProfile } from './profiles.js';
+import type { AgentProfile } from './adapters/schema.js';
 import type { HarnessLock, MCPDefinition } from './types.js';
 
 export interface ProjectResult {
@@ -35,7 +34,7 @@ export interface ProjectMcpOptions {
   enabled: string[]; // harness 启用的 server 名
   profile: AgentProfile;
   target: string; // 目标 .mcp.json 路径（调用方决定项目级/用户级）
-  lockPath?: string;
+  lockPath: string; // harness.lock 路径（来自 AgentContext.paths.harnessLockFile）
   dryRun: boolean;
 }
 
@@ -44,7 +43,7 @@ export interface ProjectModelOptions {
   model: string;
   profile: AgentProfile;
   target?: string; // 模型配置文件路径（ui-only 时忽略）
-  lockPath?: string;
+  lockPath: string;
   dryRun: boolean;
 }
 
@@ -113,7 +112,7 @@ function mergeLock(prev: HarnessLock | undefined, patch: Partial<HarnessLock>): 
 
 // MCP 投影：合并重建目标 .mcp.json。
 export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
-  const { name, definitions, enabled, profile, target, lockPath = HARNESS_LOCK_PATH, dryRun } = opts;
+  const { name, definitions, enabled, profile, target, lockPath, dryRun } = opts;
   const result: ProjectResult = { actions: [], warnings: [], errors: [], target };
 
   if (!profile.mcpConfigPaths) {
@@ -197,7 +196,7 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
 //   - file + claude-settings：settings.json 顶层 model 字段（单值覆盖）；
 //   - ui-only：不写文件，输出 UI 选择提示（明示降级）。
 export function projectModel(opts: ProjectModelOptions): ProjectResult {
-  const { name, model, profile, target, lockPath = HARNESS_LOCK_PATH, dryRun } = opts;
+  const { name, model, profile, target, lockPath, dryRun } = opts;
   const result: ProjectResult = { actions: [], warnings: [], errors: [], target };
   const mc = profile.modelConfig;
 

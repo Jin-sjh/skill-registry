@@ -30,7 +30,10 @@ describe('自定义 Agent 名含大写字母', () => {
       join(home, '.config', 'skills', 'agents.toml'),
       `[[agents]]\nname = "MyAgent"\nview_dir = ${JSON.stringify(view)}\n`,
     );
-    const { resolveProfile, allProfiles } = await import('../src/profiles.js');
+    const { profileFor } = await import('../src/adapters/load.js');
+    const { knownProfiles } = await import('../src/agents/resolve.js');
+    const resolveProfile = (n: string) => profileFor(n, home);
+    const allProfiles = () => knownProfiles(home);
     expect(allProfiles().map((p) => p.name)).toContain('MyAgent');
     for (const n of ['MyAgent', 'myagent', 'MYAGENT']) {
       const p = resolveProfile(n);

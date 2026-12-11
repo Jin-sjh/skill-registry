@@ -1,0 +1,2 @@
+已创建 harness dev（scene=work，MCP/模型待配置）
+exit=0

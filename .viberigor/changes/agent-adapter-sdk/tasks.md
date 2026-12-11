@@ -1,0 +1,241 @@
+# Tasks
+
+> 依据 design.md v2 的 D9 迁移顺序。L4：每组结束是一个检查点，停下由用户确认再进入下一组。每组一次提交，可单独回退。所有测试与走查的沙箱必须覆盖 USERPROFILE、HOME、APPDATA、LOCALAPPDATA，并清除 CODEX_HOME、CLAUDE_CONFIG_DIR、CODEBUDDY_CONFIG_DIR；不得触碰真实的 ~/.claude、~/.codex、~/.codebuddy。
+
+## 1. C0 冻结基线（不改业务代码）
+
+- [x] 1.1 基线采集脚本固定 Agent 与环境，并加入无参帮助
+  - Files: `.viberigor/artifacts/project/context/baseline-cli/capture.sh`、其 `out/`
+  - Steps: 脚本头部 `export SKILLS_AGENT=workbuddy` 并 unset 三个配置目录变量；加入无参帮助一条；头部注明绝对路径与本机 symlink 权限相关、比对只在同一环境内进行；在改动前的代码上重采
+  - Verify: 重采后原 29 条与旧基线逐字节一致（diff 为空），新增的无参帮助有文件
+  - No test needed: 只改采集脚本与产物，不改业务代码
+- [x] 1.2 `AgentProfile` 全部内置字段快照与路径常量对照测试
+  - Files: `test/profiles-snapshot.test.ts`、`test/config-paths-contract.test.ts`
+  - Steps: 先写测试：对每个内置 Agent 与一个自定义 Agent，快照 `allProfiles()`/`resolveProfile()` 的全部字段；记录 `config.ts` 各路径常量的当前值，供后续与 `buildContext` 派生值对照；新旧检测结果函数先抽成可被对照的形式（仅增测试用导出）
+  - Verify: `npm test -- profiles-snapshot config-paths-contract` 在旧代码上通过
+  - Depends on: 1.1
+- [x] 1.3 `materialize` 与 `harness` 的逐分支文本快照
+  - Files: `test/materialize-text-branches.test.ts`、`test/harness-text-branches.test.ts`
+  - Steps: C0 阶段业务代码尚无 `fsOps`，改用 `vi.mock(node:fs)` 控制 `symlinkSync` 驱动每个输出分支（`fsOps` 随 C5 引入后再补注入式用例）：`symlink …`、`copy(contents，…)`、`copy(symlink 不可用，已复制)`、`(未 prune，保留)`、`[dry-run] 将移除 …`、`已写入 N 个 MCP server` 等；快照整句文字
+  - Verify: 上述测试在旧代码上通过；故意改一个字，测试失败
+  - Depends on: 1.1
+- [x] 1.4 三个 Agent 的补充基线与测试基数
+  - Files: `.viberigor/artifacts/project/context/baseline-cli/capture-agents.sh`、其 `out-agents/`
+  - Steps: 对 `claude-code`、`codex`、`codebuddy` 各采最短序列：`init --apply`、`add`、`sync`、`list`、`harness use --dry-run`；记录 `npm test` 的通过、失败、跳过数（跳过数基数应为 2）
+  - Verify: 三组输出文件存在；`npm test` 记录写入 `.viberigor/changes/agent-adapter-sdk/verification.md` 的基数一节
+  - Depends on: 1.1
+- [x] 1.5 新旧检测等价测试
+  - Files: `test/detect-equivalence.test.ts`
+  - Steps: 对多种主目录布局（含主目录与磁盘根特例、自定义 Agent）断言旧 `isInstalled` 与后续新检测结果相同；此时先以旧函数对旧函数写出框架，C1 切换右侧为新实现
+  - Verify: `npm test -- detect-equivalence` 通过
+  - Depends on: 1.2
+
+## 2. C1 上下文与适配描述（纯加法）
+
+- [x] 2.1 适配描述类型、证据等级与校验
+  - Files: `src/adapters/schema.ts`、`test/adapter-evidence.test.ts`
+  - Steps: 先写测试（每个内置取值必须有证据等级与来源；`secondary`/`unverified` 取值不得被默认行为引用）→ 定义 `AgentAdapter`、证据枚举与 `LinkKind`
+  - Verify: `npm test -- adapter-evidence`
+  - Depends on: 1.2
+- [x] 2.2 三份内置描述与其余内置条目的 legacy 描述
+  - Files: `src/adapters/builtin/{claude-code,codex,codebuddy,legacy}.ts`
+  - Steps: 现有取值原样写入并按 design D3 标证据；`workbuddy`、`gemini`、`copilot`、`trae` 标未验证；Codex 的 `auto.win32` 不含 junction；`~/.agents/skills` 记为 `alternatives` 不启用
+  - Verify: `npm test -- adapter-evidence profiles-snapshot` 通过
+  - Depends on: 2.1
+- [x] 2.3 `toLegacyProfile` 与 `profiles.ts` 由描述派生
+  - Files: `src/profiles.ts`、`src/adapters/load.ts`
+  - Steps: `allProfiles()`/`resolveProfile()` 改由描述派生，保持输出逐字段不变；`agents.toml` 现有键映射到描述，新增可选键全部可省略
+  - Verify: `npm test -- profiles-snapshot profiles profiles-custom-case`
+  - Depends on: 2.2
+- [x] 2.4 `buildContext` 与路径派生
+  - Files: `src/sdk/context.ts`、`test/context-paths.test.ts`
+  - Steps: 先写对照测试（每个内置 Agent 与一个自定义 Agent，`ctx.paths` 与 `config.ts` 常量逐项相等；不读取 `CODEX_HOME` 等变量）→ 实现纯函数 `buildContext`，家目录、环境变量、平台可注入
+  - Verify: `npm test -- context-paths config-paths-contract`
+  - Depends on: 2.3
+- [x] 2.5 检测模块与可执行文件证据
+  - Files: `src/adapters/detect.ts`、`test/detect-equivalence.test.ts`
+  - Steps: 实现 `detect`（目录规则等价旧逻辑，`executables` 只在注入的 `PATH`/`PATHEXT` 查文件存在，不执行程序）；把 1.5 的右侧切换到新实现，加“只有可执行文件不改变检测结果”的用例
+  - Verify: `npm test -- detect-equivalence`
+  - Depends on: 2.4, 1.5
+- [x] 2.6 `agents/resolve.ts` 叶子模块与边界测试改写
+  - Files: `src/agents/resolve.ts`、`src/service/agents.ts`、`test/service-agents-boundary.test.ts`（其中也含 main.ts 的静态闭包检查，一并维持）
+  - Steps: 先改写边界测试（`agents/resolve.ts` 的 import 闭包只能落在 `adapters/builtin/*`、`adapters/schema.ts`、Node 内置；保留故意引入 `agent.js`、`config.js`、`sdk/client` 时必须失败的负向检查）→ 把 `resolveStartupAgent` 移入并改名 `resolveDefaultAgent`，`choiceFile` 可省略；原位置保留转发；`main.ts` 直接 import 叶子文件
+  - Verify: `npm test -- service-agents-boundary api-agents`；`node .viberigor/changes/archive/2026-12-09-desktop-agent-detection/evidence/probe-startup.mjs` 9 个情形通过
+  - Depends on: 2.3
+- [x] 2.7 C1 检查点
+  - Files: 无
+  - Steps: `npm run build`、`npm test`；重采 29 条基线与补充基线并 diff；写 verification.md 的 C1 一节；提交一次
+  - Verify: 基线零差异；`npm test` 新增失败为 0、跳过数仍为 2；用户确认后进入第 3 组
+  - No test needed: 检查点汇总，不改行为
+  - Depends on: 2.2, 2.4, 2.5, 2.6
+
+## 3. C2 低层参数化与双 client 隔离
+
+- [x] 3.1 兼容层文件与惰性默认上下文
+  - Files: `src/legacy/compat.ts`、`test/legacy-compat.test.ts`
+  - Steps: 先写测试（旧无参签名与 `defaultContext()` 求值结果一致，且首次调用时才读 `process.argv`/`process.env`）→ 建立 `legacy/compat.ts`，作为旧签名薄包装的唯一落点
+  - Verify: `npm test -- legacy-compat`
+  - Depends on: 2.4
+- [x] 3.2 `config`、`lock` 参数化
+  - Files: `src/config.ts`、`src/lock.ts`、`test/config.test.ts`、`test/lock.test.ts`
+  - Steps: 增加接受 `ctx` 的实现；旧签名移入兼容层；现有测试通过兼容层不变
+  - Verify: `npm test -- config lock`
+  - Depends on: 3.1
+- [x] 3.3 `registry`、`doctor` 参数化
+  - Files: `src/registry.ts`、`src/doctor.ts`、相关测试
+  - Steps: `migrateLegacyRegistries` 与 `KNOWN_AGENT_NAMES` 等加载期依赖改为由 `ctx` 取得；旧签名入兼容层
+  - Verify: `npm test`；registry、doctor 现无专门测试，先补特征测试再参数化
+  - Depends on: 3.2
+- [x] 3.4 `materialize`（含 `isSkillEntry`、备份、恢复）与 `harness` 参数化
+  - Files: `src/materialize.ts`、`src/harness.ts`、相关测试
+  - Steps: 增加接受 `ctx` 的实现，输出文字保持原样；旧签名入兼容层
+  - Verify: `npm test -- materialize harness materialize-text-branches harness-text-branches`
+  - Depends on: 3.2
+- [x] 3.5 双 client 隔离测试
+  - Files: `test/two-agents-isolation.test.ts`
+  - Steps: 用两个家目录、两个 Agent，交错调用同步、添加订阅、harness 增删，覆盖全部写入路径，断言文件只落在各自目录、另一个目录的内容哈希不变；停止条件第二项在此检查
+  - Verify: `npm test -- two-agents-isolation`
+  - Depends on: 3.3, 3.4
+- [x] 3.6 C2 检查点
+  - Files: 无
+  - Steps: `npm run build`、`npm test`；基线与补充基线 diff；确认低层模块除 `legacy/compat.ts` 外不再读取路径常量（grep）；提交一次
+  - Verify: 基线零差异；grep 无命中；验收 3 的测试通过；用户确认后进入第 4 组
+  - No test needed: 检查点汇总，不改行为
+  - Depends on: 3.5
+
+## 4. C3 服务层与 client
+
+- [x] 4.1 结果类型与 `SdkError`
+  - Files: `src/sdk/result.ts`、`src/sdk/errors.ts`、`test/sdk-result-shape.test.ts`
+  - Steps: 先写字段名快照测试 → 定义动作条目 `{ code, message, path?, label? }`、`status` 联合与 `SdkError` 错误码（`CONFIG_PARSE`、`LOCK_CORRUPT`、`PATH_UNSAFE` 等）
+  - Verify: `npm test -- sdk-result-shape`
+  - Depends on: 3.6
+- [x] 4.2 服务层改接 `ctx`
+  - Files: `src/service/{sync,subscriptions,agents}.ts`、对应测试
+  - Steps: 全部改为接受 `ctx`，不读 `process.cwd()`；`materialize`、`harness` 的动作日志生成 `code` 并保留原句 `message`
+  - Verify: `npm test -- service api-characterization api-harness-characterization api-agents`
+  - Depends on: 4.1
+- [x] 4.3 补齐尚未覆盖的流程
+  - Files: `src/service/{registry,doctor,harness-admin,mcp,settings}.ts`
+  - Steps: 把 `init`、`list`、`why`、`doctor`、`store prune`、harness 增删改、`mcp list`、mode/link/share 设置从 `index.ts` 与 `api.ts` 搬入服务层；“先查重名再校验参数”的错误优先级保留；I-001、I-002、I-003 保持复现，不修复
+  - Verify: 为每个新服务函数写返回结构测试；`npm test`；基线 29 条零差异
+  - Depends on: 4.2
+- [x] 4.4 `createClient` 与 `client.agent.info()`
+  - Files: `src/sdk/client.ts`、`src/sdk/index.ts`、`test/sdk-client.test.ts`
+  - Steps: 先写测试（分组与稳定/`@experimental` 标注、`info()` 的路径、证据状态、告警含“不跟随自定义配置目录”与“存在另一个 Agent 的配置”）→ 实现；`sdk/index.ts` 暂不加入 `package.json` 的 `exports`
+  - Verify: `npm test -- sdk-client`
+  - Depends on: 4.3
+- [x] 4.5 静态守卫（C3 起）
+  - Files: `test/static-guards.test.ts`
+  - Steps: `src/service/*`、`src/sdk/*` 不得 import `legacy/compat.ts` 或 `config.ts` 的路径常量
+  - Verify: `npm test -- static-guards`；故意加一条违规 import 时测试失败
+  - Depends on: 4.4
+- [x] 4.6 C3 检查点
+  - Files: 无
+  - Steps: `npm run build`、`npm test`；基线、补充基线、逐分支文本快照；提交一次
+  - Verify: 全部零差异；每个 client 方法有返回结构测试；用户确认后进入第 5 组
+  - No test needed: 检查点汇总，不改行为
+  - Depends on: 4.5
+
+## 5. C4 入口切换、--json、默认 Agent 检测
+
+- [x] 5.1 拆出命令行渲染层
+  - Files: `src/cli/render/*.ts`、`src/cli/entry.ts`
+  - Steps: 每个命令一个渲染函数，原样输出动作的 `message`；`harness restore`、`init --apply`、`sync --restore` 里的带下标输出以带注释的 `forEach(log)` 保留（I-001）；入口只剩参数解析、调用 client、选择渲染器
+  - Verify: 基线 29 条与补充基线逐字节一致；逐分支文本快照通过
+  - Depends on: 4.6
+- [x] 5.2 默认 Agent 检测接入命令行与帮助文字
+  - Files: `src/cli/entry.ts`、`src/agents/resolve.ts`、`test/cli-default-agent.test.ts`
+  - Steps: 先写测试（只有 `.claude` 时默认 `claude-code`；已有 `.workbuddy` 时仍 `workbuddy`；显式指定优先；来源可查询）→ 入口调用叶子模块，`choiceFile` 传空；无参帮助改为“默认按检测选择，兜底 workbuddy”，并更新 1.1 的无参帮助基线
+  - Verify: `npm test -- cli-default-agent`；无参帮助基线仅这一句的差异
+  - Depends on: 5.1
+- [x] 5.3 `--json` 全命令支持
+  - Files: `src/cli/entry.ts`、`test/cli-json.test.ts`
+  - Steps: 先写测试（每个命令带 `--json` 输出合法 JSON、字段与 SDK 返回值一致；配置损坏时输出 `ok:false` 与 `error.code=CONFIG_PARSE` 且退出码 1；不带 `--json` 输出不变）→ 入口剥离全局选项并实现
+  - Verify: `npm test -- cli-json`；验收 6
+  - Depends on: 5.1
+- [x] 5.4 桌面端接口改走 client
+  - Files: `src/electron/api.ts`、`src/electron/main.ts`
+  - Steps: `dispatch` 经 client 调用，IPC 方法名与 `{ ok, data }` 结构不变；`main.ts` 保持“先定 Agent 再动态 import”的过渡形态
+  - Verify: `npm test -- api-characterization api-harness-characterization api-agents`
+  - Depends on: 4.6
+- [x] 5.5 静态守卫收紧（C4 起）
+  - Files: `test/static-guards.test.ts`
+  - Steps: `cli/*`、`electron/api.ts` 只允许从 `../sdk/index.js` 与 `../agents/resolve.js` import 业务能力，读取 import 语句核对；运行期代码不得 import `legacy/compat.ts`
+  - Verify: `npm test -- static-guards`；`grep -rn "materialize\|lock\|harness" src/index.ts src/electron/api.ts` 无底层 import（验收 8）
+  - Depends on: 5.1, 5.4
+- [x] 5.6 C4 检查点
+  - Files: 无
+  - Steps: `npm run build`、`npm test`；基线 29 条与补充基线 diff；提交一次
+  - Verify: 基线一致（无参帮助仅一句差异）；验收 6、7、8 的测试通过；用户确认后进入第 6 组
+  - No test needed: 检查点汇总，不改行为
+  - Depends on: 5.2, 5.3, 5.5
+
+## 6. C5 链接能力
+
+- [x] 6.1 链接策略与 `auto`
+  - Files: `src/linking/strategy.ts`、`src/materialize.ts`、`test/link-strategy.test.ts`
+  - Steps: 先写注入式 `fsOps` 测试（symlink EPERM → junction → copy、Codex 不含 junction、默认 `symlink` 下不出现 junction、动作 `code` 为 `link.junction`）→ 实现 `link = auto`；配置默认值保持 `symlink`；未知值按旧逻辑处理
+  - Verify: `npm test -- link-strategy`；基线与补充基线零差异
+  - Depends on: 5.6
+- [x] 6.2 原子复制
+  - Files: `src/linking/atomic-copy.ts`、`test/atomic-copy.test.ts`
+  - Steps: 先写测试（复制中途失败不留半成品且其余技能继续、点开头临时名不被识别为技能、重建开始清理精确命名模式的残留且不动其他隐藏项、改名 EPERM/EBUSY 时保留旧条目）→ 实现，仅用于整目录复制回退与 `auto` 的复制；`contents` 的逐文件回退不变
+  - Verify: `npm test -- atomic-copy materialize`
+  - Depends on: 6.1
+- [x] 6.3 链接感知的备份与恢复
+  - Files: `src/linking/backup.ts`、`test/link-backup.test.ts`
+  - Steps: 先写测试（含 junction 的视图备份体积不随目标增大、恢复后仍是链接、目标缺失时悬空告警、无链接的视图备份格式与旧相同、旧备份可恢复）→ 实现 `.skills-links.json` 清单
+  - Verify: `npm test -- link-backup`
+  - Depends on: 6.1
+- [x] 6.4 链接状态查询
+  - Files: `src/linking/status.ts`、`src/sdk/client.ts`、`test/link-status.test.ts`
+  - Steps: 先写六种状态的测试（含 junction 报告为 `link`）→ 实现 `client.links.status()`，哈希沿用 `crypto.ts`
+  - Verify: `npm test -- link-status`
+  - Depends on: 6.1
+- [x] 6.5 真实 Windows 链接测试（Node 与 Electron 运行时）
+  - Files: `test/real-links.windows.test.ts`、`scripts/real-links-electron.mjs`
+  - Steps: 沙箱临时目录内用真实 junction 测：创建、`lstat`/`realpath`、悬空、`rmSync` 不穿透目标、含 junction 的备份与恢复、`auto` 回退链；同一组再以 `ELECTRON_RUN_AS_NODE=1` 用 Electron 自带运行时跑一遍，沙箱四个环境变量全覆盖
+  - Verify: Node 24 与 Electron 运行时两次全部通过，输出存入 verification.md（验收 5）；“删除 junction 不穿透目标”失败即触发停止条件
+  - Depends on: 6.2, 6.3, 6.4
+- [x] 6.6 C5 检查点
+  - Files: 无
+  - Steps: `npm run build`、`npm test`；基线与补充基线 diff；确认交付的内置描述与默认配置的链接风格与默认值未变；提交一次
+  - Verify: 默认行为下基线逐字节一致；6.5 证据已记录；用户确认后进入第 7 组；真机验证门禁（启用 `dir`/`auto`）不阻塞合入，另行由用户执行
+  - No test needed: 检查点汇总，不改行为
+  - Depends on: 6.5
+
+## 7. C6 收尾
+
+- [x] 7.1 删除加载期副作用与兼容层
+  - Files: `src/agent.ts`、`src/config.ts`、`src/legacy/compat.ts`、使用旧签名的测试
+  - Steps: 删 `agent.ts` 的加载期读取与 `AGENT_NAME`/`AGENT_PROFILE`、`config.ts` 的路径常量与 `legacy/compat.ts`；旧测试改用新签名；删除已无意义的闭包与一致性测试，保留 `SKILLS_AGENT_BY_APP` 自锁测试
+  - Verify: `npm run build`；`npm test`；`grep -rn "AGENT_PROFILE\|AGENT_NAME\|CONFIG_PATH\|VIEW_DIR" src` 无命中
+  - Depends on: 6.6
+- [x] 7.2 `main.ts` 在运行期构造 client
+  - Files: `src/electron/main.ts`
+  - Steps: 保留“选择后重启”的产品行为；改为运行期经 `resolveDefaultAgent` 构造 client
+  - Verify: `node .viberigor/changes/archive/2026-12-09-desktop-agent-detection/evidence/probe-startup.mjs` 9 个情形通过
+  - Depends on: 7.1
+- [x] 7.3 对外导出与类型声明
+  - Files: `package.json`、`tsconfig.json`、`test/sdk-exports-smoke.test.ts`
+  - Steps: 新增 `exports`、`declaration: true`，`files` 排除 `dist/electron/**/*.d.ts`；`main`、`bin` 不动；烟雾测试从包入口调用 `createClient` 并检查实验性标注
+  - Verify: `npm run build`；`npm test -- sdk-exports-smoke`；`npm run app:dev` 冒烟启动；`tsconfig.preload.json` 构建通过
+  - Depends on: 7.1
+- [x] 7.4 静态守卫零例外
+  - Files: `test/static-guards.test.ts`
+  - Steps: `process.cwd()`、`homedir()`、对 `process.env` 的直接读取只允许出现在 `src/cli/entry.ts` 与 `src/electron/main.ts`（及其调用的 `findProjectRoot` 默认参数）
+  - Verify: `npm test -- static-guards`
+  - Depends on: 7.2
+- [x] 7.5 文档与规格同步材料
+  - Files: `README.md`、`.viberigor/changes/agent-adapter-sdk/verification.md`
+  - Steps: README 记录 SDK 入口、`--json`、`link = auto`、默认 Agent 按检测选择及用 `--agent`/`SKILLS_AGENT` 固定的说明；verification.md 汇总验收 1 至 8 的证据与未做项（真机门禁、Codex 实机、CodeBuddy 原页复核）
+  - Verify: 验收 1 至 8 逐条有证据；`npm run build`
+  - No test needed: 文档与验证记录
+  - Depends on: 7.3, 7.4
+- [x] 7.6 C6 检查点与交付准备
+  - Files: 无
+  - Steps: 全量 `npm run build`、`npm test`；基线与补充基线 diff；规格校验（`vr-spec-verify`）；提交一次；推送与 PR 须经用户明确同意
+  - Verify: 验收 1 至 8 全部有证据；`probe-startup` 9 个情形通过；静态守卫零例外
+  - No test needed: 检查点汇总
+  - Depends on: 7.5

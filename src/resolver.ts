@@ -1,4 +1,3 @@
-import { listSkills } from './registry.js';
 import { cmpVer, parseDep, satisfies } from './version.js';
 import type { Mode, ResolvedSkill, Scope, SkillMeta } from './types.js';
 
@@ -25,12 +24,12 @@ export interface ResolveOptions {
 export function resolveSubscriptions(
   enabled: string[],
   mode: Mode,
-  skills?: SkillMeta[],
+  skills: SkillMeta[],
   options: ResolveOptions = {},
 ): ResolveResult {
   const warnings: string[] = [];
   const errors: string[] = [];
-  const all = skills ?? listSkills();
+  const all = skills;
   const scope = options.scope ?? 'global';
   const sourceConfig = options.sourceConfig;
   const byName = new Map<string, SkillMeta[]>();
@@ -102,7 +101,7 @@ export function resolveSubscriptions(
 export function resolveScene(
   enabled: string[],
   mode: Mode,
-  skills?: SkillMeta[],
+  skills: SkillMeta[],
 ): ResolveResult {
   return resolveSubscriptions(enabled, mode, skills, {
     scope: 'global',
@@ -114,7 +113,7 @@ export function resolveContext(
   globalEnabled: string[],
   projectEnabled: string[],
   mode: Mode,
-  skills?: SkillMeta[],
+  skills: SkillMeta[],
   sourceConfig?: { global?: string; project?: string },
 ): ResolveContextResult {
   const globalResult = resolveSubscriptions(globalEnabled, mode, skills, {

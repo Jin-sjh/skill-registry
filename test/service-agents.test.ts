@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AgentProfile } from '../src/profiles.js';
+import type { AgentProfile } from '../src/adapters/schema.js';
 import {
   explicitAgent,
   getChoiceFile,

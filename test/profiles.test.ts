@@ -1,11 +1,18 @@
-import { homedir } from 'node:os';
+// 旧 profiles.ts / agent.ts 的行为，C6 起改由显式 home 的接口给出（adapters/load.ts 的 profileFor、
+// agents/resolve.ts 的 builtinOrder 与 resolveDefaultAgent、sdk/context.ts 的 buildContext）。
+// 全部在临时 home 下计算，不读取真实用户目录。
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { AGENT_NAME, AGENT_PROFILE } from '../src/agent.js';
-import { builtinAgentNames, resolveProfile } from '../src/profiles.js';
-import { PROJECT_VIEW_NAME, REGISTRY_DIR, SHARED_REGISTRY_DIR, VIEW_DIR, loadConfig, resolveRegistryDir } from '../src/config.js';
+import { afterAll, describe, expect, it } from 'vitest';
+import { profileFor } from '../src/adapters/load.js';
+import { builtinOrder, resolveDefaultAgent } from '../src/agents/resolve.js';
+import { defaultConfig, resolveRegistryDir } from '../src/config.js';
+import { buildContext } from '../src/sdk/context.js';
 
-const HOME = homedir();
+const HOME = mkdtempSync(join(tmpdir(), 'profiles-'));
+afterAll(() => rmSync(HOME, { recursive: true, force: true }));
+const resolveProfile = (name: string) => profileFor(name, HOME);
 
 describe('profiles', () => {
   it('内置 profile 基本字段', () => {
@@ -28,24 +35,24 @@ describe('profiles', () => {
     expect(unknown.viewFormat).toBe('native');
   });
 
-  it('默认 agent 为 workbuddy', () => {
-    expect(AGENT_NAME).toBe('workbuddy');
-    expect(AGENT_PROFILE.name).toBe('workbuddy');
+  it('没有显式指定、也没有检测到任何 Agent 时默认 workbuddy', () => {
+    expect(resolveDefaultAgent({ argv: ['node', 'x'], env: {}, home: HOME })).toEqual({ name: 'workbuddy', source: 'default' });
   });
 
-  it('共享 registry 默认指向 SHARED_REGISTRY_DIR', () => {
-    const reg = resolveRegistryDir(loadConfig());
-    expect(reg).toBe(SHARED_REGISTRY_DIR);
+  it('共享 registry 默认指向 <home>/.skills-registry', () => {
+    const p = buildContext({ agent: 'workbuddy', home: HOME, env: {} }).paths;
+    expect(resolveRegistryDir(p, defaultConfig())).toBe(join(HOME, '.skills-registry'));
   });
 
   it('share_registry=false 时退回专属 registry', () => {
-    const reg = resolveRegistryDir({ ...loadConfig(), share_registry: false });
-    expect(reg).toBe(REGISTRY_DIR);
+    const p = buildContext({ agent: 'workbuddy', home: HOME, env: {} }).paths;
+    expect(resolveRegistryDir(p, { ...defaultConfig(), share_registry: false })).toBe(p.registryDir);
   });
 
   it('视图路径使用 profile 的 projectViewName', () => {
-    expect(PROJECT_VIEW_NAME).toBe('.workbuddy');
-    expect(VIEW_DIR).toBe(join(HOME, '.workbuddy', 'skills'));
+    const p = buildContext({ agent: 'workbuddy', home: HOME, env: {} }).paths;
+    expect(p.projectViewName).toBe('.workbuddy');
+    expect(p.viewDir).toBe(join(HOME, '.workbuddy', 'skills'));
   });
 
   it('codebuddy 具备 MCP 与模型投影元数据', () => {
@@ -85,11 +92,10 @@ describe('profiles', () => {
     expect(codex.modelConfig).toBeUndefined();
   });
 
-  it('builtinAgentNames 返回内置名单且顺序固定，修改返回值不影响内部', () => {
-    const names = builtinAgentNames();
+  it('builtinOrder 返回内置名单且顺序固定，修改返回值不影响内部', () => {
+    const names = builtinOrder();
     expect(names).toEqual(['workbuddy', 'codebuddy', 'claude-code', 'codex', 'gemini', 'copilot', 'trae']);
     names.push('x');
-    expect(builtinAgentNames()).not.toContain('x');
+    expect(builtinOrder()).not.toContain('x');
   });
-
 });

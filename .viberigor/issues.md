@@ -88,3 +88,16 @@
 - 现象：harness 名字直接拼进 HTML；名字含 `<`、`&` 等字符时会被当作标签或实体解析。
 - 预期：与其他字段一样经 `esc()` 转义。
 - 范围外的原因：不属于 Agent 识别；界面重做任务（I-006）会重写这个页面，可以一并处理。
+
+## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
+- 位置：`src/index.ts` 的 `cmdWhy`（经 `whySkill(..., { withSource: false })`）；改造前是 `resolveContext` 调用时没有传来源配置
+- 现象：`skills why <name>` 的“来源配置”一行总是 `(未知)`；桌面端的 why 传了来源配置，能显示 `config.toml` 或 `.skills.toml` 的路径。
+- 预期：命令行与桌面端一样显示来源配置路径。
+- 复现：基线采集脚本第 8 条，`.viberigor/artifacts/project/context/baseline-cli/out/08-why-alpha.txt`。
+- 影响：只影响输出的信息量，不影响数据。
+- 范围外的原因：agent-adapter-sdk 要求命令行输出逐字节不变；修复会改变基线，服务层已用 `withSource` 参数保留了这一差异，修复时只需在命令行入口改为默认值。
+- 补充：无。

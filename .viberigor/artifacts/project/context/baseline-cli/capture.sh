@@ -7,8 +7,12 @@ OUT="${1:?用法: capture.sh <输出目录>}"
 HOME_DIR="C:/Users/018720/AppData/Local/Temp/skill-registry-baseline-home"
 rm -rf "$HOME_DIR" "$OUT"
 mkdir -p "$HOME_DIR" "$OUT"
-export USERPROFILE="$HOME_DIR" HOME="$HOME_DIR"
-unset SKILLS_AGENT
+# 注意：结果与路径写死在 C:/Users/018720/...，且取决于本机有没有 symlink 权限
+# （本基线采集于无权限机器，输出里是 copy(symlink 不可用，已复制)）。比对只在同一环境内进行。
+export USERPROFILE="$HOME_DIR" HOME="$HOME_DIR" APPDATA="$HOME_DIR/AppData/Roaming" LOCALAPPDATA="$HOME_DIR/AppData/Local"
+# 固定 Agent，避免后续“默认按检测选择”改变比对基础；清除会影响路径的外部变量
+export SKILLS_AGENT=workbuddy
+unset CODEX_HOME CLAUDE_CONFIG_DIR CODEBUDDY_CONFIG_DIR SKILLS_AGENT_BY_APP
 REPO="$(cd "$(dirname "$0")/../../../../.." && pwd)"
 CLI="node $REPO/dist/index.js"
 # 项目根：在沙箱的 proj 目录中运行，目录内放 .git 作为项目根标记，避免误用仓库自身作为项目根
@@ -61,4 +65,5 @@ run list-project list
 run remove-project remove demo-alpha --project --scene work
 run mcp-remove mcp remove demo-search
 run list-final list
+run help-noargs
 echo "captured $n commands into $OUT"

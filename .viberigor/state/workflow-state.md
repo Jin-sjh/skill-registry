@@ -262,3 +262,29 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-09` S6-1：沙箱走查六页（走查中发现：诊断页字段不匹配渲染空白；空名称创建 harness 写坏 config.toml 且界面静默卡死；添加不存在技能仍提示成功；MCP 重名提示已添加）。用户认为 CLI 与桌面端都与其设计不一致，要求先对齐设计，桌面端为 CLI 的可视化，形态为进程内 SDK。
 - `2026-12-09` S6-1：与用户逐条对齐：概念模型（注册表、视图、场景 = 工作台）、命令行为（B1 至 B14）、cc-switch 对照（链接策略加 junction、技能生命周期、跨 Agent 总览；场景与项目级为本项目独有）、首版范围（Windows；Claude Code、Codex、CodeBuddy）。harness 与场景合并，场景含技能、MCP、模型档位、指令文件、知识库、环境变量，作用于全部检测到的 Agent，支持全局与项目范围。完整结论在四个提案的 source/ 与 proposal.md 里。
 - `2026-12-09` S6-1：四个提案的 proposal.md 与 change.yaml 写成（未写 design、规格、任务）。依赖顺序：agent-adapter-sdk → registry-foundation 与 scene-model → desktop-ui-v2。已通知 I-006 会话功能范围将变（用户同意）。未提交，待用户确认提案；确认后各提案按阶段 2 起逐个推进。
+
+- `2026-12-09` 段 5 交付补记：用户同意后推送分支 `feature/desktop-redesign`（43 个提交，含共享服务层、Agent 识别、界面重做三个依赖任务），PR 由用户在 GitHub 上创建，描述见会话笔记 `pr-description-desktop-redesign.md`；合并、发布未做。
+
+- `2026-12-09` 段 5：用户确认 PR 已合并到 main；发布与发布后验证仍未做。段 5 全部关闭。
+
+- `2026-12-09` S6-2（agent-adapter-sdk 阶段 2，方案）：design.md v2 写成，等待用户确认。过程：三份只读调研（Codex、Claude Code、CodeBuddy）已落到 `changes/agent-adapter-sdk/source/research-*.md`，证据缺口如实标注（Codex 官方站 403 只有镜像与摘要；CodeBuddy 由摘要工具读取；三个 Agent 在 Windows 上对 junction/symlink 技能条目的发现行为无法在沙箱验证）；L4 独立工程评审（子 agent，只提问题）15 条（必须解决 7、建议 5、存疑 3），全部核对后合并，处理对照见 design.md 末尾；评审原文在会话笔记目录 `review-agent-adapter-sdk-design.md`。设计的关键调整：本变更不改任何现有默认行为（链接 `auto` 与 junction 为可选能力，`claude-code`/`codex` 仍用 `contents`），未验证取值只作声明；备份对链接条目改为清单记录以免 `cpSync` 解引用 junction；`resolveDefaultAgent` 做成叶子模块。proposal.md 同步改 3 处（档位预设推迟到 scene-model、`auto` 可选且默认不变、验收 5）。待用户确认的取舍：保持 Codex 用 `~/.codex/skills`（D7）、`auto` 与 `dir` 的启用时机（Open Question 3）、档位预设归 scene-model、默认 Agent 兜底仍为 workbuddy。未提交、未推送、代码未改。
+
+- `2026-12-10` S6-2（agent-adapter-sdk）：用户确认 design v2 的四个取舍（Codex 保持 `~/.codex/skills`；链接 `auto`/`dir` 启用另走验证门禁后的数据变更；档位预设归 scene-model；兜底仍 workbuddy，并同意 `@experimental` 分级）。阶段 3 写成：delta 规格三份（`specs/agent-adapters`、`specs/sdk-client`、`specs/view-linking`，均为新增能力）与 tasks.md（7 组 37 项，对应 C0 至 C6，每组末为检查点）；proposal 的能力清单同步（desktop-agent-selection 不再列为修改项，规格不变）。未提交、未推送、代码未改。待用户确认规格与任务后进入实现（C0 起，每检查点停下确认）。
+
+- `2026-12-10` S6-3（agent-adapter-sdk C0 冻结基线）：任务 1.1 至 1.5 完成，只加脚本与测试，业务代码未改。基线 29 条在旧、新脚本下均与已提交基线一致，另加无参帮助（第 30 条）；三个 Agent 的补充基线 21 个文件连采两次稳定；新增 4 个特征测试文件共 31 个用例（profile 与路径快照、材料化与 harness 逐分支文本、检测等价）；`npm test` 170 通过、2 跳过（基数），build 通过。详见 verification.md。未提交、未推送。等待用户确认 C0 检查点后进入 C1。
+
+- `2026-12-10` S6-4（agent-adapter-sdk C1 上下文与适配描述）：任务 2.1 至 2.7 完成，纯加法：适配描述类型与证据等级、三份内置描述加 4 个未验证条目、`toLegacyProfile` 派生 `profiles.ts`、`buildContext`、检测模块、`agents/resolve.ts` 叶子模块与改写后的边界测试。快照未更新即通过；30 条基线与 21 个补充基线与 C0 逐字节一致；探针 9/9；`npm test` 210 通过、2 跳过、0 失败。与设计的两处差异：叶子模块闭包放行整个 `adapters/*`（需要 load/detect），`AgentProfile` 等类型移到 `adapters/schema.ts`；新增 `vitest.config.ts` 放宽超时（冷启动偶发超时）。详见 verification.md。等待提交与用户确认后进入 C2。
+
+- `2026-12-10` S6-5（agent-adapter-sdk C2 低层参数化）：任务 3.1 至 3.6 完成。七个低层模块改为显式路径，旧签名与常量集中到 `src/legacy/compat.ts`，入口与服务层只改了 import 来源。快照未更新即通过；双上下文隔离测试（验收 3）通过；30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 220 通过、2 跳过、0 失败。等待用户确认后进入 C3（服务层改接 ctx、补齐流程、建立 createClient）。
+
+- `2026-12-10` S6-6（agent-adapter-sdk C3 服务层与 client）：任务 4.1 至 4.6 完成。服务层改接 AgentContext，init/list/why/doctor/store/harness 增删改/mcp list/设置搬入服务层，新增 `createClient`（稳定与实验分组、`agent.info()`）与静态守卫。30 条基线与 21 个补充基线与 C0 一致；探针 9/9；`npm test` 269 通过、2 跳过、0 失败。新增范围外问题 I-008（命令行 why 的来源配置显示未知）。等待用户确认后进入 C4（命令行渲染层、`--json`、默认 Agent 检测、桌面端改走 client）。
+
+- `2026-12-10` S6-7（agent-adapter-sdk C4 入口切换）：任务 5.1 至 5.6 完成。命令行拆为 `cli/entry.ts` 与 `cli/render/*`，默认 Agent 按检测选择，所有命令支持 `--json`；桌面端 `dispatch` 改走 client；运行期代码不再引用兼容层与 `agent.ts`，静态守卫收紧。修复了 C3 引入的别名显示回归（基线未覆盖，已补测试）。30 条基线（无参帮助仅一句差异，已更新）与 21 个补充基线一致；探针 9/9；`npm test` 287 通过、2 跳过、0 失败。等待用户确认后进入 C5（链接能力）。
+
+- `2026-12-10` S6-8（agent-adapter-sdk C5 链接能力）：任务 6.1 至 6.6 完成。新增 `link = auto`（junction 仅 win32）、原子复制、链接感知的备份与恢复、`client.links.status`；默认值与内置描述未变。真实 junction 检查在 Node 24 与 Electron 33 运行时各 6 项通过（删除不穿透目标）。30 条与 21 个补充基线一致；探针 9/9；`npm test` 315 通过、2 跳过、0 失败。等待用户确认后进入 C6（收尾）。
+
+- `2026-12-10` S6-9（agent-adapter-sdk C6 收尾）：任务 7.1 至 7.6 完成。删除 `agent.ts`、`profiles.ts` 与兼容层，测试改用显式 home 的接口（路径契约与 profile 快照未改即通过）；`main.ts` 运行期确定 Agent；`package.json` 新增 `exports` 与类型声明；静态守卫限定进程全局的读取位置；README 补充 SDK、`--json`、`link = auto` 与默认 Agent。`npm test` 297 通过、2 跳过、0 失败；30 与 21 基线一致；探针 9/9；真实链接两运行时通过。全部任务完成，未推送；下一步待用户决定：推送与 PR、规格同步与归档。
+
+- `2026-12-10` S6-10（agent-adapter-sdk 规格校验与修复）：`vr-spec-verify` 无 CRITICAL、5 WARNING、3 SUGGESTION；按用户决定全部修复：补自定义 Agent 同步与 CODEX_HOME 告警测试，`scene.remove` 对未订阅技能返回 `not-subscribed`，恢复按当前策略重建链接，链接状态用 lock 区分 `copy-stale` 与 `foreign`，设计 D1、D6 补齐。`npm test` 308 通过、2 跳过；基线一致；探针 9/9。未推送；下一步待用户决定：推送与 PR、规格同步与归档。
+
+- `2026-12-11` S6-11（agent-adapter-sdk 阶段 6 交付）：三份增量规格同步为正式规格 `agent-adapters`、`sdk-client`、`view-linking`（新建，共 21 条需求）；变更说明写入 verification.md 的“交付”一节。分支已推送到 `feature/agent-adapter-sdk`，PR 待创建。留给阶段 7：`rules/project.md` 第 54 行与 `architecture.md` 的模块表仍描述已删除模块。

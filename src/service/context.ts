@@ -1,14 +1,48 @@
-// 解析上下文与锁条目的共享辅助函数（原先在 index.ts 与 electron/api.ts 各有一份）。
-// 本模块只依赖 config、resolver、crypto，不依赖任何入口，避免循环依赖。
+// 服务层的共享辅助：配置读写、registry 目录、解析上下文与锁条目。
+// 从 C3 起服务层只经 AgentContext 取路径，不 import 兼容层，不读 process.cwd()；
+// 项目根只来自 ctx.projectRoot（由入口显式给出）。
 import { existsSync } from 'node:fs';
-import { activeGlobalEnabled, activeProjectEnabled, CONFIG_PATH, loadProjectConfig, projectConfigPath } from '../config.js';
+import {
+  activeGlobalEnabled,
+  activeProjectEnabled,
+  loadConfig,
+  loadProjectConfig,
+  projectConfigPath,
+  projectViewDir,
+  resolveRegistryDir,
+  saveConfig,
+} from '../config.js';
 import type { SkillsConfig } from '../config.js';
 import { hashSkillDir } from '../crypto.js';
+import { listSkills } from '../registry.js';
 import { resolveContext } from '../resolver.js';
-import type { ResolvedSkill } from '../types.js';
+import type { ResolveContextResult } from '../resolver.js';
+import type { AgentContext } from '../sdk/context.js';
+import type { ResolvedSkill, SkillMeta } from '../types.js';
 
 export function hasProjectConfig(root?: string): root is string {
   return Boolean(root && existsSync(projectConfigPath(root)));
+}
+
+export function readConfig(ctx: AgentContext): SkillsConfig {
+  return loadConfig(ctx.paths.configFile);
+}
+
+export function writeConfig(ctx: AgentContext, cfg: SkillsConfig): void {
+  saveConfig(cfg, ctx.paths.configFile);
+}
+
+// 当前生效的 registry 目录：随配置里的 share_registry 切换（与改造前每次按当前配置解析一致）。
+export function registryDirOf(ctx: AgentContext, cfg: SkillsConfig = readConfig(ctx)): string {
+  return resolveRegistryDir(ctx.paths, cfg);
+}
+
+export function registrySkills(ctx: AgentContext, cfg: SkillsConfig = readConfig(ctx)): SkillMeta[] {
+  return listSkills(registryDirOf(ctx, cfg));
+}
+
+export function projectViewOf(ctx: AgentContext, root: string): string {
+  return projectViewDir(root, ctx.paths.projectViewName);
 }
 
 export function lockEntries(skills: ResolvedSkill[], scene: string) {
@@ -23,13 +57,27 @@ export function lockEntries(skills: ResolvedSkill[], scene: string) {
 }
 
 // 项目配置只在存在 .skills.toml 时参与解析；没有时项目订阅为空。
-export function computeContext(cfg: SkillsConfig, root?: string) {
+// withSource=false 时不记录来源配置（命令行 list / why 的现有行为，why 因此显示“(未知)”）。
+export function computeContext(
+  ctx: AgentContext,
+  cfg: SkillsConfig,
+  opts: { withSource?: boolean } = {},
+): ResolveContextResult {
+  const root = ctx.projectRoot;
   const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
+  const withSource = opts.withSource ?? true;
   return resolveContext(
     activeGlobalEnabled(cfg),
     root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],
     cfg.mode,
-    undefined,
-    { global: CONFIG_PATH, project: root ? projectConfigPath(root) : undefined },
+    registrySkills(ctx, cfg),
+    withSource
+      ? { global: ctx.paths.configFile, project: root ? projectConfigPath(root) : undefined }
+      : undefined,
   );
+}
+
+// 同一个 Agent、换一个项目根的上下文（入口按调用传入项目根时使用）。
+export function atRoot(ctx: AgentContext, projectRoot: string | undefined): AgentContext {
+  return projectRoot === ctx.projectRoot ? ctx : { ...ctx, projectRoot };
 }

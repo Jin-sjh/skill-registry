@@ -28,7 +28,7 @@ describe('project config', () => {
       expect(loaded.name).toBe('demo');
       expect(activeProjectEnabled(loaded, 'work')).toEqual(['vue-debug-helper']);
       expect(projectConfigPath(root)).toBe(join(root, '.skills.toml'));
-      expect(projectViewDir(root)).toBe(join(root, '.workbuddy', 'skills'));
+      expect(projectViewDir(root, '.workbuddy')).toBe(join(root, '.workbuddy', 'skills'));
       expect(projectLockPath(root)).toBe(join(root, '.skills.lock'));
     } finally {
       rmSync(root, { recursive: true, force: true });

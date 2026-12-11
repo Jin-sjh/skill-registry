@@ -1,0 +1,174 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`harnessRestore 输出文字 > 备份不存在与已恢复 1`] = `
+{
+  "missing": [
+    "备份不存在: <T>/nope",
+  ],
+  "restored": [
+    "已恢复 <T>/sub/t.json <- <T>/f.json.bak.<ts>",
+  ],
+}
+`;
+
+exports[`projectMcp 输出文字 > dry-run 预览、首次写入、备份后再写入、空列表跳过 1`] = `
+{
+  "dry": {
+    "actions": [
+      "[dry-run] 将写入 server search -> <T>/.mcp.json",
+    ],
+    "errors": [],
+    "target": "<T>/.mcp.json",
+    "warnings": [],
+  },
+  "dryRemove": {
+    "actions": [
+      "[dry-run] 将移除 harness 管理的 server search",
+    ],
+    "errors": [],
+    "target": "<T>/.mcp.json",
+    "warnings": [],
+  },
+  "emptySkip": {
+    "actions": [
+      "启用的 MCP 列表为空且目标不存在，跳过写入",
+    ],
+    "errors": [],
+    "target": "<T>/.mcp.json",
+    "warnings": [],
+  },
+  "first": {
+    "actions": [
+      "已写入 1 个 MCP server -> <T>/.mcp.json",
+    ],
+    "errors": [],
+    "target": "<T>/.mcp.json",
+    "warnings": [],
+  },
+  "second": {
+    "actions": [
+      "已备份 <T>/.mcp.json -> <T>/.mcp.json.bak.<ts>",
+      "已写入 1 个 MCP server -> <T>/.mcp.json",
+    ],
+    "backup": "<T>/.mcp.json.bak.<ts>",
+    "errors": [],
+    "target": "<T>/.mcp.json",
+    "warnings": [],
+  },
+}
+`;
+
+exports[`projectMcp 输出文字 > 不支持 MCP 的 agent、缺失定义、缺 mcpServers 字段 1`] = `
+{
+  "noMcp": {
+    "actions": [],
+    "errors": [],
+    "target": "<T>/x.json",
+    "warnings": [
+      "agent codex 未配置 MCP 投影路径，跳过 MCP 投影",
+    ],
+  },
+  "weird": {
+    "actions": [
+      "[dry-run] 将写入 server search -> <T>/weird.json",
+    ],
+    "errors": [],
+    "target": "<T>/weird.json",
+    "warnings": [
+      "目标 <T>/weird.json 缺少 mcpServers 字段，按空对象重建",
+      "跳过缺失 MCP 定义 ghost",
+    ],
+  },
+}
+`;
+
+exports[`projectModel 输出文字 > codebuddy-models 与 claude-settings：dry-run、写入、备份后再写入 1`] = `
+{
+  "cbDry": {
+    "actions": [
+      "[dry-run] 将写入模型 m1 并收窄 availableModels -> <T>/models.json",
+    ],
+    "errors": [],
+    "target": "<T>/models.json",
+    "warnings": [],
+  },
+  "cbFirst": {
+    "actions": [
+      "已写入模型 m1（availableModels 收窄为 [m1]）-> <T>/models.json",
+    ],
+    "errors": [],
+    "target": "<T>/models.json",
+    "warnings": [],
+  },
+  "cbSecond": {
+    "actions": [
+      "已备份 <T>/models.json -> <T>/models.json.bak.<ts>",
+      "已写入模型 m2（availableModels 收窄为 [m2]）-> <T>/models.json",
+    ],
+    "backup": "<T>/models.json.bak.<ts>",
+    "errors": [],
+    "target": "<T>/models.json",
+    "warnings": [],
+  },
+  "csDry": {
+    "actions": [
+      "[dry-run] 将设置 <T>/settings.json 的 model = m1",
+    ],
+    "errors": [],
+    "target": "<T>/settings.json",
+    "warnings": [],
+  },
+  "csFirst": {
+    "actions": [
+      "已设置 <T>/settings.json 的 model = m1",
+    ],
+    "errors": [],
+    "target": "<T>/settings.json",
+    "warnings": [],
+  },
+  "csSecond": {
+    "actions": [
+      "已备份 <T>/settings.json -> <T>/settings.json.bak.<ts>",
+      "已设置 <T>/settings.json 的 model = m2",
+    ],
+    "backup": "<T>/settings.json.bak.<ts>",
+    "errors": [],
+    "target": "<T>/settings.json",
+    "warnings": [],
+  },
+}
+`;
+
+exports[`projectModel 输出文字 > 各分支：未配置、ui-only、缺目标、none 形状 1`] = `
+{
+  "noTarget": {
+    "actions": [],
+    "errors": [
+      "agent probe 的模型投影缺少目标路径",
+    ],
+    "warnings": [],
+  },
+  "none": {
+    "actions": [],
+    "errors": [],
+    "warnings": [
+      "agent codex 未配置模型投影方式，跳过模型投影",
+    ],
+  },
+  "shapeNone": {
+    "actions": [],
+    "errors": [],
+    "target": "<T>/s.json",
+    "warnings": [
+      "agent probe 的模型形状 none 未实现投影，跳过",
+    ],
+  },
+  "ui": {
+    "actions": [
+      "提示：请在 copilot 的 UI 中选择模型 m1（本工具不写入模型配置）",
+    ],
+    "errors": [],
+    "warnings": [],
+  },
+}
+`;

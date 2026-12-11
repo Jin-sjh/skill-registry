@@ -1,5 +1,4 @@
 import {
-  copyFileSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -10,8 +9,21 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { SKILL_MARKER, VIEW_DIR } from './config.js';
-import type { ResolvedSkill } from './types.js';
+import type { LinkKind } from './adapters/schema.js';
+import { cleanResidue } from './linking/atomic-copy.js';
+import { realFs, type FsOps } from './linking/fs-ops.js';
+import { placeEntry } from './linking/strategy.js';
+import type { LinkMode, ResolvedSkill } from './types.js';
+
+// 备份与恢复已改为链接感知（linking/backup.ts），这里保留原导出名
+export { backupView, restoreView } from './linking/backup.js';
+
+export interface MaterializeOptions {
+  // link = auto 时的尝试顺序（由调用方按适配描述与平台给出）
+  autoOrder?: LinkKind[];
+  // 测试注入
+  ops?: FsOps;
+}
 
 function isSymlink(p: string): boolean {
   try {
@@ -21,15 +33,6 @@ function isSymlink(p: string): boolean {
   }
 }
 
-// sync 前备份当前视图（复制，不破坏原目录）
-export function backupView(viewDir: string = VIEW_DIR): string {
-  if (!existsSync(viewDir)) return '';
-  const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  const bak = `${viewDir}.bak.${ts}`;
-  cpSync(viewDir, bak, { recursive: true });
-  return bak;
-}
-
 // 把解析集物化进视图目录（重建：先移除多余项，再建立链接）
 // marker：受管技能判定文件（默认来自 profile，如 SKILL.md；Cursor 类为 .mdc）。
 // linkStyle：
@@ -37,14 +40,18 @@ export function backupView(viewDir: string = VIEW_DIR): string {
 //  - 'contents'：真实目录 + 内部分文件 symlink（兼容不跟随目录 symlink 的工具，如 Claude Code）
 export function materialize(
   skills: ResolvedSkill[],
-  link: 'symlink' | 'copy',
+  link: LinkMode,
   prune: boolean,
   dryRun: boolean,
-  viewDir: string = VIEW_DIR,
-  marker: string = SKILL_MARKER,
+  viewDir: string,
+  marker: string = 'SKILL.md',
   linkStyle: 'dir' | 'contents' = 'dir',
+  opts: MaterializeOptions = {},
 ): string[] {
   const actions: string[] = [];
+  const ops = opts.ops ?? realFs;
+  // 清理上次中断留下的原子换入残留（只认本系统的精确命名模式）
+  if (!dryRun) for (const p of cleanResidue(viewDir, ops)) actions.push(`已清理残留 ${p}`);
   // 仅把"含 marker 的目录"视为受管技能；隐藏文件 / .bak / 元数据(*.json) 永不 prune
   const isSkillEntry = (e: string): boolean => {
     if (e.startsWith('.')) return false;
@@ -86,6 +93,15 @@ export function materialize(
       actions.push(`[dry-run] 将 ${link} ${src} -> ${target}`);
       continue;
     }
+    if (link === 'auto') {
+      actions.push(placeEntry(src, target, opts.autoOrder ?? ['symlink', 'copy'], linkStyle, ops));
+      continue;
+    }
+    if (link === 'symlink' && linkStyle === 'dir') {
+      // 先在临时名下建链接再换入；symlink 不可用时原子复制，句子与改动前相同
+      actions.push(placeEntry(src, target, ['symlink', 'copy'], 'dir', ops));
+      continue;
+    }
     if (existsSync(target) || isSymlink(target)) {
       rmSync(target, { recursive: true, force: true });
     }
@@ -116,32 +132,7 @@ export function materialize(
           ? `copy(contents，symlink 不可用，已复制) ${src} -> ${target}/`
           : `symlink(contents) ${src} -> ${target}/`,
       );
-    } else {
-      let copied = false;
-      try {
-        symlinkSync(src, target, 'dir');
-      } catch {
-        // 跨文件系统 / Windows 兜底：复制
-        cpSync(src, target, { recursive: true });
-        copied = true;
-      }
-      actions.push(
-        copied ? `copy(symlink 不可用，已复制) ${src} -> ${target}` : `symlink ${src} -> ${target}`,
-      );
     }
   }
-  return actions;
-}
-
-// 从备份恢复视图
-export function restoreView(bakPath: string, viewDir: string = VIEW_DIR): string[] {
-  const actions: string[] = [];
-  if (!existsSync(bakPath)) {
-    actions.push(`备份不存在: ${bakPath}`);
-    return actions;
-  }
-  if (existsSync(viewDir)) rmSync(viewDir, { recursive: true, force: true });
-  cpSync(bakPath, viewDir, { recursive: true });
-  actions.push(`已恢复视图 <- ${bakPath}`);
   return actions;
 }

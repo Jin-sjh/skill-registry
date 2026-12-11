@@ -8,8 +8,17 @@
     "skills": "dist/index.js"
   },
   "main": "dist/electron/main.js",
+  "types": "./dist/sdk/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/sdk/index.d.ts",
+      "import": "./dist/sdk/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
+    "!dist/electron/**/*.d.ts",
     "README.md"
   ],
   "scripts": {
