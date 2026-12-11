@@ -10,7 +10,7 @@
   - Files: `test/fixtures/legacy-baseline/`（复制 `out/01`、`02`、`05`、`08`、`09`、`17`、`24`、`26`、`29`、`30` 与 `out-agents/*-01`、`*-02`、`*-05`）、`test/legacy-output.test.ts`
   - Steps: 复制将被重新冻结的基线文件作为夹具；用 `test/_cli.ts` 在沙箱里重放对应命令序列，经 `test/_norm.ts` 归一化路径后与夹具比较；之后的检查点中，`list` 一项改为比较 `list --effective`
   - Verify: `npm test -- legacy-output` 在当前代码上通过
-- [ ] 1.2 I-001 与 I-003 的复现测试
+- [x] 1.2 I-001 与 I-003 的复现测试
   - Files: `test/harness-lock-merge.test.ts`、`test/render-restore-output.test.ts`
   - Steps: 先按现状断言并确认缺陷存在：目标文件删除后再投影、`harness restore` 用过时备份覆盖当前文件；同一 harness 连续投影两次的锁内容；切换到另一个 harness 后锁里的 `harness` 与 `model` 仍是旧值；`harness restore`、`sync --restore` 的输出带下标与数组。确认到的实际行为写进 verification.md
   - Verify: `npm test -- harness-lock-merge render-restore-output` 在当前代码上通过，且断言的是缺陷现状
