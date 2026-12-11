@@ -223,7 +223,7 @@
   - Steps: 脚本把 USERPROFILE、HOME、APPDATA、LOCALAPPDATA 指向临时目录并清除三个 Agent 目录变量，用构建产物依次运行：`init`、`import --apply`、`install <本地>`、`install <ZIP>`、`install github:…`（本地服务）、`update`、`update <名> --apply`、`list`、`why`、`uninstall --apply`（被订阅、`--force`）、`restore`、`restore <ID> --apply`、`doctor`、`doctor --fix`；每步后断言真实用户目录未被访问（检查其最后修改时间与条目未变）
   - Verify: `node .viberigor/changes/registry-foundation/evidence/walkthrough.mjs` 退出码为 0，输出与断言记入 verification.md
   - Depends on: 7.6
-- [ ] 8.2 验收标准逐条核对
+- [x] 8.2 验收标准逐条核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 对照 proposal.md 的 10 条验收，逐条写出对应的测试名、命令或走查步骤；对验收 5 另做 `grep`，确认 `store`、`list --orphans` 的实现文件不引用删除函数
   - Verify: verification.md 的验收对照表 10 条都有通过证据
