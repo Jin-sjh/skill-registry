@@ -6,7 +6,7 @@
 
 ## 1. C0 基线、夹具与依赖（不改业务代码）
 
-- [ ] 1.1 旧输出的特征夹具与特征测试
+- [x] 1.1 旧输出的特征夹具与特征测试
   - Files: `test/fixtures/legacy-baseline/`（复制 `out/01`、`02`、`05`、`08`、`09`、`17`、`24`、`26`、`29`、`30` 与 `out-agents/*-01`、`*-02`、`*-05`）、`test/legacy-output.test.ts`
   - Steps: 复制将被重新冻结的基线文件作为夹具；用 `test/_cli.ts` 在沙箱里重放对应命令序列，经 `test/_norm.ts` 归一化路径后与夹具比较；之后的检查点中，`list` 一项改为比较 `list --effective`
   - Verify: `npm test -- legacy-output` 在当前代码上通过

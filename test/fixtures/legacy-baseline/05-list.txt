@@ -1,0 +1,9 @@
+agent: workbuddy  场景: general  模式: lenient
+全局技能 (2)：
+  demo-alpha@1.2.0
+  demo-beta@0.1.0
+项目技能 (0)：
+最终有效技能 (2)：
+  demo-alpha@1.2.0 [global]
+  demo-beta@0.1.0 [global]
+exit=0

@@ -1,0 +1,7 @@
+扫描来源: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.codebuddy\skills
+注册表目标: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.skills-registry
+发现 1 个全局技能可迁入注册表：
+已创建配置 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.config\skills-codebuddy\config.toml
+copied legacy-one@1.0.0 0 [ 'copied legacy-one@1.0.0' ]
+✓ 已吸入注册表 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\codebuddy\.skills-registry
+exit=0
