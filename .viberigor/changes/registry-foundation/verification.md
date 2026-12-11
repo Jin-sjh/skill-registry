@@ -33,6 +33,7 @@
 | 4.3 | `npx vitest run test/lifecycle-install.test.ts test/lifecycle-uninstall.test.ts`（改为异步后先跑原有用例，再加 7 条远程来源用例）；`npm run build`；`npm test`；两个采集脚本加 `diff -r`；用 `dist/index.js` 在临时主目录里实际运行三条 `install` | 原有 32 条改为异步调用后全部通过；新增 7 条通过；构建通过；全量 50 个文件 521 通过、2 跳过；`out/` 与 `out-agents/` 无差异（帮助文本之后才改，见备注）；实际运行三条命令输出与退出码符合预期 | 用户在本检查点确认：`registry.install`、`registry.update` 改为异步，其余方法保持同步。命令行入口新增 `run`（同步命令返回数字，`install` 返回 Promise）与 `runCliAsync`；`runCli` 保持同步签名，遇到异步命令会抛错。下载在服务层先完成，之后的解压、校验、换入仍是同步的。远程来源的实现是随这次重构一起写的，7 条新用例没有先看到失败。GitHub 来源的子路径相对仓库根记录，位置记为 `owner/repo`，未指定 ref 时记录里没有 ref。连带修改：`lifecycle-install`、`lifecycle-uninstall` 的用例改为异步；`cli-json` 里 `install` 的两条移到单独的异步用例。帮助里 `install` 一行改了措辞并多一行来源写法说明，第 30 条基线到 4.6 统一重新冻结 |
 | 4.4 | 实现前运行 `npx vitest run test/lifecycle-update.test.ts`；实现后重跑（“检查更新”7 条）；`npm run build`；`npm test`；两个采集脚本加 `diff -r` | 实现前 14 条全部失败；实现后“检查更新”7 条通过；构建通过；全量 51 个文件 535 通过、2 跳过；`out/` 只有第 30 条不同，`out-agents/` 无差异 | `updateSkills` 在 `src/service/lifecycle.ts`，`registry.update`（异步）接入 SDK 与命令行，帮助加入 `update`。检查把来源解到系统临时目录，用目录快照断言零写入。索引损坏时 `skills update --json` 输出 `REGISTRY_INDEX_CORRUPT`、退出码 1。同版本比较用已装目录当前的树哈希。同一仓库与 ref 只下载一次 |
 | 4.5 | 同 4.4 的同一次运行（“执行更新”7 条）；`npx vitest run test/registry-txn.test.ts` 含在全量里 | 7 条通过：不点名拒绝、新版本并存、同版本替换与备份、GitHub 来源替换、无变化不改、换入失败回滚、旧目录移走失败 | 与 4.4 在同一个函数里实现，合为一个提交。换入失败用注入的 `FsOps` 让第二次改名抛 `EBUSY`，断言第三次改名把旧目录移回、主目录快照与更新前相同。更新备份在 `.backups/update/<名>@<版本>.<时间戳>/`，含 `content/`、`source.toml`、`backup.toml`。与设计的出入见 design.md D6 的补充 |
+| 4.6 | `npm run build`；`npm test`；`capture.sh` 与 `capture-agents.sh` 重采后 `diff -r`（与 4.4 同一次运行，其后只改了文档与基线文件） | 构建通过；51 个文件 535 通过、2 跳过、0 失败；重新冻结第 30 条后两组基线均无差异 | 见下方“C3 检查点” |
 
 ### C0 检查点（2026-12-11）
 
@@ -93,6 +94,21 @@
   - 下载是异步的，现有 SDK 方法都是同步的，C3 要决定 `registry.install`、`registry.update` 的形态。
   - 卸载备份的列出与恢复（C6）；在此之前卸载备份只能手动移回。
   - 改名被占用只用注入的 `FsOps` 验证过，真实文件句柄的情形留到 8.x 的 Windows 走查。
+
+### C3 检查点（2026-12-11）
+
+- 任务 4.1–4.6 全部打勾。提交：`659bb56`（4.1）、`4e3b2d7`（4.2）、`3856c5d`（4.3）、`70503eb`（4.4 与 4.5 合为一个提交）。
+- `npm run build` 通过；`npm test`：51 个文件，535 通过、2 跳过（基数不变），0 失败。C2 结束时为 49 个文件 499 通过。
+- 基线：`out/` 只重新冻结第 30 条（`install` 一行改措辞并多一行来源写法，新增 `update` 一行）；其余 29 条与 `out-agents/` 24 个文件逐字节一致。
+- 桌面端特征测试未修改即通过。
+- 本检查点里用户确认的事项：`registry.install`、`registry.update` 改为异步。
+- 与设计或任务的出入，均已写入 design.md（D3、D6 的补充）或任务备注：
+  - GitHub 下载改用有文档的 `api.github.com` zipball 接口，未指定 ref 时不带 ref（原设计是 `codeload` 加 `HEAD`）。
+  - 4.4 与 4.5 在同一个函数里实现，合为一个提交。
+- 没有验证的部分：
+  - 没有访问真实的 GitHub。全部下载测试都指向本机服务；真实接口的 302 重定向、未认证限额、压缩包的实际顶层目录名都没有实测。
+  - 改名被占用仍只用注入的 `FsOps` 验证。
+- 留给后续检查点的事项：更新备份与卸载备份的列出与恢复（C6）。
 
 ## 规格一致性
 

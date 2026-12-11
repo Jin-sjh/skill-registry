@@ -127,7 +127,7 @@
   - Steps: 先写测试，覆盖“执行更新”：不点名带 `--apply` 拒绝；新版本并存；同版本替换时旧目录与来源记录移入 `.backups/update/<名>@<版本>.<时间戳>/`；用 `FsOps` 注入换入失败，旧目录移回、索引不变 → 实现
   - Verify: `npm test -- lifecycle-update registry-txn`
   - Depends on: 4.4
-- [ ] 4.6 C3 检查点核对
+- [x] 4.6 C3 检查点核对
   - Files: `.viberigor/changes/registry-foundation/verification.md`
   - Steps: 全量验证与基线比对；提交并停下确认
   - Verify: `npm test` 全部通过；`diff -r` 无新增差异

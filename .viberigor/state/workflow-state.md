@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 4，C2（tasks 3.1–3.5）完成，待用户确认后进入 C3（S6-22）。
+- 当前阶段与步骤：registry-foundation 阶段 4，C3（tasks 4.1–4.6）完成，待用户确认后进入 C4（S6-23）。
 - 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
-- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；C2 最后一个代码提交 `28f7577`。
-- 阻塞与所需输入：(1) 用户确认 C2 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
-- 下一动作：用户确认后进入 C3（tasks 4.1–4.6：GitHub 与 URL 来源的下载、`update` 的检查与执行）。进入前先定 `registry.install`、`registry.update` 用同步还是异步形态。
+- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；C3 最后一个代码提交 `70503eb`。
+- 阻塞与所需输入：(1) 用户确认 C3 检查点；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
+- 下一动作：用户确认后进入 C4（tasks 5.1–5.4：以注册表为主的 `list`、`why`、`store orphans`）。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -313,3 +313,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-21（registry-foundation 阶段 4，C1）：用户确认 C0。完成 2.1 树哈希（`0c2aa71`）、2.2 注册表扫描跳过点开头的名字（`b6142d8`）、2.3 来源索引与写锁（`b5fcd78`）、2.4 ZIP 安全解压（`6795741`）、2.5 本地来源取用（`3b966f2`）、2.6 安装事务（`f50e802`）、2.7 `mergeLock` 修复并重新冻结基线第 24 条（`0f98431`）、2.8 `harness.lock` 摘要字段（`2d0ebe1`）。`npm test` 452 通过、2 跳过；基线除第 24 条外逐字节一致。新模块尚未接入命令行。停在 C1 检查点等待确认。
 
 - `2026-12-11` S6-22（registry-foundation 阶段 4，C2）：用户确认 C1。完成 3.1 `install` 的本地与 ZIP 来源（`10e5784`）、3.2 `import` 与只做引导的 `init`（`916f8da`）、3.3 共用注册表的 Agent 汇总（`f360da6`）、3.4 `uninstall`（`28f7577`）。`npm test` 499 通过、2 跳过；基线重新冻结第 30 条，新增 3 个 `*-08-init.txt`，其余逐字节一致；桌面端特征测试未修改即通过。停在 C2 检查点等待确认。
+
+- `2026-12-11` S6-23（registry-foundation 阶段 4，C3）：用户确认 C2，并确认 `registry.install`、`registry.update` 改为异步。完成 4.1 GitHub 下载端点核实（`659bb56`，改用有文档的 zipball 接口）、4.2 远程来源解析与下载（`4e3b2d7`）、4.3 `install` 支持 GitHub 与 ZIP 地址（`3856c5d`）、4.4 与 4.5 `update` 的检查与执行（`70503eb`）。`npm test` 535 通过、2 跳过；基线重新冻结第 30 条，其余逐字节一致。没有访问真实的 GitHub。停在 C3 检查点等待确认。
