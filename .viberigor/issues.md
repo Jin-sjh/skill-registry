@@ -117,7 +117,7 @@
 
 ## I-010 依赖 `smol-toml` 有一个中等级别的安全公告（解析时间为二次方）
 
-- 状态：待提交
+- 状态：待提交（2026-12-12 用户决定暂缓，下一个任务的阶段 6 再问）
 - 严重程度：低
 - 发现于：2026-12-11，registry-foundation 阶段 5（`npm audit --omit=dev`）；提交 1e9fa22
 - 位置：`package.json` 的 `"smol-toml": "^1.3.0"`，当前安装版本不高于 1.8.0
@@ -130,7 +130,7 @@
 
 ## I-011 注册表根目录里有悬空链接时，读取注册表的命令都以 INTERNAL 失败
 
-- 状态：待提交
+- 状态：待提交（2026-12-12 用户决定暂缓，下一个任务的阶段 6 再问）
 - 严重程度：中
 - 发现于：2026-12-11，registry-foundation 阶段 5（代码审查）；提交 18116be
 - 位置：`src/registry.ts` 的 `listSkills`（`statSync(nameDir)`，改动前的 81b3a6f 里已经如此）；`src/service/health.ts` 的 `versionMismatches` 照搬了同样的写法

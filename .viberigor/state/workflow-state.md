@@ -332,4 +332,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 
 - `2026-12-12` S6-31（registry-foundation 阶段 6，交付）：用户确认阶段 5。规格同步：新建 `skill-lifecycle`（20 条）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8）四份正式规格，`sdk-client` 两条 MODIFIED 合并；同步前发现 `backup-restore` 关于 `harness.lock` 字段的措辞与实现（D9 补充）不符，增量与正式规格同改为与实现一致，行为不变。`verification.md` 的“交付”一节写入规格同步、变更说明（改了什么、BREAKING、升级注意）；issues.md 的 I-003 状态改为已修复待关闭。tasks.md 42 项全部完成。待用户决定：推送与开 PR（上一个变更用的是远程分支 `feature/agent-adapter-sdk`）；I-010、I-011 是否提交。
 
-- `2026-12-12` S6-32（registry-foundation 阶段 6，交付）：用户同意后推送到远程分支 `feature/registry-foundation`；本机没有 `gh`、内置浏览器未登录 GitHub、Claude in Chrome 未连接，PR 由用户在网页上创建：Jin-sjh/skill-registry#3，用户已合并（合并提交 `854136b`），本地 main 已快进到 `origin/main`。发布未做（无发布流程要求）。issues.md 的 I-001、I-003、I-008 关闭。待办：I-010、I-011 的去向由用户决定；然后阶段 7 沉淀与归档。
+- `2026-12-12` S6-32（registry-foundation 阶段 6，交付）：用户同意后推送到远程分支 `feature/registry-foundation`；本机没有 `gh`、内置浏览器未登录 GitHub、Claude in Chrome 未连接，PR 由用户在网页上创建：Jin-sjh/skill-registry#3，用户已合并（合并提交 `854136b`），本地 main 已快进到 `origin/main`。发布未做（无发布流程要求）。issues.md 的 I-001、I-003、I-008 关闭。I-010、I-011 用户决定暂缓。阶段 6 结束，下一步阶段 7 沉淀与归档。
