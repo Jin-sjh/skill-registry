@@ -5,14 +5,14 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
+- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 5 完成（含追加任务 9.1、9.2），待用户确认后进入阶段 6（S6-30）。
-- 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
-- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；阶段 5 最后一个代码提交 `18116be`。
-- 阻塞与所需输入：(1) 用户确认阶段 5；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
-- 下一动作：用户确认阶段 5 后进入阶段 6：规格同步、变更说明、提交；推送与 PR 需用户在当次会话里同意。基线自动重放已记为后续。
-- 最后更新时间：2026-12-11
+- 当前阶段与步骤：registry-foundation 阶段 7 完成（S6-33），需求目录已归档。
+- 当前需求及其目录：无进行中的需求。registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
+- 本任务起点提交与最近一次提交：registry-foundation 任务起点 `81b3a6f`，合并提交 `854136b`；之后只有记录提交。
+- 阻塞与所需输入：(0) 规则修订建议 4 条待用户审核；(1) 本地 `main` 上合并后的记录提交（交付记录、I-010/I-011 暂缓、阶段 7）未推送，推送需用户当次同意；(2) 范围外问题 I-002、I-009、I-010、I-011 待处理或暂缓。
+- 下一动作：由用户决定下一个变更（`scene-model` 或 `desktop-ui-v2`），回到阶段 1 复核提案。后续事项：未重新冻结的基线条目接入 `npm test` 自动重放；基线采集脚本把沙箱路径归一化成占位符。
+- 最后更新时间：2026-12-12
 
 ## 安装结果
 
@@ -333,3 +333,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-12` S6-31（registry-foundation 阶段 6，交付）：用户确认阶段 5。规格同步：新建 `skill-lifecycle`（20 条）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8）四份正式规格，`sdk-client` 两条 MODIFIED 合并；同步前发现 `backup-restore` 关于 `harness.lock` 字段的措辞与实现（D9 补充）不符，增量与正式规格同改为与实现一致，行为不变。`verification.md` 的“交付”一节写入规格同步、变更说明（改了什么、BREAKING、升级注意）；issues.md 的 I-003 状态改为已修复待关闭。tasks.md 42 项全部完成。待用户决定：推送与开 PR（上一个变更用的是远程分支 `feature/agent-adapter-sdk`）；I-010、I-011 是否提交。
 
 - `2026-12-12` S6-32（registry-foundation 阶段 6，交付）：用户同意后推送到远程分支 `feature/registry-foundation`；本机没有 `gh`、内置浏览器未登录 GitHub、Claude in Chrome 未连接，PR 由用户在网页上创建：Jin-sjh/skill-registry#3，用户已合并（合并提交 `854136b`），本地 main 已快进到 `origin/main`。发布未做（无发布流程要求）。issues.md 的 I-001、I-003、I-008 关闭。I-010、I-011 用户决定暂缓。阶段 6 结束，下一步阶段 7 沉淀与归档。
+
+- `2026-12-12` S6-33（registry-foundation 阶段 7，沉淀与归档）：写 `knowledge.md`（ZIP 文件名编码、Windows 占用要用 PowerShell 以不共享删除方式模拟、成功后的清理不得改写结果、预览零写入与“命令开始时清理”的冲突、design 补充要同步回规格、提前确认开 PR 的渠道等预防项）；决策记录新增 ADR-0009（来源索引与安装事务）、ADR-0010（备份按位置扫描、每个目标保留 20 份、`harness.lock` 合并语义）；`architecture.md` 的技术栈、模块表、数据流、命令行与 SDK 契约、文件格式、测试策略与 ADR 列表按现状更新，`domain-model.md` 新增来源、来源记录、孤立版本、健康检查，更新备份、恢复、哈希；`.viberigor/README.md` 的问题清单说明改为不写死编号。`vr-spec-archive`：产物齐全，42 个任务全部完成，五份规格已同步，需求目录移到 `.viberigor/changes/archive/2026-12-12-registry-foundation/`；走查脚本按新位置修正仓库根目录的相对层级，归档后重跑通过。规则修订建议 4 条已提交用户审核，未写入（删去“已知的现状”里已修复的 I-001；架构约束补注册表写入与来源索引；验证表补注册表与备份的走查行；补 Windows 占用测试的做法）。段 6 的 registry-foundation 部分关闭。

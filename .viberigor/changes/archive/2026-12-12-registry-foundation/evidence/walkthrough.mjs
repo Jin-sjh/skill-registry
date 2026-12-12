@@ -3,7 +3,7 @@
 // CODEX_HOME、CLAUDE_CONFIG_DIR、CODEBUDDY_CONFIG_DIR、SKILLS_AGENT 被清除。
 // 每步之后检查真实用户目录下本工具可能写入的位置（各 Agent 的视图、注册表、配置目录）的存在性、修改时间与条目未变。
 // GitHub 来源由 127.0.0.1 上的本地服务提供（子进程里调用 run() 并传入 githubApi）。
-// 用法：npm run build 之后，node .viberigor/changes/registry-foundation/evidence/walkthrough.mjs
+// 用法：npm run build 之后，node .viberigor/changes/archive/2026-12-12-registry-foundation/evidence/walkthrough.mjs（归档前在 changes/registry-foundation/ 下）
 import { spawnSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zipSync, strToU8 } from 'fflate';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const BIN = join(ROOT, 'dist', 'index.js');
 const ENTRY = pathToFileURL(join(ROOT, 'dist', 'cli', 'entry.js')).href;
 const SDK = pathToFileURL(join(ROOT, 'dist', 'sdk', 'index.js')).href;

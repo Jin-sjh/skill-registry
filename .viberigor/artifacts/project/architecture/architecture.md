@@ -9,7 +9,7 @@
 | TypeScript 严格模式 + ESM | 类型检查，Electron 与 CLI 共用同一份代码 | 待确认（无记录） |
 | 文件即真源：技能正文存于 registry 目录，视图用 symlink 重建（pnpm 式） | 正文只存一份，视图可随时重建，见 ADR-0002 | 待确认（RFC 未记录其他方案） |
 | 配置与锁使用 TOML，锁用临时文件加 rename 原子写 | 人可读，写入不留半成品 | 待确认 |
-| 仅依赖 `smol-toml`（运行时） | 依赖少，`package.json` `dependencies` 只有它 | 待确认 |
+| 运行时依赖只有 `smol-toml` 与 `fflate` | 依赖少；`fflate` 用于 ZIP 流式解压（registry-foundation 新增，用户确认，见 ADR-0009） | 自写 ZIP 解析；调用系统 `tar`、`git`（平台差异大） |
 | 桌面端用原生 HTML/CSS/JS，无框架 | 界面简单，减少构建步骤（`public/`） | 待确认 |
 
 ## 模块
@@ -21,16 +21,18 @@
 | `src/sdk/` | 包入口与 client：`createClient`/`clientFor`、`buildContext`、`SdkError`、动作分类（`result.ts`） | `service/`、`adapters/`、`agents/` | `exports["."]`（见 ADR-0006） |
 | `src/adapters/` | Agent 适配描述：类型与证据等级（`schema.ts`、`evidence.ts`）、内置描述（`builtin/`）、`agents.toml` 加载与模板推导（`load.ts`）、安装检测（`detect.ts`） | `smol-toml` | `resolveAdapter`、`allAdapters`、`profileFor`、`toLegacyProfile`、`detectAgents` |
 | `src/agents/resolve.ts` | 默认 Agent 与来源的解析，命令行与桌面端共用；叶子模块，只依赖 `adapters/` | `adapters/` | `resolveDefaultAgent`、`knownProfiles`、`builtinOrder` |
-| `src/service/` | 业务流程：同步、订阅与场景、registry、harness 投影与管理、MCP 定义、设置、链接状态 | 核心模块、`linking/` | 各流程函数，第一个参数为上下文 |
+| `src/service/` | 业务流程：同步、订阅与场景、registry 导入与引导（`registry.ts`）、技能生命周期 install、update、uninstall（`lifecycle.ts`）、清单与 why（`inventory.ts`）、孤立版本（`orphans.ts`）、健康检查与修复（`health.ts`）、备份列出与恢复（`backups.ts`）、共用注册表的 Agent 汇总（`shared-agents.ts`）、harness 投影与管理、MCP 定义、设置、链接状态 | 核心模块、`registry/`、`backups/`、`linking/` | 各流程函数，第一个参数为上下文 |
+| `src/registry/` | 来源取用与入库：树哈希（`hash.ts`）、来源索引与写锁（`sources.ts`）、安装事务与暂存清理（`txn.ts`）、本地、ZIP、GitHub 来源（`fetch/`） | `fflate`、`smol-toml` | `hashTree`、`readSources`、`updateSources`、`planInstall`、`commitInstall`、`removeStaging`（见 ADR-0009） |
+| `src/backups/` | 备份扫描与 ID（`scan.ts`）、恢复（`restore.ts`）、按目标保留 20 份（`retention.ts`） | `linking/`、`lock.ts` | `scanBackups`、`restoreFileBackup`、`restoreViewBackup`、`pruneBackups`（见 ADR-0010） |
 | `src/cli/` | 参数解析、`--json`、按命令渲染文字输出（`render/`） | `sdk/` | 命令行（见接口契约） |
 | `src/electron/main.ts`、`preload.ts`、`api.ts` | 桌面端进程、IPC 桥、方法分派；启动时在运行期确定 Agent | `sdk/`、`agents/resolve.ts` | IPC 通道 `api`，`dispatch(method, params)` |
 | `src/config.ts` | `config.toml` 与项目 `.skills.toml` 的读写；项目根查找 | `adapters/` | `loadConfig`、`saveConfig`、`loadProjectConfig`、`findProjectRoot` |
-| `src/registry.ts` | 扫描真源目录；按 name 与版本范围取技能；迁移与并表 | `yaml.ts`、`version.ts` | `listSkills`、`getSkill`、`planMigrate`、`migrateLegacyRegistries` |
+| `src/registry.ts` | 扫描真源目录（跳过点开头的名字）；按 name 与版本范围取技能；迁移与并表 | `yaml.ts`、`version.ts` | `listSkills`、`getSkill`、`planMigrate`、`migrateLegacyRegistries` |
 | `src/resolver.ts` | 按订阅递归解析依赖；合并全局与项目订阅，项目同名优先 | `registry.ts`、`version.ts` | `resolveSubscriptions`、`resolveContext` |
 | `src/materialize.ts` | 按受管判定 prune；按链接策略落地条目；重新导出备份与恢复 | `linking/` | `materialize`、`backupView`、`restoreView` |
 | `src/linking/` | 链接策略与 `auto` 顺序（`strategy.ts`）、临时名准备加换入的原子落地（`atomic-copy.ts`）、保留链接的备份与恢复（`backup.ts`）、链接状态（`status.ts`）、可注入的文件操作（`fs-ops.ts`） | — | `placeEntry`、`autoOrderFor`、`backupView`、`restoreView`、`linkStatus`（见 ADR-0008） |
 | `src/lock.ts` | `.skills.lock` 读写；`harness.lock` 读写（损坏时抛 `LOCK_CORRUPT`） | — | `writeLock`、`readLockedNames`、`readHarnessLock`、`writeHarnessLock` |
-| `src/harness.ts` | MCP 与模型投影（合并重建，先备份，dry-run 无副作用） | `lock.ts` | `projectMcp`、`projectModel`、`harnessRestore` |
+| `src/harness.ts` | MCP 与模型投影（合并重建，先备份，dry-run 无副作用）；合并 `harness.lock` 时按 ADR-0010 处理备份路径并写入摘要 | `lock.ts` | `projectMcp`、`projectModel`、`harnessRestore` |
 | `public/` | 桌面端界面 | 经 preload 调用 `api` | — |
 | `src/yaml.ts`、`src/version.ts`、`src/crypto.ts`、`src/doctor.ts`、`src/types.ts` | frontmatter 解析、版本范围、条目哈希、依赖扫描、共享类型 | — | 各自的导出函数 |
 
@@ -48,6 +50,10 @@
 6. 写 `.skills.lock`（`lock.ts`），记录每个技能的版本、哈希、场景与来源。
 
 以“harness 切换”为主路径：在上述第 1–6 步之上，`harness.ts` 读取该 harness 启用的 MCP 定义（`config.toml` 的 `[[mcp]]`），合并重建目标 `.mcp.json`，写入模型配置，并更新 `harness.lock`。每次写入前先备份为 `<file>.bak.<时间戳>`。
+
+以“安装技能”为主路径（registry-foundation，ADR-0009）：解析来源（本地目录、ZIP 文件或地址、GitHub 仓库）→ 取到注册表根目录下的暂存目录（ZIP 与 GitHub 经 `fflate` 解压，检查路径与大小）→ 找出含 `SKILL.md` 的技能并校验名字与版本 → 预览列出将入库的版本与可执行脚本 → `--apply` 时逐个改名换入 `<name>/<version>/`，全部成功后在写锁内更新 `.skills-sources.toml`；失败则回滚。`update` 重新取来源比较树哈希，同版本内容变化时先把旧目录移入 `.backups/update/`；`uninstall` 检查所有共用该注册表的 Agent 与当前项目的订阅，把版本目录移入 `.backups/uninstall/`，再备份视图并删除指向它的链接。
+
+以“恢复备份”为主路径（ADR-0010）：按已知位置扫描视图、投影文件与注册表 `.backups/` 下的备份 → 列出序号与 ID → 预览 → `--apply` 时先备份当前内容再恢复 → 命令结束时按目标保留最近 20 份。
 
 数据存放位置见 [README 第 2 节](../../../../README.md)；本文不重复。
 
@@ -69,12 +75,16 @@
 
 | 命令 | 作用 | 备注 |
 |---|---|---|
-| `init [--project] [--apply]` | 预览或执行把现有技能吸入真源 | 默认预览，不改文件 |
+| `init` | 首次引导：建配置、列出检测到的 Agent | 不再吸入技能（registry-foundation） |
+| `import [--project] [--apply]` | 把视图里已有的技能导入真源 | 原 `init --apply` 的行为；默认预览 |
+| `install <来源> [--skill <名>]... [--all] [--apply]` / `update [<名>] [--apply]` / `uninstall <名>[@版本] [--force] [--apply]` | 技能生命周期 | 默认预览；见 ADR-0009 |
+| `restore [<序号或 ID>] [--apply]` | 列出与恢复全部备份 | 见 ADR-0010 |
 | `use <scene>` | 设置 `active_scene` 并同步（prune=false） | 场景不存在时自动创建空场景 |
 | `sync [--global\|--project] [--prune] [--dry-run]` | 重建视图 | `--prune` 才收窄视图 |
 | `add <name> [--project] [--scene <scene>]` / `remove …` | 修改订阅 | |
-| `list` / `why <name>` / `doctor` | 查看解析结果、解释来源、扫描未声明依赖 | |
-| `store prune` | 预览 registry 中的孤立版本 | 只预览，不删除 |
+| `list [--scene <名>] [--orphans] [--effective]` / `why <name>` | 以注册表为主的清单；版本、来源、订阅、各 Agent 的生效情况 | 旧的解析结果列表用 `list --effective` |
+| `doctor [--fix]` | 健康检查：配置、视图链接与副本、Agent 目录、投影是否被外部改动、依赖扫描 | 默认只报告；`--fix` 只重建悬空链接、刷新过期副本 |
+| `store orphans`（旧名 `store prune`） | 列出 registry 中的孤立版本与占用空间 | 只读，没有删除路径 |
 | `harness list \| use \| add \| remove \| set \| set-model \| add-mcp \| remove-mcp \| restore` | harness 预设管理与投影 | `use` 支持 `--dry-run` |
 | `mcp add \| list \| remove` | MCP 定义库 | |
 
@@ -84,7 +94,7 @@
 
 ### SDK（包入口 `exports["."]`，`dist/sdk/index.js`）
 
-`createClient({ agent, home?, env?, platform?, projectRoot? })` 返回按能力分组的 client：`agent`、`sync`、`links`、`settings` 为稳定接口，`scene`、`registry`、`harness`、`mcp`、`doctor` 为 `@experimental`。另导出 `detectAgents`、`resolveDefaultAgent`、`findProjectRoot`、`SdkError`。动作条目 `{ code, message, path?, label? }` 以 `code` 为契约，`message` 文案不承诺稳定。详见 README 与 ADR-0006。
+`createClient({ agent, home?, env?, platform?, projectRoot? })` 返回按能力分组的 client：`agent`、`sync`、`links`、`settings` 为稳定接口，`scene`、`registry`、`harness`、`mcp`、`doctor`、`backups` 为 `@experimental`；`registry.install`、`registry.update` 返回 Promise，其余方法同步。另导出 `detectAgents`、`resolveDefaultAgent`、`findProjectRoot`、`SdkError`。动作条目 `{ code, message, path?, label? }` 以 `code` 为契约，`message` 文案不承诺稳定。详见 README 与 ADR-0006。
 
 ### 文件格式（外部可见，不能随意改动）
 
@@ -93,7 +103,9 @@
 | `~/.config/skills/config.toml` | TOML：`active_scene`、`mode`、`link`（`symlink` 默认、`copy`、`auto`）、`share_registry`、`[scenes.<n>]`、`[[mcp]]`、`[harness.<n>]` | `saveConfig` | `loadConfig` |
 | `<project>/.skills.toml` | TOML：`name`、`inherit_global`、`[scenes.<n>] project = [...]` | `saveProjectConfig` | `loadProjectConfig` |
 | `.skills.lock`（全局与项目） | TOML，`schema = "2"`，`[[skills]]` 条目含 `name`、`version`、`hash`、`scene` | `writeLock` | 待确认（读取方未逐一核对） |
-| `harness.lock` | TOML，`schema = "1"`，含 `harness`、`mcp_file`、`mcp_backup`、`managed_mcp`、`model_file`、`model_backup`、`model` | `writeHarnessLock` | `readHarnessLock` |
+| `harness.lock` | TOML，`schema = "1"`，含 `harness`、`mcp_file`、`mcp_backup`、`managed_mcp`、`model_file`、`model_backup`、`model`，可选 `mcp_digest`、`model_digest`（ADR-0010） | `writeHarnessLock` | `readHarnessLock` |
+| `<registry>/.skills-sources.toml` | TOML，`schema = "1"`，`[[skills]]` 条目含 `name`、`version`、`kind`、`location`、可选 `ref`、`subpath`、`hash`（`tree:sha256:`）、`installed_at` | `updateSources`（写锁 `.skills-sources.lock`） | `readSources`（见 ADR-0009） |
+| `<registry>/.backups/{uninstall,update}/<name>@<version>.<时间戳>/` | `content/`（版本目录）、`backup.toml`（名字、版本、相对注册表的 `dir`、创建时间）、可选 `source.toml` | 卸载、更新 | 备份扫描与恢复（ADR-0010） |
 | `.mcp.json` / `~/.claude.json` 等 | JSON，顶层 `mcpServers`（只改由 harness 管理的条目） | `projectMcp` | 各 Agent |
 | `models.json`（CodeBuddy 类）/ `settings.json`（Claude Code） | JSON，写入 `models`、`availableModels` 或顶层 `model` | `projectModel` | 各 Agent |
 | `~/.config/skills/agents.toml` | TOML，`[[agents]]` 数组，字段见 `src/adapters/load.ts` | 用户手写 | `loadUserAdapters` |
@@ -116,9 +128,10 @@
 | 层级 | 覆盖 | 运行方式 | 当前状况 |
 |---|---|---|---|
 | 单元 | `yaml`、`version`、`config`、适配描述、默认 Agent、`resolver`、`lock`、SDK 与 `--json`、链接策略与状态、静态守卫 | `npm test` | 通过 |
-| 模块集成（临时目录） | `materialize`（视图重建、备份、prune）、`harness`（MCP 与模型投影、restore）、桌面端 IPC 特征测试、真实 junction（仅 Windows） | `npm test`；`node scripts/real-links-electron.mjs` 在 Node 与 Electron 运行时各跑一遍 | 通过；2 个 symlink 用例在无权限的 Windows 上跳过 |
+| 模块集成（临时目录） | `materialize`（视图重建、备份、prune）、`harness`（MCP 与模型投影、restore）、安装事务与恶意 ZIP、来源取用（本地 HTTP 服务模拟 GitHub）、生命周期命令、健康检查、备份恢复与保留、桌面端 IPC 特征测试、真实 junction 与真实文件占用（仅 Windows，占用由 PowerShell 以不共享删除的方式打开文件模拟） | `npm test`；`node scripts/real-links-electron.mjs` 在 Node 与 Electron 运行时各跑一遍 | 通过；2 个 symlink 用例在无权限的 Windows 上跳过 |
+| 沙箱走查 | 构建产物在子进程里按真实用法跑生命周期全流程，同时监视真实 Agent 目录不变 | `node .viberigor/changes/archive/2026-12-12-registry-foundation/evidence/walkthrough.mjs` | registry-foundation 交付时通过 |
 | 构建 | 类型检查 | `npm run build` | 通过 |
-| CLI 端到端 | 各子命令的实际输出，与冻结基线逐字节比对 | `.viberigor/artifacts/project/context/baseline-cli/` 的 `capture.sh`（30 条）与 `capture-agents.sh`（21 个），重新采集后 `diff -r` | 改动命令行或服务层时运行 |
+| CLI 端到端 | 各子命令的实际输出，与冻结基线逐字节比对 | `.viberigor/artifacts/project/context/baseline-cli/` 的 `capture.sh`（`out/` 30 个文件）与 `capture-agents.sh`（`out-agents/` 24 个文件），重新采集后 `diff -r` | 改动命令行或服务层时运行；未重新冻结的条目没有在 `npm test` 里重放（记为后续） |
 | 桌面端 | 界面与 IPC 路径 | 手工（`npm run app:dev`） | 未覆盖 |
 
 **靠人工验证的行为：** 真实 `~/.claude/skills` 等目录上的 sync；各 Agent 能否读取投影后的 `.mcp.json`。这些行为依赖外部工具，测试无法模拟。
@@ -142,8 +155,10 @@
 - [ADR-0006](decisions/ADR-0006-in-process-sdk-and-agent-context.md)：命令行与桌面端统一经进程内 SDK 调用，Agent 由按实例的上下文传递。
 - [ADR-0007](decisions/ADR-0007-agent-adapter-descriptor.md)：Agent 用带证据等级的适配描述表示。
 - [ADR-0008](decisions/ADR-0008-optional-auto-link.md)：视图链接新增可选的 `auto` 策略，默认行为不变。
+- [ADR-0009](decisions/ADR-0009-source-index-and-install-transaction.md)：技能来源记在注册表的来源索引里，入库走暂存加改名的事务。
+- [ADR-0010](decisions/ADR-0010-backup-scan-and-retention.md)：备份按位置扫描列出，每个目标保留最近 20 份；`harness.lock` 合并保留最早的备份。
 
 待用户确认的决策（RFC 有记录，代码与之不一致或未实现）：
 
 - 场景订阅跨 Agent 统一管理（RFC-multi-agent 决策 2）：代码中未实现，见“模块”一节的待确认项。
-- 共享 registry 下的存量并表（`migrateLegacyRegistries`）在 `init --apply` 中调用，但 RFC 把它写成“一次性迁移”；代码中是否只在首次 init 调用，本阶段未逐一核对。
+- 共享 registry 下的存量并表（`migrateLegacyRegistries`）原在 `init --apply` 中调用，registry-foundation 起在 `import --apply` 中调用，但 RFC 把它写成“一次性迁移”；代码中是否只在首次 init 调用，本阶段未逐一核对。
