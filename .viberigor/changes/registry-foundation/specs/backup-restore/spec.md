@@ -69,7 +69,7 @@
 - **THEN** 锁引用的备份被保留
 
 ### Requirement: harness 恢复回到投影前的配置
-同一 harness 连续投影时，`harness.lock` SHALL 保留第一次投影前的备份路径；本次投影时目标文件不存在（因此没有备份）时 SHALL 清空对应的备份路径；切换到另一个 harness 时 SHALL 重新记录。锁中的 harness 名、场景、项目根、模型、目标文件与受管条目 SHALL 取最近一次投影的值。
+同一 harness 连续投影时，`harness.lock` SHALL 保留第一次投影前的备份路径；本次投影时目标文件不存在（因此没有备份）时 SHALL 清空对应的备份路径；切换到另一个 harness 时 SHALL 重新记录。锁中的 harness 名 SHALL 取最近一次投影的值；MCP 与模型两侧的目标文件、受管条目与模型 SHALL 各自取该侧最近一次投影的值，本次没有投影的一侧保留原有记录（备份路径不沿用）。
 
 #### Scenario: 连续投影
 - **WHEN** 对同一 harness 连续执行两次 `harness use`，再执行 `harness restore`

@@ -312,14 +312,52 @@
 
 ## 交付
 
-变更说明：（阶段 6 填写）
+### 规格同步（2026-12-12，`vr-spec-sync`）
+
+- 新建四份正式规格（增量全部为 ADDED）：`skill-lifecycle` 20 条需求、`skill-inventory` 9 条、`health-check` 8 条、`backup-restore` 8 条。
+- `sdk-client` 两条 MODIFIED：“公开表面分稳定与实验两级”加入 `backups` 分组与对应场景；“现有命令行输出不变”写明本变更的例外，增加“旧 list 的输出仍可得到”场景，原有场景按增量改写，其余 6 条需求不变。
+- 同步前核对：`backup-restore` 的“harness 恢复回到投影前的配置”原写“锁中的场景、项目根、模型、目标文件与受管条目取最近一次投影的值”，与实现不符（锁不写场景与项目根；切换 harness 时没有投影的一侧保留原记录，见 D9 的实现补充）。增量与正式规格同时改为与实现一致的措辞，行为不变。
+- 重新冻结的基线条目（`init --apply`、`list`、`why`、`doctor`、`store prune`、`harness restore`、无参帮助）都在 `sdk-client` 写明的例外之内。
+- 自检：没有残留的增量标题；每条需求都有 SHALL/MUST 与带 WHEN、THEN 的场景；同一份规格内没有重名。
+
+### 变更说明
+
+项目没有 CHANGELOG，按流程写在这里。
+
+**改了什么**
+
+- 新命令 `install <来源>`：从本地目录、ZIP 文件或地址、GitHub 仓库（可带子路径）装入技能。默认只预览，`--apply` 才写入；写入是原子的，失败不留半成品；每个版本记录来源与内容哈希（注册表根目录的 `.skills-sources.toml`）。
+- 新命令 `update`：重新读取原来源（GitHub、本地路径），按内容哈希判断有无更新；`--apply` 并点名技能才执行，执行前先备份。ZIP 来源只提示重新 `install`。
+- 新命令 `uninstall <名>[@版本]`：注册表里有多个版本时必须写版本；任一 Agent 或当前项目仍订阅时拒绝，`--force` 才执行；删除前备份。
+- 新命令 `import`：把已有视图里的技能复制进注册表（原 `init --apply` 的吸入功能），原视图不动。
+- 新命令 `restore`：无参数列出全部备份（视图、MCP 投影、模型投影、卸载与更新前的技能备份），`restore <序号或 ID>` 先预览，`--apply` 恢复。
+- `doctor` 改为健康检查：配置、视图链接与副本、Agent 目录、投影文件是否被外部改动、依赖扫描；`--fix` 只重建悬空链接、刷新过期副本，先备份视图，不删除任何东西，不改配置与注册表。
+- `list` 以注册表为主，显示版本、来源、在哪些 Agent 生效与链接状态，支持 `--scene`、`--agent`、`--orphans`；`why` 显示来源、订阅、生效位置与依赖，找不到时说明原因，来源配置显示真实路径（I-008）。
+- 修复 I-001：`harness restore`、`sync --restore` 不再打印数组下标与数组。修复 I-003：同一 harness 连续投影后，`harness restore` 回到第一次投影前的配置；目标文件被删除后再投影，不会用过时的备份覆盖。
+- SDK：新增实验分组 `backups`；`registry` 分组新增 `install`、`update`、`uninstall`、`import`（`install`、`update` 为异步）；`doctor` 分组新增 `check()`、`fix()`。稳定分组不变。新增运行时依赖 `fflate`。
+
+**对使用的影响（BREAKING）**
+
+- `init` 只做首次引导（建配置、建 `general`、检测 Agent）；`init --apply`、`init --project` 不再吸入技能，只提示改用 `import`。
+- `store prune` 改名 `store orphans`（也可用 `list --orphans`），只列出孤立版本，不再提供删除；旧名保留为别名并多一行提示。删除技能只走 `uninstall`。
+- `list`、`why`、`doctor`、无参帮助的输出改变。需要原来三组（全局、项目、有效）的列表，用 `list --effective`，输出与原 `list` 相同。SDK 的 `doctor.run()` 结果不变。
+- 其余命令（`sync`、`use`、`add`、`remove`、`harness`、`mcp` 等）的参数、输出与退出码不变；桌面端 IPC 名称与返回结构不变。
+
+**升级时注意**
+
+- 视图、MCP 投影与模型投影的备份，每个目标只保留最近 20 份：升级后第一次产生新备份时，更旧的会被删除（`harness.lock` 引用的、本次命令用到的不删）。需要长期保留的旧备份，升级前另行复制。
+- `harness.lock` 增加可选字段 `mcp_digest`、`model_digest`，`schema` 仍为 `"1"`，旧版本读取不受影响。升级前写下的锁没有这两个字段，`doctor` 对投影报告“无法判断”，重新执行一次 `harness use` 即可检查。
+- 注册表根目录会出现 `.skills-sources.toml`、`.skills-sources.lock`（写入时短暂存在）、`.backups/` 与安装暂存目录；新版本跳过所有点开头的名字。已有的技能没有来源记录，`update` 不会跟踪它们；用 `install` 从来源再装一次（内容相同时只补写来源记录，不动版本目录）。
+- 脚本里调用 `init --apply` 吸入技能的，改为 `import --apply`。
+
+### 交付状态
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
+| 正式规格已同步 | 已完成 | 见上文“规格同步” |
 | PR | | |
 | 合并 | | |
 | 发布 | | |
 | 发布后验证 | | |
 
-本任务记下的范围外问题：（阶段 6 填写）
+本任务记下的范围外问题：I-001、I-003、I-008 已在本变更修复（I-001：任务 7.4；I-003：任务 2.7；I-008：任务 5.3），合并后关闭；I-009 未处理（建议由 `scene-model` 处理）；I-010、I-011 为本任务新记，待用户决定是否提交。

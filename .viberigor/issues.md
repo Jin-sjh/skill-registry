@@ -31,7 +31,7 @@
 
 ## I-003 harness 锁合并时，旧的备份路径被保留，可能恢复到过时的内容
 
-- 状态：待提交
+- 状态：纳入 registry-foundation（D9，用户 2026-12-11 选择方案 A），已在 C1 任务 2.7 修复（`0f98431`），待随变更交付关闭
 - 严重程度：中
 - 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 任务 0.2（补充 CLI 基线），提交 4c45224
 - 位置：`src/harness.ts:99-112`（`mergeLock` 中 `mcpFile`、`mcpBackup`、`modelFile`、`modelBackup` 使用 `prev?.x ?? patch.x`，优先保留旧值）

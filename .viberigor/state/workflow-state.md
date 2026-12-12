@@ -329,3 +329,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-29（registry-foundation 阶段 5 追加）：用户决定：预览只在 `--apply` 时清理暂存残留；内容相同的 install 补写来源记录；基线自动重放记为后续。已改规格（skill-lifecycle 两处要求与三个场景）、design D5，tasks 追加 9.1、9.2。9.1 完成（`e661964`，639 通过、2 跳过，基线无差异）。9.2 未开始：用量上限，中断于此。
 
 - `2026-12-12` S6-30（registry-foundation 阶段 5 追加）：完成 9.2，内容相同的 install 在索引里没有同一来源的记录时补写本次来源（`commitInstall` 返回 `recorded`，输出“来源记录改为本次来源”）。`npm test` 641 通过、2 跳过；基线无差异；走查通过。本机测试 IO 偏慢（无关测试文件也要 1 分钟），不影响结果。阶段 5 结束，停下等待确认。
+
+- `2026-12-12` S6-31（registry-foundation 阶段 6，交付）：用户确认阶段 5。规格同步：新建 `skill-lifecycle`（20 条）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8）四份正式规格，`sdk-client` 两条 MODIFIED 合并；同步前发现 `backup-restore` 关于 `harness.lock` 字段的措辞与实现（D9 补充）不符，增量与正式规格同改为与实现一致，行为不变。`verification.md` 的“交付”一节写入规格同步、变更说明（改了什么、BREAKING、升级注意）；issues.md 的 I-003 状态改为已修复待关闭。tasks.md 42 项全部完成。待用户决定：推送与开 PR（上一个变更用的是远程分支 `feature/agent-adapter-sdk`）；I-010、I-011 是否提交。
