@@ -51,9 +51,10 @@
 - **对外契约不随意改**：命令名、参数、输出文本、退出码，桌面端的 IPC 方法名与 `{ ok, data }` 结构，以及 `config.toml`、`.skills.lock`、`harness.lock`、`agents.toml`、`SKILL.md` 的字段名，都已被用户或其他 Agent 读取。改动前先在 architecture.md 的接口契约里核对。
 - **视图写入先备份**：非 dry-run 的视图重建前必须调用 `backupView`；`sync` 默认不 prune，只有 `--prune` 才删除受管技能条目。
 - **harness 投影只动自己管理的条目**：`.mcp.json` 只移除 `harness.lock` 记录的 `managed_mcp`，保留手写条目。读取损坏的 lock 时必须报错，不能当作“没有记录”。
+- **注册表写入走事务**：写入注册表的版本目录先放在点开头的暂存目录里，校验后改名换入，失败时回滚，不退回“复制加删除”。来源索引 `.skills-sources.toml` 只在写锁 `.skills-sources.lock` 内写入；读到损坏的索引必须报 `REGISTRY_INDEX_CORRUPT`，不能当作“没有记录”（ADR-0009）。
 - **Agent 差异只在适配描述里维护**：检测依据、路径、链接方式、MCP 与模型投影写在 `src/adapters/` 的适配描述里（ADR-0007），`harness.ts`、`materialize.ts` 与 `service/` 不写死任何 Agent 的路径。新增取值必须带证据等级，`secondary` 与 `unverified` 的取值不得驱动默认行为（测试校验）。
 - **入口只经 SDK 调用业务**：命令行（`src/cli/`）与桌面端（`src/electron/`）只经 SDK client 调用业务，不在入口里拼装流程（ADR-0006）。进程全局（`process.cwd()`、`homedir()`、`process.env`、`process.argv`）只在入口文件读取，其他文件只能作为可选参数的缺省值读取，由 `test/static-guards.test.ts` 强制。
-- **已知的现状，改动时注意**：CLI 业务错误只写标准错误，退出码仍为 0；`saveConfig` 与 `saveProjectConfig` 对部分字符串字段没有转义（范围外问题 I-002）；`forEach(log)` 会多打印下标（I-001）。这些是现状，修复要走单独的任务。
+- **已知的现状，改动时注意**：CLI 业务错误只写标准错误，退出码仍为 0；`saveConfig` 与 `saveProjectConfig` 对部分字符串字段没有转义（范围外问题 I-002）。这是现状，修复要走单独的任务。
 
 ## 工程流程与恢复入口
 
@@ -93,6 +94,7 @@
 | `src/electron/` 或 `public/` | `npm run app:dev` 启动桌面端后，手工走一遍相关路径 | 只能手工运行 |
 | `src/cli/`、`src/sdk/`、`src/service/`、`src/electron/` 的行为（任何改动） | `bash .viberigor/artifacts/project/context/baseline-cli/capture.sh <输出目录>` 与 `capture-agents.sh <输出目录>`，分别与 `baseline-cli/out/`、`baseline-cli/out-agents/` 用 `diff -r` 比对；`npm test` 中的 `api-characterization.test.ts` 与 `static-guards.test.ts` | 只能手工运行 |
 | `public/` 的版式、样式或模板 | 沙箱走查：用 `.viberigor/changes/archive/2026-12-09-desktop-ui-redesign/evidence/` 的 `walkthrough-ui.mjs` 在改动前后各跑一遍，用 `compare-walkthrough.mjs` 逐步比对；浅色与深色、880×600 下的截图与溢出检查；`check-ui.mjs` 量取对比度 | 只能手工运行 |
+| `src/registry/`、`src/backups/`、`src/service/lifecycle.ts`、`src/service/backups.ts` | `npm run build` 之后运行 `node .viberigor/changes/archive/2026-12-12-registry-foundation/evidence/walkthrough.mjs`（沙箱走查，同时监视真实 Agent 目录不变），退出码为 0 | 只能手工运行 |
 
 - 界面改动要有可重复的沙箱走查脚本作基准，不凭眼看。脚本在临时用户目录里启动 Electron，同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`，不触碰真实目录。
 - 模板里不写内联 `style="…"`：应用的 CSP 是 `style-src 'self'`，会拦截它，样式一律用 class。
@@ -100,6 +102,7 @@
 - 两个任务共用同一个文件（如 `public/ui.js`）时，先让对方提交，或在基准里记下该文件的 `git hash-object`，对方提交后核对哈希未变。
 - 基线脚本的 `HOME_DIR` 写死在脚本里（本机的临时目录）。换机器运行前要改成本机的临时目录，否则输出路径不一致。
 - 比对前先把备份时间戳归一化，脚本已经在采集时做了；比对的是 `out/` 里的归一化结果。
+- 在 Windows 上测“文件被占用”，用 PowerShell 的 `[System.IO.File]::Open(path,'Open','Read','Read')` 持有文件（只共享读）；Node 打开的文件不阻止删除与改名，测不到占用。先确认测试在修复前会失败。
 - 基线的运行环境没有 symlink 权限，视图全部为复制模式（见 baseline.md 的“环境差异”）。在有权限的环境里比对前，要先重新采集基线。
 
 - 说「做完」前报实际跑过的命令和结果；没跑或跑不了要说明原因。
