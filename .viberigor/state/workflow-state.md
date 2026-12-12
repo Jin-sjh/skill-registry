@@ -7,11 +7,11 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：registry-foundation 阶段 7 完成（S6-33），需求目录已归档。
-- 当前需求及其目录：无进行中的需求。registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
+- 当前阶段与步骤：scene-model 阶段 1 复核（S6-35），提案已按现状与用户的四项取舍修订，待用户确认。
+- 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
 - 本任务起点提交与最近一次提交：registry-foundation 任务起点 `81b3a6f`，合并提交 `854136b`；之后只有记录提交。
 - 阻塞与所需输入：(1) 无未推送提交（2026-12-12 用户同意，记录提交已推送到 `origin/main`，`d7e9551`）；(2) 范围外问题 I-002、I-009、I-010、I-011 待处理或暂缓。
-- 下一动作：由用户决定下一个变更（`scene-model` 或 `desktop-ui-v2`），回到阶段 1 复核提案。后续事项：未重新冻结的基线条目接入 `npm test` 自动重放；基线采集脚本把沙箱路径归一化成占位符。
+- 下一动作：用户确认 scene-model 提案后进入阶段 2（design.md，L4 须写迁移顺序、兼容窗口、停止条件与回退路径，并做独立工程评审）。后续事项：未重新冻结的基线条目接入 `npm test` 自动重放；基线采集脚本把沙箱路径归一化成占位符。
 - 最后更新时间：2026-12-12
 
 ## 安装结果
@@ -337,3 +337,5 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-12` S6-33（registry-foundation 阶段 7，沉淀与归档）：写 `knowledge.md`（ZIP 文件名编码、Windows 占用要用 PowerShell 以不共享删除方式模拟、成功后的清理不得改写结果、预览零写入与“命令开始时清理”的冲突、design 补充要同步回规格、提前确认开 PR 的渠道等预防项）；决策记录新增 ADR-0009（来源索引与安装事务）、ADR-0010（备份按位置扫描、每个目标保留 20 份、`harness.lock` 合并语义）；`architecture.md` 的技术栈、模块表、数据流、命令行与 SDK 契约、文件格式、测试策略与 ADR 列表按现状更新，`domain-model.md` 新增来源、来源记录、孤立版本、健康检查，更新备份、恢复、哈希；`.viberigor/README.md` 的问题清单说明改为不写死编号。`vr-spec-archive`：产物齐全，42 个任务全部完成，五份规格已同步，需求目录移到 `.viberigor/changes/archive/2026-12-12-registry-foundation/`；走查脚本按新位置修正仓库根目录的相对层级，归档后重跑通过。规则修订建议 4 条已提交用户审核，未写入（删去“已知的现状”里已修复的 I-001；架构约束补注册表写入与来源索引；验证表补注册表与备份的走查行；补 Windows 占用测试的做法）。段 6 的 registry-foundation 部分关闭。
 
 - `2026-12-12` S6-34：用户审核通过 4 条规则修订，写入 `rules/project.md`：“已知的现状”删去已修复的 I-001；架构约束新增“注册表写入走事务”（ADR-0009）；验证表新增注册表与备份改动的沙箱走查行；验证说明新增 Windows 占用测试用 PowerShell 持有文件。阻塞项 (0) 解除。
+
+- `2026-12-12` S6-35（scene-model 阶段 1 复核）：提案写于 agent-adapter-sdk 之前，对照现状重写。用户确认四项取舍：指令文件、知识库、环境变量拆为后续变更 `scene-facets`；只有 `use` 默认收窄，`sync`、`add`、`remove` 仍默认不 prune；取消“空订阅 = 全部技能”，迁移时展开为当时注册表的全部技能名；跨 Agent 迁移时同名场景内容相同则合并、不同则记为该 Agent 的覆盖。按现状修订：影响范围改为现有模块（`src/profiles.ts` 已不存在，入口在 `src/cli/`）；Modified Capabilities 由“无”改为 `skill-inventory`、`skill-lifecycle`、`backup-restore`、`health-check`、`sdk-client`、`agent-adapters`；新增能力 `scene-facets` 换为 `model-tiers`；纳入 I-009；补 Codex 的 TOML MCP 投影（agent-adapter-sdk 只声明）；验收改为 12 条（新增“sync/add/remove 不 prune”回归、已有命令在新模型下结论不变、基线与 IPC）。待用户确认修订后的提案，再进入阶段 2。
