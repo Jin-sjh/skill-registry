@@ -32,9 +32,11 @@ export interface HarnessLock {
   mcpFile?: string;
   mcpBackup?: string;
   managedMcp: string[]; // 上次由 harness 投影管理的 server 名
+  mcpDigest?: string; // 投影时写入的受管 MCP 条目的摘要（用于检出外部改动）
   modelFile?: string;
   modelBackup?: string;
   model?: string;
+  modelDigest?: string; // 投影时写入的模型字段的摘要
 }
 
 export interface Frontmatter {

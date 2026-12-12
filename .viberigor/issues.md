@@ -5,7 +5,7 @@
 
 ## I-001 恢复视图与配置时，CLI 多打印出数组下标和原始数组
 
-- 状态：待提交
+- 状态：纳入 registry-foundation，已在 C6 任务 7.4 修复（四处 `forEach(log)` 改为逐条输出），待随变更交付关闭
 - 严重程度：低
 - 发现于：2026-12-08，前置阶段 3（测试基线），阶段 3；提交 516dc6b
 - 位置：`src/index.ts:93`、`src/index.ts:196`、`src/index.ts:198`、`src/index.ts:611`、`src/index.ts:615`（均为 `.forEach(log)`）
@@ -31,7 +31,7 @@
 
 ## I-003 harness 锁合并时，旧的备份路径被保留，可能恢复到过时的内容
 
-- 状态：待提交
+- 状态：纳入 registry-foundation（D9，用户 2026-12-11 选择方案 A），已在 C1 任务 2.7 修复（`0f98431`），待随变更交付关闭
 - 严重程度：中
 - 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 任务 0.2（补充 CLI 基线），提交 4c45224
 - 位置：`src/harness.ts:99-112`（`mergeLock` 中 `mcpFile`、`mcpBackup`、`modelFile`、`modelBackup` 使用 `prev?.x ?? patch.x`，优先保留旧值）
@@ -40,7 +40,7 @@
 - 复现：见 `.viberigor/artifacts/project/context/baseline-cli/out/23-harness-use-no-backup.txt` 与 `24-harness-restore-no-backup.txt`（采集脚本的命令顺序：先删除 `.mcp.json` 与 `models.json`，再 `harness use dev`，再 `harness restore dev`）。
 - 影响：删除过目标文件后再投影并恢复，会用旧内容覆盖用户的当前配置。触发条件是“目标文件被删除且投影记录未清理”，不常见，但后果是覆盖配置。
 - 范围外的原因：修复会改变 `harness restore` 的输出与行为，属于 harness 投影的修复，不属于“行为不变”的重构。
-- 补充：无。
+- 补充：2026-12-11 纳入 registry-foundation。用户选择的修复语义（design.md D9 方案 A）：同一 harness 连续投影时保留最早的备份，目标文件不存在（没有备份）时清空备份路径，切换到另一个 harness 时重新开始；`harness`、`model` 等字段一律取本次投影的值。与上面“预期”的差别是保留最早的备份，以便恢复到投影前的原始配置。
 
 ## I-004 桌面端 preload 以 ESM 编译，沙箱中加载失败，界面的 IPC 调用全部不可用
 
@@ -91,7 +91,7 @@
 
 ## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
 
-- 状态：暂缓（2026-12-11 用户决定，下一个任务的阶段 6 再问）
+- 状态：纳入 registry-foundation（2026-12-11 用户确认：重做后的 `why` 显示来源配置的真实路径，随该变更关闭；已在该变更的 C4 实现，提交 `aa0d0c4`，待随变更交付关闭）
 - 严重程度：低
 - 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
 - 位置：`src/cli/render/registry.ts` 的 `renderWhy` 固定输出 `(未知)`（agent-adapter-sdk 起）；SDK 的 `scene.why` 与 `--json` 已带真实来源。改造前是 `src/index.ts` 的 `cmdWhy` 调用 `resolveContext` 时没有传来源配置
@@ -101,3 +101,43 @@
 - 影响：只影响输出的信息量，不影响数据。
 - 范围外的原因：agent-adapter-sdk 要求命令行输出逐字节不变；修复会改变基线，服务层已用 `withSource` 参数保留了这一差异，修复时只需在命令行入口改为默认值。
 - 补充：无。
+
+## I-009 `getSkill` 按字符串比较版本，`1.10.0` 被排在 `1.9.0` 之前
+
+- 状态：待处理（建议由 `scene-model` 在重写解析时处理）
+- 严重程度：中
+- 发现于：2026-12-11，registry-foundation 的阶段 2（方案）
+- 位置：`src/registry.ts` 的 `getSkill`，`sat.sort((a, b) => (a.version < b.version ? 1 : -1))`
+- 现象：同一技能有 `1.9.0` 与 `1.10.0` 两个版本、订阅范围为 `*` 时，解析选中 `1.9.0`。
+- 预期：按语义化版本比较，选中 `1.10.0`。
+- 复现：注册表放入 `demo/1.9.0` 与 `demo/1.10.0`，订阅 `demo`，运行 `skills list`。
+- 影响：`update` 新增的版本可能不被选为最高版本；不损坏数据。
+- 范围外的原因：registry-foundation 不改解析规则；修复会改变已有订阅的解析结果，应随场景模型的解析重写一并处理。
+- 补充：无。
+
+## I-010 依赖 `smol-toml` 有一个中等级别的安全公告（解析时间为二次方）
+
+- 状态：待提交
+- 严重程度：低
+- 发现于：2026-12-11，registry-foundation 阶段 5（`npm audit --omit=dev`）；提交 1e9fa22
+- 位置：`package.json` 的 `"smol-toml": "^1.3.0"`，当前安装版本不高于 1.8.0
+- 现象：`npm audit` 报 GHSA-r4xh-jqrq-34v2：`parse()` 每读一行键都重新扫描到文档末尾，构造的大文件会让解析耗时按二次方增长。
+- 预期：升级到公告给出的修复版本，`npm audit --omit=dev` 无告警。
+- 复现：`npm audit --omit=dev`。
+- 影响：本工具解析的 TOML 都是本机文件（配置、锁、来源索引、备份元数据），不解析下载的内容；需要有人在本机放一个特制的大文件才会变慢，不影响数据。
+- 范围外的原因：该依赖在 registry-foundation 之前就存在，升级依赖不属于本变更的任务。
+- 补充：无。
+
+## I-011 注册表根目录里有悬空链接时，读取注册表的命令都以 INTERNAL 失败
+
+- 状态：待提交
+- 严重程度：中
+- 发现于：2026-12-11，registry-foundation 阶段 5（代码审查）；提交 18116be
+- 位置：`src/registry.ts` 的 `listSkills`（`statSync(nameDir)`，改动前的 81b3a6f 里已经如此）；`src/service/health.ts` 的 `versionMismatches` 照搬了同样的写法
+- 现象：在注册表根目录放一个目标不存在的 junction（例如 `ghost`），`doctor`、`list`、`update` 的 `--json` 都输出 `ok:false`、`INTERNAL`、`ENOENT: no such file or directory, stat ...`，退出码 1。
+- 预期：读不了的条目跳过；`doctor` 把它作为一项警告报告，其余检查照常。
+- 复现：见上；探针脚本在阶段 5 用构建产物在临时目录运行。
+- 影响：用户手工往注册表里链入技能、之后删掉链接目标时，几乎所有命令都失败，`doctor` 也无法给出诊断。不影响数据。
+- 范围外的原因：根源是改动前就存在的 `listSkills`，影响所有命令；修改它会改变改动前的行为，应单独处理并一起修 `versionMismatches`。
+- 补充：无。
+

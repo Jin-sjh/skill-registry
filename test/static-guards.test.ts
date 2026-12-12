@@ -210,3 +210,24 @@ describe('静态守卫：C6 收尾', () => {
     expect(bad).toEqual([]);
   });
 });
+
+// ---- registry-foundation C4：孤立版本的查询是只读的 ----
+describe('静态守卫：孤立版本查询不含删除路径', () => {
+  const DESTRUCTIVE = /\b(rmSync|rmdirSync|unlinkSync|renameSync|rm|rmdir|unlink|rename)\s*\(/;
+  const entry = join(SRC, 'service', 'orphans.ts');
+
+  it('service/orphans.ts 及它 import 到的全部文件都不调用删除或改名函数', () => {
+    const files = [entry, ...closureOf(entry).keys()];
+    expect(files.length).toBeGreaterThan(3);
+    const bad = files.filter((f) => DESTRUCTIVE.test(stripComments(readFileSync(f, 'utf8')))).map(rel);
+    expect(bad).toEqual([]);
+  });
+
+  it('守卫本身有效：调用链里出现 rmSync 会报出', () => {
+    const lifecycle = join(SRC, 'service', 'lifecycle.ts');
+    expect(DESTRUCTIVE.test(stripComments(readFileSync(lifecycle, 'utf8')))).toBe(true);
+    const withImport = readFileSync(entry, 'utf8') + "\nimport './lifecycle.js';\n";
+    const files = [...closureOf(entry, { [rel(entry)]: withImport }).keys()];
+    expect(files.map(rel)).toContain('service/lifecycle.ts');
+  });
+});

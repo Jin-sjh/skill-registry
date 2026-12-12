@@ -7,6 +7,8 @@ export type SdkErrorCode =
   | 'CONFIG_PARSE' // 全局 config.toml 无法解析
   | 'PROJECT_CONFIG_PARSE' // 项目 .skills.toml 无法解析
   | 'LOCK_CORRUPT' // harness.lock 无法读取或解析
+  | 'REGISTRY_INDEX_CORRUPT' // 注册表的来源索引无法解析（registry-foundation）
+  | 'REGISTRY_INDEX_LOCKED' // 来源索引的写锁被占用，等待超时
   | 'PATH_UNSAFE' // 目标路径不安全（C5 的链接与复制使用）
   | 'INTERNAL'; // 其他未归类的异常
 

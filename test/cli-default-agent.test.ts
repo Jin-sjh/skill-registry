@@ -72,9 +72,9 @@ describe('命令行默认 Agent', () => {
 });
 
 describe('输出回归', () => {
-  it('别名与大小写原样显示在 list 的第一行（与改造前一致）', () => {
-    expect(cli(['--agent', 'claude', 'list'], { home, cwd }).out.split('\n')[0]).toBe('agent: claude  场景: general  模式: lenient');
-    expect(cli(['--agent', 'Codex', 'list'], { home, cwd }).out.split('\n')[0]).toBe('agent: Codex  场景: general  模式: lenient');
+  it('别名与大小写原样显示在 list --effective 的第一行（与改造前的 list 一致）', () => {
+    expect(cli(['--agent', 'claude', 'list', '--effective'], { home, cwd }).out.split('\n')[0]).toBe('agent: claude  场景: general  模式: lenient');
+    expect(cli(['--agent', 'Codex', 'list', '--effective'], { home, cwd }).out.split('\n')[0]).toBe('agent: Codex  场景: general  模式: lenient');
   });
 
   it('无参帮助：默认 Agent 的说明改为按检测选择', () => {

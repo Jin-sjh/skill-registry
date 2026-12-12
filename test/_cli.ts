@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { format } from 'node:util';
 import { vi } from 'vitest';
-import { runCli } from '../src/cli/entry.js';
+import { runCli, runCliAsync } from '../src/cli/entry.js';
 
 export interface CliRun {
   code: number;
@@ -25,6 +25,24 @@ export function cli(args: string[], opts: { home: string; cwd: string; env?: Rec
   const errSpy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void err.push(format(...a)));
   try {
     const code = runCli(args, { home: opts.home, cwd: opts.cwd, env: opts.env ?? {} });
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  } finally {
+    logSpy.mockRestore();
+    errSpy.mockRestore();
+  }
+}
+
+// 异步命令（install、update）。fetch / githubApi 用来把下载指向本机的测试服务。
+export async function cliAsync(
+  args: string[],
+  opts: { home: string; cwd: string; env?: Record<string, string | undefined>; fetch?: typeof fetch; githubApi?: string },
+): Promise<CliRun> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const logSpy = vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => void out.push(format(...a)));
+  const errSpy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void err.push(format(...a)));
+  try {
+    const code = await runCliAsync(args, { home: opts.home, cwd: opts.cwd, env: opts.env ?? {}, fetch: opts.fetch, githubApi: opts.githubApi });
     return { code, out: out.join('\n'), err: err.join('\n') };
   } finally {
     logSpy.mockRestore();

@@ -1,4 +1,3 @@
-已恢复 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json <- C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json.bak.<ts> 0 [
-  '已恢复 C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-home\\.workbuddy\\.mcp.json <- C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-home\\.workbuddy\\.mcp.json.bak.<ts>'
-]
+harness dev 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。
+如需清理，请手动处理: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json
 exit=0

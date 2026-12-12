@@ -18,15 +18,18 @@ export function ensureRegistry(registryDir: string): void {
   mkdirSync(registryDir, { recursive: true });
 }
 
-// 列出注册表中所有 (name, version) 技能
+// 列出注册表中所有 (name, version) 技能。
+// 点开头的名字（来源索引、.backups/、.tmp-install-*/ 等）属于注册表的管理数据，不是技能（registry-foundation 2.2）。
 export function listSkills(registryDir: string): SkillMeta[] {
   const reg = registryDir;
   if (!existsSync(reg)) return [];
   const out: SkillMeta[] = [];
   for (const name of readdirSync(reg)) {
+    if (name.startsWith('.')) continue;
     const nameDir = join(reg, name);
     if (!statSync(nameDir).isDirectory()) continue;
     for (const ver of readdirSync(nameDir)) {
+      if (ver.startsWith('.')) continue;
       const verDir = join(nameDir, ver);
       const skillMd = join(verDir, 'SKILL.md');
       if (!existsSync(skillMd)) continue;

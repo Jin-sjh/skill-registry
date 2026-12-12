@@ -2,6 +2,7 @@
 // 入口按自己的文字渲染。调用顺序与原 cmdHarnessUse / harnessUseApi 保持一致：
 // 保存配置 → 同步技能视图 → MCP 投影 → 模型投影。harness.lock 的读取仍在 projectMcp / projectModel 内部，
 // 因此损坏时的报错时机不变（D7）。
+import { pruneBackups } from '../backups/retention.js';
 import { join } from 'node:path';
 import { harnessRestore, projectMcp, projectModel } from '../harness.js';
 import type { ProjectResult } from '../harness.js';
@@ -108,6 +109,7 @@ export function useHarness(
       }),
     });
   }
+  if (!dryRun) pruneBackups(ctx);
   return { status: 'ok' };
 }
 

@@ -106,7 +106,7 @@ function subscriptionApi(action: 'add' | 'remove', name: string, project: boolea
 
 function initApi(apply: boolean, projectOnly: boolean, root?: string) {
   const r = projectOnly ? resolveRoot(root) : undefined;
-  const result = client(r).registry.init({ apply, projectOnly });
+  const result = client(r).registry.import({ apply, projectOnly });
   if (result.status === 'no-project-root') return { error: '当前目录未识别到项目根目录。' };
   const { source, plans, registry: reg } = result;
   const logs: string[] = [];

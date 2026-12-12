@@ -31,17 +31,34 @@ import type {
   HarnessEditResult,
   HarnessListResult,
 } from '../service/harness-admin.js';
+import { installSkills, uninstallSkill, updateSkills } from '../service/lifecycle.js';
+import type {
+  InstallOptions,
+  InstallResult,
+  UninstallOptions,
+  UninstallResult,
+  UpdateOptions,
+  UpdateResult,
+} from '../service/lifecycle.js';
 import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
 import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
 import {
   effectiveSkills,
-  findOrphans,
-  initRegistry,
+  bootstrap,
+  importRegistry,
   runDoctor,
   skillOverview,
   whySkill,
 } from '../service/registry.js';
-import type { EffectiveResult, InitResult, Orphan, SkillOverview, WhyHit } from '../service/registry.js';
+import type { BootstrapResult, EffectiveResult, ImportResult, SkillOverview, WhyHit } from '../service/registry.js';
+import { findOrphans } from '../service/orphans.js';
+import { listBackups, restoreBackup } from '../service/backups.js';
+import type { BackupListEntry, RestoreResult } from '../service/backups.js';
+import { checkHealth, fixHealth } from '../service/health.js';
+import type { HealthFixResult, HealthReport } from '../service/health.js';
+import { listInventory, whyInventory } from '../service/inventory.js';
+import type { InventoryOptions, InventoryResult, WhyResult } from '../service/inventory.js';
+import type { Orphan } from '../service/orphans.js';
 import { getSettings, setSettings, stateOverview } from '../service/settings.js';
 import type { Settings, StateOverview } from '../service/settings.js';
 import {
@@ -225,10 +242,24 @@ export interface Client {
     why(skill: string): WhyHit[];
   };
 
-  /** @experimental registry-foundation 变更会把 init 改为 import、store prune 改为 store orphans。 */
+  /** @experimental */
   registry: {
-    init(opts: { apply: boolean; projectOnly?: boolean }): InitResult;
+    /** 首次引导：全局配置不存在时创建，返回检测到的 Agent。不吸入技能。 */
+    init(): BootstrapResult;
+    /** 把当前 Agent 的全局视图（或项目视图）里的技能导入注册表。原 init 的行为。 */
+    import(opts: { apply: boolean; projectOnly?: boolean }): ImportResult;
+    /** 以注册表为主的清单：每个版本的来源、选中它的场景、在各个检测到的 Agent 视图里的状态。只读。 */
+    list(opts?: InventoryOptions): InventoryResult;
+    /** 一个技能的各版本与来源、订阅它的场景（全部共用注册表的 Agent 与当前项目）、各 Agent 视图里的状态、依赖关系。只读。 */
+    why(name: string): WhyResult;
+    /** 不被任何场景选中的版本（共用注册表的全部 Agent 与当前项目）。只读，从不删除。 */
     orphans(): Orphan[];
+    /** 从本地目录、ZIP 文件（须为绝对路径）、ZIP 地址或 GitHub 公开仓库安装。默认只预览，apply 才写入。异步：远程来源需要下载。 */
+    install(opts: InstallOptions): Promise<InstallResult>;
+    /** 卸载一个版本：检查全部共用注册表的 Agent 的订阅，备份后移出注册表。默认只预览。 */
+    uninstall(opts: UninstallOptions): UninstallResult;
+    /** 检查有来源记录的技能是否有更新；apply 时只更新点名的技能。异步：GitHub 来源需要下载。 */
+    update(opts: UpdateOptions): Promise<UpdateResult>;
   };
 
   /** @experimental harness 将并入场景。 */
@@ -251,9 +282,22 @@ export interface Client {
     remove(name: string): RemoveDefinitionResult;
   };
 
-  /** @experimental 将升级为健康检查。 */
+  /** @experimental 统一的备份列出与恢复：视图、MCP 与模型投影、技能卸载与更新。 */
+  backups: {
+    /** 全部备份，从新到旧，带当次序号与稳定 ID。只读。 */
+    list(): BackupListEntry[];
+    /** 按序号或 ID 恢复。默认只预览；apply 时先备份当前内容再恢复。 */
+    restore(ref: string, opts: { apply: boolean }): RestoreResult;
+  };
+
+  /** @experimental */
   doctor: {
+    /** 依赖扫描：正文里提到、却没有在 depends_on 声明的技能。桌面端的 doctor 接口用它，结构不变。 */
     run(): DoctorFinding[];
+    /** 健康检查：配置、注册表、视图、检出投影与依赖扫描。只读，不抛出解析错误。 */
+    check(): HealthReport;
+    /** 安全修复：先备份视图，再重建悬空链接、重新复制过期副本（仅限解析结果里且注册表版本存在的条目），最后复查。不删除，不改配置与注册表。 */
+    fix(): HealthFixResult;
   };
 }
 
@@ -337,8 +381,14 @@ export function clientFor(ctx: AgentContext): Client {
       why: (skill) => whySkill(ctx, skill),
     },
     registry: {
-      init: (o) => initRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
+      init: () => bootstrap(ctx),
+      import: (o) => importRegistry(ctx, { apply: o.apply, projectOnly: Boolean(o.projectOnly) }),
+      list: (o) => listInventory(ctx, o),
+      why: (name) => whyInventory(ctx, name),
       orphans: () => findOrphans(ctx),
+      install: (o) => installSkills(ctx, o),
+      uninstall: (o) => uninstallSkill(ctx, o),
+      update: (o) => updateSkills(ctx, o),
     },
     harness: {
       list: () => listHarnesses(ctx),
@@ -360,8 +410,14 @@ export function clientFor(ctx: AgentContext): Client {
       add: (def) => addDefinition(ctx, def),
       remove: (name) => removeDefinition(ctx, name),
     },
+    backups: {
+      list: () => listBackups(ctx),
+      restore: (ref, o) => restoreBackup(ctx, ref, { apply: o.apply }),
+    },
     doctor: {
       run: () => runDoctor(ctx),
+      check: () => checkHealth(ctx),
+      fix: () => fixHealth(ctx),
     },
   };
 }

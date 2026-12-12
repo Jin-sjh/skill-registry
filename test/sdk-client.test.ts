@@ -41,7 +41,7 @@ describe('createClient：分组与稳定性标注', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'sdk', 'client.ts'), 'utf8').replace(/\r\n/g, '\n');
     const marker = (group: string) => new RegExp(`/\\*\\*([^*]|\\*(?!/))*\\*/\\n  ${group}: \\{`).exec(src)?.[0] ?? '';
     for (const g of ['agent', 'sync', 'settings']) expect(marker(g), g).toContain('稳定');
-    for (const g of ['scene', 'registry', 'harness', 'mcp', 'doctor']) expect(marker(g), g).toContain('@experimental');
+    for (const g of ['scene', 'registry', 'harness', 'mcp', 'backups', 'doctor']) expect(marker(g), g).toContain('@experimental');
   });
 
   it('client 只暴露约定的分组', () => {
@@ -49,7 +49,7 @@ describe('createClient：分组与稳定性标注', () => {
     mkdirSync(home);
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(Object.keys(c).sort()).toEqual(
-      ['agent', 'context', 'doctor', 'harness', 'links', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
+      ['agent', 'backups', 'context', 'doctor', 'harness', 'links', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
     );
   });
 
@@ -59,7 +59,7 @@ describe('createClient：分组与稳定性标注', () => {
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(c.context.projectRoot).toBeUndefined();
     expect(c.scene.add('x', { project: true })).toEqual({ status: 'no-project-root' });
-    expect(c.registry.init({ apply: false, projectOnly: true })).toEqual({ status: 'no-project-root' });
+    expect(c.registry.import({ apply: false, projectOnly: true })).toEqual({ status: 'no-project-root' });
   });
 });
 
@@ -120,8 +120,8 @@ describe('每个 client 方法的返回结构', () => {
       out[key] = fn();
     };
 
-    call('registry.init.preview', () => c.registry.init({ apply: false }));
-    call('registry.init.apply', () => c.registry.init({ apply: true }));
+    call('registry.init.preview', () => c.registry.import({ apply: false }));
+    call('registry.init.apply', () => c.registry.import({ apply: true }));
     call('settings.set', () => c.settings.set({ link: 'copy' })); // 不依赖本机能否建 symlink
     call('settings.get', () => c.settings.get());
     call('scene.create', () => c.scene.create('work'));

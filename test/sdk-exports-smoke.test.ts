@@ -25,7 +25,7 @@ describe('package.json 的对外入口', () => {
     }
   });
 
-  it('client 类型上的稳定性标注：scene / registry / harness / mcp / doctor 为 @experimental，其余不是', () => {
+  it('client 类型上的稳定性标注：scene / registry / harness / mcp / backups / doctor 为 @experimental，其余不是', () => {
     const text = readFileSync(join(ROOT, 'src', 'sdk', 'client.ts'), 'utf8');
     const body = text.slice(text.indexOf('export interface Client'));
     const tagOf = (group: string): string => {
@@ -34,7 +34,7 @@ describe('package.json 的对外入口', () => {
       const before = body.slice(0, at);
       return before.slice(before.lastIndexOf('/**'));
     };
-    for (const g of ['scene', 'registry', 'harness', 'mcp', 'doctor']) expect(tagOf(g)).toContain('@experimental');
+    for (const g of ['scene', 'registry', 'harness', 'mcp', 'backups', 'doctor']) expect(tagOf(g)).toContain('@experimental');
     for (const g of ['agent', 'sync', 'links', 'settings']) expect(tagOf(g)).not.toContain('@experimental');
   });
 });

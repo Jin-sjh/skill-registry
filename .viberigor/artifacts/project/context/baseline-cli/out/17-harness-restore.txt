@@ -1,4 +1,2 @@
-已恢复 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json <- C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json.bak.<ts> 0 [
-  '已恢复 C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-home\\.workbuddy\\.mcp.json <- C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-home\\.workbuddy\\.mcp.json.bak.<ts>'
-]
+已恢复 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json <- C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json.bak.<ts>
 exit=0

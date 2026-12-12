@@ -1,0 +1,11 @@
+agent: claude-code  场景: general  模式: lenient
+全局技能 (3)：
+  demo-alpha@1.0.0
+  demo-beta@1.0.0
+  legacy-one@1.0.0
+项目技能 (0)：
+最终有效技能 (3)：
+  demo-alpha@1.0.0 [global]
+  demo-beta@1.0.0 [global]
+  legacy-one@1.0.0 [global]
+exit=0

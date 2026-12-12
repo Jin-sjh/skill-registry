@@ -4,8 +4,7 @@ import { err, log } from './io.js';
 
 export function renderSync(result: SyncRunResult): void {
   if (result.restore) {
-    // I-001：这里保留 forEach(log) 的原始形态（会多输出下标与数组），见 .viberigor/issues.md
-    result.actions.map((a) => a.message).forEach(log);
+    result.actions.forEach((a) => log(a.message));
     return;
   }
   if (result.missingProjectConfig) {

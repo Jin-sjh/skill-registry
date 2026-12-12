@@ -6,21 +6,35 @@
 //   （业务失败也在 data 里，以 status 区分，退出码 0）；未处理的异常为 { ok: false, error: { code, message } }，退出码 1。
 // - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
 
-import { resolveDefaultAgent } from '../agents/resolve.js';
+import { resolve } from 'node:path';
+import { explicitAgent, resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
 import { createClient, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
 import type { Client } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
+import { renderBackupList, renderRestore } from './render/backups.js';
+import { renderHealth, renderHealthFix } from './render/health.js';
+import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
-import { renderDoctor, renderInit, renderList, renderOrphans, renderWhy } from './render/registry.js';
+import {
+  renderBootstrap,
+  renderImport,
+  renderInitMoved,
+  renderInventory,
+  renderList,
+  renderOrphans,
+  renderWhy,
+} from './render/registry.js';
 import { renderSubscription, renderSync, renderUse } from './render/sync.js';
 
 export interface RunOptions {
   env?: Record<string, string | undefined>;
   home?: string;
   cwd?: string;
+  fetch?: typeof fetch; // 远程来源的下载，缺省用全局 fetch
+  githubApi?: string; // 测试用：GitHub 接口的地址
 }
 
 // 一条命令的执行结果：data 给 --json，render 给文字输出。
@@ -64,7 +78,10 @@ export function parseGlobal(rawArgs: string[]): { args: string[]; json: boolean 
 
 interface Session {
   agent: { name: string; source: AgentSource };
+  agentFlag?: string; // 命令行上写的 --agent（不含环境变量）；list 用它过滤
   client: () => Client; // 按需创建：帮助等命令不需要 client
+  cwd: string;
+  net: { fetch?: typeof fetch; githubApi?: string };
 }
 
 // --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
@@ -210,13 +227,66 @@ function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcom
   }
 }
 
-function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome {
+// install <来源> [--skill <名>]... [--all] [--apply]：--skill 的值不算来源。
+async function installCommand(s: Session, flags: string[]): Promise<Outcome> {
+  const skills: string[] = [];
+  let source: string | undefined;
+  for (let i = 0; i < flags.length; i++) {
+    if (flags[i] === '--skill') {
+      if (flags[i + 1] !== undefined) skills.push(flags[i + 1]);
+      i++;
+    } else if (!flags[i].startsWith('--')) source ??= flags[i];
+  }
+  if (!source) return usage('用法: skills install <来源> [--skill <名>]... [--all] [--apply]');
+  // 本地路径按当前目录解析（服务层不读 process.cwd()）；github: 与 http(s) 地址原样传入
+  const r = await s.client().registry.install({
+    ...s.net,
+    source: /^(github:|https?:\/\/)/i.test(source) ? source : resolve(s.cwd, source),
+    apply: flags.includes('--apply'),
+    skills,
+    all: flags.includes('--all'),
+  });
+  return { data: r, render: () => renderInstall(r) };
+}
+
+// 孤立版本：store orphans、list --orphans、store prune（旧名）共用。只读。
+function orphansOutcome(s: Session, renamed: boolean): Outcome {
+  const orphans = s.client().registry.orphans();
+  return {
+    data: renamed ? { orphans, renamedTo: 'store orphans' } : { orphans },
+    render: () => renderOrphans(orphans, renamed),
+  };
+}
+
+function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
   const name = firstPositional(flags);
   switch (command) {
     case 'init': {
+      // 只做首次引导；旧的 --apply / --project 仍被接受，但只提示改用 import
+      const moved = ['--project', '--apply'].filter((f) => flags.includes(f));
+      if (moved.length > 0) {
+        const use = ['import', ...moved].join(' ');
+        return { data: { status: 'moved', use }, render: () => renderInitMoved(use) };
+      }
+      const r = s.client().registry.init();
+      return { data: r, render: () => renderBootstrap(r) };
+    }
+    case 'import': {
       const apply = flags.includes('--apply');
-      const r = s.client().registry.init({ apply, projectOnly: flags.includes('--project') });
-      return { data: r, render: () => renderInit(r, apply) };
+      const r = s.client().registry.import({ apply, projectOnly: flags.includes('--project') });
+      return { data: r, render: () => renderImport(r, apply) };
+    }
+    case 'install':
+      return installCommand(s, flags);
+    case 'update':
+      return s
+        .client()
+        .registry.update({ ...s.net, name, apply: flags.includes('--apply') })
+        .then((r) => ({ data: r, render: () => renderUpdate(r) }));
+    case 'uninstall': {
+      if (!name) return usage('用法: skills uninstall <名>[@版本] [--force] [--apply]');
+      const r = s.client().registry.uninstall({ target: name, apply: flags.includes('--apply'), force: flags.includes('--force') });
+      return { data: r, render: () => renderUninstall(r) };
     }
     case 'use': {
       if (!name) return usage('用法: skills use <scene>');
@@ -241,23 +311,41 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
     case 'remove':
       return subscription(s, command, name, flags);
     case 'list': {
-      const r = s.client().scene.effective();
-      return { data: r, render: () => renderList(s.agent.name, r) };
+      if (flags.includes('--orphans')) return orphansOutcome(s, false);
+      if (flags.includes('--effective')) {
+        // 改动前 list 的输出：当前 Agent 的全局、项目、有效三组解析结果
+        const r = s.client().scene.effective();
+        return { data: r, render: () => renderList(s.agent.name, r) };
+      }
+      const scene = flags.includes('--scene') ? (flagVal(flags, '--scene') ?? '') : undefined;
+      const r = s.client().registry.list({ scene, agent: s.agentFlag });
+      return { data: r, render: () => renderInventory(r) };
     }
     case 'why': {
       if (!name) return usage('用法: skills why <name>');
-      const r = s.client().scene.why(name);
-      return { data: r, render: () => renderWhy(name, r) };
+      const r = s.client().registry.why(name);
+      return { data: r, render: () => renderWhy(r) };
+    }
+    case 'restore': {
+      if (!name) {
+        const list = s.client().backups.list();
+        return { data: { status: 'list', backups: list }, render: () => renderBackupList(list) };
+      }
+      const r = s.client().backups.restore(name, { apply: flags.includes('--apply') });
+      return { data: r, render: () => renderRestore(r) };
     }
     case 'doctor': {
-      const r = s.client().doctor.run();
-      return { data: r, render: () => renderDoctor(r) };
+      if (flags.includes('--fix')) {
+        const fixed = s.client().doctor.fix();
+        return { data: fixed, render: () => renderHealthFix(fixed) };
+      }
+      const r = s.client().doctor.check();
+      return { data: r, render: () => renderHealth(r) };
     }
     case 'store': {
-      if (flags[0] !== 'prune') return usage('用法: skills store prune [--dry-run]');
-      const dryRun = flags.includes('--dry-run');
-      const orphans = s.client().registry.orphans();
-      return { data: { orphans, dryRun }, render: () => renderOrphans(orphans, dryRun) };
+      // store prune 是旧名：输出相同并多一行改名提示；任何参数都不会删除
+      if (flags[0] !== 'orphans' && flags[0] !== 'prune') return usage('用法: skills store orphans');
+      return orphansOutcome(s, flags[0] === 'prune');
     }
     case 'harness':
       return harnessCommand(s, flags[0], flags.slice(1));
@@ -270,36 +358,60 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
   }
 }
 
-// 返回退出码。文字模式下的未处理异常照旧抛出（由 Node 打印堆栈并以 1 退出）。
-export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
+// 返回退出码；需要下载的命令（install、update）返回 Promise。文字模式下的未处理异常照旧抛出（由 Node 打印堆栈并以 1 退出）。
+export function run(rawArgs: string[], opts: RunOptions = {}): number | Promise<number> {
   const env = opts.env ?? process.env;
   const { args, json } = parseGlobal(rawArgs);
   const command = args[0] ?? '';
   const flags = args.slice(1);
-  try {
-    const resolved = resolveDefaultAgent({ argv: ['node', 'skills', ...rawArgs], env, home: opts.home });
-    let client: Client | undefined;
-    const session: Session = {
-      agent: { name: resolved.name, source: resolved.source },
-      client: () =>
-        (client ??= createClient({
-          agent: resolved.name,
-          projectRoot: findProjectRoot(opts.cwd ?? process.cwd()),
-          home: opts.home,
-          env: { ...env },
-        })),
-    };
-    const outcome = dispatch(session, command, flags, opts.home);
-    if (json) {
-      console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
-    } else {
-      outcome.render();
-    }
-    return 0;
-  } catch (e) {
+  const fail = (e: unknown): number => {
     if (!json) throw e;
     const error = toSdkError(e);
     console.log(JSON.stringify({ ok: false, error: { code: error.code, message: error.message } }, null, 2));
     return 1;
+  };
+  try {
+    const resolved = resolveDefaultAgent({ argv: ['node', 'skills', ...rawArgs], env, home: opts.home });
+    let client: Client | undefined;
+    const cwd = opts.cwd ?? process.cwd();
+    const session: Session = {
+      cwd,
+      net: { fetch: opts.fetch, githubApi: opts.githubApi },
+      agent: { name: resolved.name, source: resolved.source },
+      agentFlag: explicitAgent(['node', 'skills', ...rawArgs], {}),
+      client: () =>
+        (client ??= createClient({
+          agent: resolved.name,
+          projectRoot: findProjectRoot(cwd),
+          home: opts.home,
+          env: { ...env },
+        })),
+    };
+    const finish = (outcome: Outcome): number => {
+      if (json) {
+        console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
+      } else {
+        outcome.render();
+      }
+      return 0;
+    };
+    const outcome = dispatch(session, command, flags, opts.home);
+    return outcome instanceof Promise ? outcome.then(finish, fail) : finish(outcome);
+  } catch (e) {
+    return fail(e);
   }
+}
+
+// 同步命令用。install、update 需要下载，请用 runCliAsync。
+export function runCli(rawArgs: string[], opts: RunOptions = {}): number {
+  const r = run(rawArgs, opts);
+  if (typeof r !== 'number') {
+    r.catch(() => undefined);
+    throw new Error('该命令是异步的，请用 runCliAsync');
+  }
+  return r;
+}
+
+export async function runCliAsync(rawArgs: string[], opts: RunOptions = {}): Promise<number> {
+  return run(rawArgs, opts);
 }

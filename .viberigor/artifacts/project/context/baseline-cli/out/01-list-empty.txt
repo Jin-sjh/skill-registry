@@ -1,9 +1,7 @@
-agent: workbuddy  场景: general  模式: lenient
-全局技能 (2)：
-  demo-alpha@1.2.0
-  demo-beta@0.1.0
-项目技能 (0)：
-最终有效技能 (2)：
-  demo-alpha@1.2.0 [global]
-  demo-beta@0.1.0 [global]
+注册表: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry
+当前 Agent: workbuddy  激活场景: general  查看的 Agent: (未检测到)
+  demo-alpha@1.0.0  来源: 未知  场景: -  当前场景: 否  Agent: -
+  demo-alpha@1.2.0  来源: 未知  场景: general  当前场景: 是  Agent: -
+  demo-beta@0.1.0  来源: 未知  场景: general  当前场景: 是  Agent: -
+当前 Agent 的解析结果（全局、项目、有效）: skills list --effective
 exit=0

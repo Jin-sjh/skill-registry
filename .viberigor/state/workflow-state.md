@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 6（四个变更）。其中 agent-adapter-sdk 已完成并归档到 `.viberigor/changes/archive/2026-12-11-agent-adapter-sdk/`（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）。段 6 其余三个变更 `registry-foundation`、`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3（抽取共享服务层）已由用户决定关闭，归档到 `.viberigor/changes/archive/2026-12-11-extract-shared-service/`。
+- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2 已合并，合并提交 `308ccd3`）；当前推进 `registry-foundation`；`scene-model`、`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：agent-adapter-sdk 的阶段 1 至 7 全部完成（S6-1 至 S6-14）。
-- 当前需求及其目录：无进行中的需求。
-- 本任务起点提交与最近一次提交：agent-adapter-sdk 起点 `cb074fb`，代码最后提交 `78658e9`，规格同步 `555c7df`，归档提交见 S6-14。
-- 阻塞与所需输入：(1) `rules/project.md` 两条过时规则的修订待用户审核（见 S6-14）；(2) 本地 `main` 上的记录与归档提交未推送；(3) 范围外问题 I-001 至 I-008 的去向（I-008 已暂缓）。
-- 下一动作：由用户决定：(1) 审核项目规则修订；(2) 是否推送本地记录与归档提交；(3) 下一个任务（`registry-foundation` 为下一个依赖 agent-adapter-sdk 的变更）。
+- 当前阶段与步骤：registry-foundation 阶段 5 完成（含追加任务 9.1、9.2），待用户确认后进入阶段 6（S6-30）。
+- 当前需求及其目录：`.viberigor/changes/registry-foundation/`（L3；proposal、design v2、5 份增量规格、tasks.md 共 40 个任务，分 C0–C6 与集成检查）。
+- 本任务起点提交与最近一次提交：任务起点 `81b3a6f`；阶段 5 最后一个代码提交 `18116be`。
+- 阻塞与所需输入：(1) 用户确认阶段 5；(2) 本地 `main` 上阶段 2 以来的提交未推送；(3) 范围外问题 I-001 至 I-007、I-009 的去向（I-001、I-003、I-008 已纳入本变更）。
+- 下一动作：用户确认阶段 5 后进入阶段 6：规格同步、变更说明、提交；推送与 PR 需用户在当次会话里同意。基线自动重放已记为后续。
 - 最后更新时间：2026-12-11
 
 ## 安装结果
@@ -299,3 +299,35 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-11` S6-15：用户审核通过，`rules/project.md` 第 54、55 行按修订稿改为“Agent 差异只在适配描述里维护”与“入口只经 SDK 调用业务”；验证方式 `npx vitest run test/static-guards.test.ts` 9 项通过。阻塞项 (1) 解除。
 
 - `2026-12-11` S6-16：用户同意，`rules/project.md` 验证表中“入口行为”一行改为覆盖 `src/cli/`、`src/sdk/`、`src/service/`、`src/electron/`，验证命令加入 `capture-agents.sh` 比对与 `static-guards.test.ts`。
+
+- `2026-12-11` S6-17（registry-foundation 阶段 1 复核）：提案写于 agent-adapter-sdk 之前，对照现状修订：影响范围改为 `src/cli/`、`sdk/client.ts`、`service/`、`linking/backup.ts`、`electron/api.ts`；验收 8 写明 30 条与 21 个基线、BREAKING 命令的基线重新冻结。用户确认四项取舍：桌面端 IPC 名称与结构不变；`uninstall` 单版本可省略版本号；`restore` 先覆盖视图、MCP、模型与卸载备份，指令区块由 scene-model 接入；`update` 支持 GitHub 与本地路径。待用户确认修订后的提案，再进入阶段 2。
+
+- `2026-12-11` S6-18（registry-foundation 阶段 2，方案）：design.md v2 写成。独立工程评审（子代理，只提问题）17 条（必须解决 9、建议 5、存疑 3），关键几条核对代码属实后全部合并，处理对照见 design.md 末尾 Review Resolution。待用户确认：新增运行时依赖 fflate（D3）、I-003 的备份语义方案 A 或 B（D9）、harness.lock 增加可选摘要字段（D13）、新 why 是否一并解决 I-008（D11）。未提交。
+
+- `2026-12-11` S6-18 续：用户确认 design v2 的四项取舍：新增依赖 fflate（D3）；I-003 采用方案 A（D9）；harness.lock 增加可选字段 mcp_digest、model_digest（D13）；新 why 一并解决 I-008（D11）。proposal.md 同步修订（Modified Capabilities 改为 sdk-client、验收 8 的例外、依赖、harness.lock 可选字段、I-008）；issues.md 的 I-003 补充修复语义、I-008 状态改为纳入本变更。待用户确认整体方案后进入阶段 3。
+
+- `2026-12-11` S6-19（registry-foundation 阶段 3，规格与任务）：用户确认 design v2 后写增量规格：新能力 `skill-lifecycle`（20 条需求）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8），以及 `sdk-client` 的 MODIFIED（“公开表面分稳定与实验两级”加入 `backups` 分组；“现有命令行输出不变”列出本变更的例外）。tasks.md 40 个任务，按 C0–C6 分组加集成检查，每组以检查点核对收尾；格式与依赖顺序脚本核对通过。proposal.md 的“需保留的现有行为”补写哪些需求是对现状的补记；design.md 的第二个未决问题已定（每个技能版本一条来源记录），移入 D2；issues.md 新增 I-009（`getSkill` 按字符串比较版本）。待用户确认后进入阶段 4。
+
+- `2026-12-11` S6-20（registry-foundation 阶段 4，C0）：用户确认阶段 3，规格与任务提交为 `81b3a6f`（任务起点）。建立 verification.md。完成 1.1 旧输出特征测试与夹具（`9bd2102`）、1.2 I-001 与 I-003 现状复现（`663e574`；另确认切换 harness 后锁的 `harness` 与 `model` 不更新、锁里不写 `scene`）、1.3 新增 `fflate ~0.8.4` 并改规则第 44 行（`ee8a640`）、1.4 本地 HTTP 服务与 ZIP 夹具（`7fef623`）。`npm test` 355 通过、2 跳过；两组基线 `diff -r` 为空。停在 C0 检查点等待确认。
+
+- `2026-12-11` S6-21（registry-foundation 阶段 4，C1）：用户确认 C0。完成 2.1 树哈希（`0c2aa71`）、2.2 注册表扫描跳过点开头的名字（`b6142d8`）、2.3 来源索引与写锁（`b5fcd78`）、2.4 ZIP 安全解压（`6795741`）、2.5 本地来源取用（`3b966f2`）、2.6 安装事务（`f50e802`）、2.7 `mergeLock` 修复并重新冻结基线第 24 条（`0f98431`）、2.8 `harness.lock` 摘要字段（`2d0ebe1`）。`npm test` 452 通过、2 跳过；基线除第 24 条外逐字节一致。新模块尚未接入命令行。停在 C1 检查点等待确认。
+
+- `2026-12-11` S6-22（registry-foundation 阶段 4，C2）：用户确认 C1。完成 3.1 `install` 的本地与 ZIP 来源（`10e5784`）、3.2 `import` 与只做引导的 `init`（`916f8da`）、3.3 共用注册表的 Agent 汇总（`f360da6`）、3.4 `uninstall`（`28f7577`）。`npm test` 499 通过、2 跳过；基线重新冻结第 30 条，新增 3 个 `*-08-init.txt`，其余逐字节一致；桌面端特征测试未修改即通过。停在 C2 检查点等待确认。
+
+- `2026-12-11` S6-23（registry-foundation 阶段 4，C3）：用户确认 C2，并确认 `registry.install`、`registry.update` 改为异步。完成 4.1 GitHub 下载端点核实（`659bb56`，改用有文档的 zipball 接口）、4.2 远程来源解析与下载（`4e3b2d7`）、4.3 `install` 支持 GitHub 与 ZIP 地址（`3856c5d`）、4.4 与 4.5 `update` 的检查与执行（`70503eb`）。`npm test` 535 通过、2 跳过；基线重新冻结第 30 条，其余逐字节一致。没有访问真实的 GitHub。停在 C3 检查点等待确认。
+
+- `2026-12-11` S6-24（registry-foundation 阶段 4，C4）：用户确认 C3。完成 5.1 孤立版本只读（`b6fe770`，`store orphans`、`list --orphans`，`store prune` 为旧名）、5.2 以注册表为主的 `list` 与 `list --effective`（`afca140`）、5.3 重做 `why`（`aa0d0c4`，一并解决 I-008）。`npm test` 564 通过、2 跳过；重新冻结 10 个基线文件，其余逐字节一致；桌面端特征测试未修改即通过。停在 C4 检查点等待确认。
+
+- `2026-12-11` S6-25（registry-foundation 阶段 4，C5）：用户确认 C4。完成 6.1 与 6.2 健康检查 `doctor.check()` 和命令行 `doctor`（`2f1c73d`）、6.3 `doctor --fix`（`966fd74`）。`npm test` 591 通过、2 跳过；重新冻结第 09、30 条，其余逐字节一致；`real-links.windows` 未被跳过。“备份出现在 restore 列表中”留到 C6 核对。停在 C5 检查点等待确认。
+
+- `2026-12-11` S6-26（registry-foundation 阶段 4，C6）：用户确认 C5。完成 7.1 备份扫描与 ID（`c4fce98`）、7.2 统一的 `restore`（`e5c7384`，并补上 C5 遗留的“doctor --fix 的备份出现在 restore 列表中”）、7.3 每个目标保留 20 份（`c36a563`）、7.4 修复 I-001（`6a9a474`）、7.5 新命令的 `--json` 与 Windows 真实占用测试（`b28e04b`）、7.6 README 与帮助定稿（`601527f`）。`npm test` 625 通过、2 跳过；重新冻结 5 个基线文件，其余逐字节一致；两组 Windows 真实测试未被跳过。停在 C6 检查点等待确认。
+
+- `2026-12-11` S6-27（registry-foundation 阶段 4，第 8 组）：用户确认 C6。8.1 沙箱走查脚本 `evidence/walkthrough.mjs`（`66c45a7`）：构建产物在子进程里跑完 10 步、44 条断言，真实目录 22 处监视位置每步都未变。8.2 验收表 10 条逐条写明证据，均通过；`store`、`list --orphans` 的实现不引用删除函数；桌面端特征测试本变更未修改。阶段 4 的任务全部完成，停下等待确认后进入阶段 5。
+
+- `2026-12-11` S6-28（registry-foundation 阶段 5）：用户确认第 8 组。规格一致性：无 CRITICAL，修复 install 遇到损坏索引不抛错、备份 `dir` 的反斜杠与盘符跳出注册表（`1e9fa22`）。代码审查：无 Critical；修复 ZIP 无 UTF-8 标志的中文文件名被拒、Windows 上暂存清理抛错把成功报成失败、update 新版本目录被占用时误报（`18116be`）。`npm test` 636 通过、2 跳过；基线逐字节一致；走查通过；QA 29 条命令。范围外问题 I-010、I-011。三项未解决事项待用户决定。
+
+- `2026-12-11` S6-29（registry-foundation 阶段 5 追加）：用户决定：预览只在 `--apply` 时清理暂存残留；内容相同的 install 补写来源记录；基线自动重放记为后续。已改规格（skill-lifecycle 两处要求与三个场景）、design D5，tasks 追加 9.1、9.2。9.1 完成（`e661964`，639 通过、2 跳过，基线无差异）。9.2 未开始：用量上限，中断于此。
+
+- `2026-12-12` S6-30（registry-foundation 阶段 5 追加）：完成 9.2，内容相同的 install 在索引里没有同一来源的记录时补写本次来源（`commitInstall` 返回 `recorded`，输出“来源记录改为本次来源”）。`npm test` 641 通过、2 跳过；基线无差异；走查通过。本机测试 IO 偏慢（无关测试文件也要 1 分钟），不影响结果。阶段 5 结束，停下等待确认。
+
+- `2026-12-12` S6-31（registry-foundation 阶段 6，交付）：用户确认阶段 5。规格同步：新建 `skill-lifecycle`（20 条）、`skill-inventory`（9）、`health-check`（8）、`backup-restore`（8）四份正式规格，`sdk-client` 两条 MODIFIED 合并；同步前发现 `backup-restore` 关于 `harness.lock` 字段的措辞与实现（D9 补充）不符，增量与正式规格同改为与实现一致，行为不变。`verification.md` 的“交付”一节写入规格同步、变更说明（改了什么、BREAKING、升级注意）；issues.md 的 I-003 状态改为已修复待关闭。tasks.md 42 项全部完成。待用户决定：推送与开 PR（上一个变更用的是远程分支 `feature/agent-adapter-sdk`）；I-010、I-011 是否提交。

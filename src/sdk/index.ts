@@ -31,6 +31,38 @@ export { resolveDefaultAgent } from '../agents/resolve.js';
 export type { AgentSource, StartupResolution } from '../agents/resolve.js';
 export { findProjectRoot } from '../config.js';
 export type { Settings, StateOverview } from '../service/settings.js';
+export type { BootstrapResult, ImportResult } from '../service/registry.js';
+export type { Orphan } from '../service/orphans.js';
+export type { BackupListEntry, RestoreResult } from '../service/backups.js';
+export type { BackupEntry, BackupKind } from '../backups/scan.js';
+export type { HealthFixEntry, HealthFixResult, HealthItem, HealthLevel, HealthReport } from '../service/health.js';
+export type {
+  InventoryAgentState,
+  InventoryOptions,
+  InventoryResult,
+  InventoryRow,
+  WhyReason,
+  WhyResult,
+  WhySubscription,
+  WhyVersion,
+} from '../service/inventory.js';
+export type {
+  InstallOptions,
+  InstallProblem,
+  InstallResult,
+  InstallSkill,
+  InstallState,
+  NetOptions,
+  UninstallOptions,
+  UninstallResult,
+  UninstallSubscriber,
+  UninstallViewEntry,
+  UpdateApplied,
+  UpdateEntry,
+  UpdateOptions,
+  UpdateResult,
+  UpdateState,
+} from '../service/lifecycle.js';
 export type { LinksStatusResult } from '../service/links.js';
 export type { LinkState, LinkStatusEntry } from '../linking/status.js';
 export type { AgentDetection } from '../adapters/detect.js';

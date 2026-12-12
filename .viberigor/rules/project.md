@@ -41,7 +41,7 @@
 - 语言与模块：TypeScript 严格模式（`tsconfig.json` 的 `strict`），ESM（`package.json` 的 `"type": "module"`）。源码内相对导入写 `.js` 后缀，`src/` 下现有的导入均如此。
 - 产物：`dist/` 由 `npm run build` 生成，已在 `.gitignore` 中，不入库。`bin` 与 `main` 指向 `dist/`。
 - 发布内容：`package.json` 的 `files` 只含 `dist` 与 `README.md`。
-- 依赖：运行时依赖只有 `smol-toml`（`package.json`）。
+- 依赖：运行时依赖只有 `smol-toml` 与 `fflate`（`package.json`；`fflate` 用于解压 ZIP，锁定次版本 `~0.8.4`）。
 - 视图安全（`README.md` 第 9 节）：非 dry-run 的 `sync` 前必须备份对应视图；删除视图 symlink 不得删除 registry 内容；只把含 `SKILL.md` 的目录当作受管技能，非技能文件不 prune；lock 用临时文件写入后 rename。
 
 ## 架构约束
