@@ -74,7 +74,7 @@ export type InstallResult =
   | (InstallBase & { status: 'not-in-source'; missing: string[]; available: string[] })
   | (InstallBase & { status: 'conflict'; skills: InstallSkill[] })
   | (InstallBase & { status: 'preview'; skills: InstallSkill[] })
-  | (InstallBase & { status: 'ok'; skills: InstallSkill[]; installed: string[] })
+  | (InstallBase & { status: 'ok'; skills: InstallSkill[]; installed: string[]; recorded: string[] })
   | (InstallBase & { status: 'failed'; code: 'busy' | 'io'; message: string });
 
 const STATE: Record<InstallPlan['status'], InstallState> = {
@@ -224,7 +224,7 @@ function installWith(ctx: AgentContext, opts: InstallOptions, fetchInto: Fetcher
       now: now.toISOString(),
     });
     if (!committed.ok) return { ...base, status: 'failed', code: committed.code, message: committed.message };
-    return { ...base, status: 'ok', skills, installed: committed.installed };
+    return { ...base, status: 'ok', skills, installed: committed.installed, recorded: committed.recorded };
   } finally {
     cleanup();
   }

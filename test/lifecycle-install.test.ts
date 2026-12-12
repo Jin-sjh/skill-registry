@@ -362,3 +362,36 @@ describe('安装暂存残留只在 --apply 时清理', () => {
     expect(existsSync(dir)).toBe(false);
   });
 });
+
+// 任务 9.2：内容相同但来源记录缺失或不同时，install --apply 不换入，但把来源记录改为本次来源，之后 update 能跟踪。
+describe('内容相同、来源不同：补写来源记录', () => {
+  it('先 import 再从内容相同的本地目录 install：目录不变，记录改为本地来源，update 不再显示来源未记录', async () => {
+    const dir = localSkill('demo-src', 'demo', '1.0.0');
+    const view = join(home, '.claude', 'skills', 'demo');
+    mkdirSync(view, { recursive: true });
+    for (const f of ['SKILL.md', 'notes.md']) writeFileSync(join(view, f), readFileSync(join(dir, f)));
+    await run('import', '--apply');
+    expect(readSources(registry).find((r) => r.name === 'demo')?.kind).toBe('import');
+    const hash = hashSkillDir(join(registry, 'demo', '1.0.0'));
+
+    const r = await run('install', dir, '--apply');
+    expect(r.out).toContain('demo@1.0.0 已存在，跳过；来源记录改为本次来源');
+    expect(hashSkillDir(join(registry, 'demo', '1.0.0'))).toBe(hash);
+    expect(readSources(registry).filter((x) => x.name === 'demo')).toMatchObject([{ kind: 'local', location: dir, version: '1.0.0' }]);
+    const data = await runJson('install', dir, '--apply');
+    expect(data.data.recorded).toEqual([]); // 同一来源再装一次：不再改记录
+    const entry = (await runJson('update')).data.entries.find((e: { name: string }) => e.name === 'demo');
+    expect(entry.state).toBe('unchanged');
+  });
+
+  it('没有任何来源记录的同内容版本：补写记录；预览不写', async () => {
+    const dir = localSkill('demo-src', 'demo', '1.0.0');
+    await run('install', dir, '--apply');
+    writeFileSync(join(registry, '.skills-sources.toml'), 'schema = "1"\n');
+    const before = snapshot(registry);
+    await run('install', dir);
+    expect(snapshot(registry)).toEqual(before);
+    expect((await runJson('install', dir, '--apply')).data.recorded).toEqual(['demo@1.0.0']);
+    expect(readSources(registry)).toMatchObject([{ name: 'demo', kind: 'local', location: dir }]);
+  });
+});

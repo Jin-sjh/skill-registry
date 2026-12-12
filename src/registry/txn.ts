@@ -9,7 +9,7 @@ import { SdkError } from '../sdk/errors.js';
 import { listSkills } from '../registry.js';
 import { parseFrontmatter } from '../yaml.js';
 import { hashTree, walkTree } from './hash.js';
-import { updateSources } from './sources.js';
+import { readSources, updateSources } from './sources.js';
 import type { SourceRecord } from './sources.js';
 
 const STAGING_NAME = /^\.tmp-install-\d+-\d+$/;
@@ -147,7 +147,7 @@ export function planInstall(registryDir: string, candidates: Candidate[]): Insta
 }
 
 export type CommitResult =
-  | { ok: true; installed: string[] }
+  | { ok: true; installed: string[]; recorded: string[] } // recorded：内容相同、只补写或改写了来源记录的版本
   | { ok: false; code: 'busy' | 'io'; message: string; path?: string };
 
 export interface CommitOptions {
@@ -158,10 +158,22 @@ export interface CommitOptions {
 }
 
 // 把状态为 new 的计划换入注册表并写来源索引。失败时撤回本次换入的全部版本目录。暂存目录由调用方清理。
+// 状态为 exists-same 的不换入；索引里没有它、或记录的来源（类型、位置、ref、子路径）与本次不同时，把记录改为本次来源。
 export function commitInstall(registryDir: string, plans: InstallPlan[], opts: CommitOptions): CommitResult {
   const fs = opts.fs ?? realFs;
   const writeIndex = opts.writeIndex ?? updateSources;
   const todo = plans.filter((p) => p.status === 'new');
+  const same = plans.filter((p) => p.status === 'exists-same');
+  const sameSource = (r: SourceRecord, p: InstallPlan): boolean =>
+    r.name === p.candidate.name &&
+    r.version === p.candidate.version &&
+    r.kind === opts.source.kind &&
+    r.location === opts.source.location &&
+    r.ref === opts.source.ref &&
+    r.subpath === p.candidate.subpath;
+  // 索引损坏时这里抛 REGISTRY_INDEX_CORRUPT（换入之前，什么都没动）
+  const current = same.length > 0 ? readSources(registryDir) : [];
+  const relabel = same.filter((p) => !current.some((r) => sameSource(r, p)));
   const moved: InstallPlan[] = [];
   const createdNameDirs: string[] = [];
 
@@ -198,9 +210,10 @@ export function commitInstall(registryDir: string, plans: InstallPlan[], opts: C
   }
 
   try {
-    if (todo.length > 0) {
-      const keys = new Set(todo.map((p) => `${p.candidate.name}@${p.candidate.version}`));
-      const records: SourceRecord[] = todo.map((p) => {
+    const toRecord = [...todo, ...relabel];
+    if (toRecord.length > 0) {
+      const keys = new Set(toRecord.map((p) => `${p.candidate.name}@${p.candidate.version}`));
+      const records: SourceRecord[] = toRecord.map((p) => {
         const rec: SourceRecord = {
           name: p.candidate.name,
           version: p.candidate.version,
@@ -220,5 +233,9 @@ export function commitInstall(registryDir: string, plans: InstallPlan[], opts: C
     if (e instanceof SdkError) throw e; // 索引损坏、写锁超时等：与 update 一样作为异常交给入口（--json 为 ok:false）
     return { ok: false, code: 'io', message: e instanceof Error ? e.message : String(e) };
   }
-  return { ok: true, installed: todo.map((p) => `${p.candidate.name}@${p.candidate.version}`) };
+  return {
+    ok: true,
+    installed: todo.map((p) => `${p.candidate.name}@${p.candidate.version}`),
+    recorded: relabel.map((p) => `${p.candidate.name}@${p.candidate.version}`),
+  };
 }

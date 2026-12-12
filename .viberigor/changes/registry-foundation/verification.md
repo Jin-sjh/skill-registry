@@ -51,6 +51,7 @@
 | 8.1 | `npm run build`；`node .viberigor/changes/registry-foundation/evidence/walkthrough.mjs` | 退出码 0；10 步全部通过，44 条断言、0 失败；每步之后真实用户目录下 22 处监视位置（全部已知 Agent 的视图、专属与共享注册表、配置目录，以及 `~/.config/skills`）的存在性、修改时间与条目都未变；8 个投影文件只记录，结果都未变 | 每条命令都在子进程里用 `dist/index.js` 运行，USERPROFILE、HOME、APPDATA、LOCALAPPDATA 指向临时目录，CODEX_HOME、CLAUDE_CONFIG_DIR、CODEBUDDY_CONFIG_DIR、SKILLS_AGENT 已清除。GitHub 安装例外：`dist/index.js` 不接受接口地址，这一步在同样的沙箱环境里起子进程直接调用构建产物的 `run()`，传入 127.0.0.1 上本地服务的地址；服务只收到 `/repos/owner/repo/zipball` 一个请求。步骤：init（不吸入）、import 预览零写入与 `--apply`（原视图不变）、install 本地目录（预览与执行）、ZIP、GitHub、update（只检查、未确认不改文件）与 `update local-a --apply`（替换前进更新备份）、list 与 why、sync 后 uninstall（不加 `--force` 返回 `subscribed` 且注册表不变，加了之后卸载）、restore 列表、预览、`--apply`（技能再现）、doctor 发现悬空 junction、`--fix` 修复且注册表与配置逐字节不变。脚本开头自检监视方式能发现新增条目与新建目录。与任务的出入：投影文件没有断言，因为正在运行的 Claude Code 会写 `~/.claude.json` 等文件，断言会误报；走查没有运行 harness，没有任何步骤写投影文件 |
 | 8.2 | 对照 proposal.md 的 10 条验收逐条写出证据；`grep -nE "rmSync\|unlinkSync\|rmdirSync\|renameSync\|removeTree\|removeIfEmpty" src/service/orphans.ts src/cli/render/registry.ts`；`git log 81b3a6f..HEAD -- test/api-characterization.test.ts test/api-harness-characterization.test.ts` | 验收表 10 条都写明了证据，结论都是“通过”，第 9 条附注 `doctor --fix` 没有 `ok:false` 情形；`grep` 无匹配，`entry.ts` 里 `store orphans`、`store prune`、`list --orphans` 都只走 `orphansOutcome`；两个桌面端特征测试文件在本变更里没有提交 | 写表时有一处说法不对：第 10 条最初写成“全部测试经 `_cli` 覆盖四个环境变量”，核对后发现进程内测试是显式传入临时 `home` 与空 `env`，已改正 |
 | 9.1 | `npx vitest run test/lifecycle-install.test.ts test/lifecycle-update.test.ts test/registry-txn.test.ts`；`npm run build`；`npm test`；两组基线 `diff -r` | 新增 3 条：两条预览用例先失败（残留被删）、改后通过，`--apply` 用例改前改后都通过；全量 60 个文件 639 通过、2 跳过；基线无差异 | 用户 2026-12-11 决定“只在 `--apply` 时清理”。规格“写入注册表是原子的”改为带 `--apply` 的安装与更新才清理，并新增场景“预览不清理残留”；design D5 第 6 步同步 |
+| 9.2 | `npx vitest run test/lifecycle-install.test.ts test/lifecycle-update.test.ts test/registry-txn.test.ts test/cli-json.test.ts`；`npm run build`；`npm test`；两组基线 `diff -r`；走查 | 新增 2 条先失败（输出没有“来源记录改为本次来源”、`recorded` 为 undefined），改后通过；全量 60 个文件 641 通过、2 跳过；基线无差异；走查退出码 0 | 用户 2026-12-11 决定补写来源记录。`commitInstall` 对 `exists-same` 的计划：索引里没有“名字、版本、类型、位置、ref、子路径都相同”的记录时写入本次来源，返回 `recorded`；同一来源重复安装不写索引（原有用例“内容相同：已存在，跳过”的注册表快照仍不变）。`registry-txn` 两条用例的结果结构多了 `recorded`，其中“只换入状态为 new 的计划”按新规格改为断言 `same` 被补写、目录未换入。本机测试 IO 偏慢（与改动无关的测试文件单独跑也要 1 分钟、测试本身 1 秒），不影响结果 |
 
 ### C0 检查点（2026-12-11）
 
@@ -218,12 +219,12 @@
 
 ### WARNING
 
-1. sdk-client“基线命令输出逐字节一致”没有进入 `npm test`：`legacy-output` 只重放重新冻结过的条目，其余基线靠 `capture.sh`、`capture-agents.sh` 加 `diff -r`（项目流程指定的比对命令，每个检查点与本阶段都运行过）。**未解决**，见“未覆盖的范围”，待用户确认。
+1. sdk-client“基线命令输出逐字节一致”没有进入 `npm test`：`legacy-output` 只重放重新冻结过的条目，其余基线靠 `capture.sh`、`capture-agents.sh` 加 `diff -r`（项目流程指定的比对命令，每个检查点与本阶段都运行过）。用户 2026-12-11 决定记为后续，不在本变更做。
 2. `install --apply` 遇到损坏的来源索引时不抛 `REGISTRY_INDEX_CORRUPT`，而是 `status: failed`、退出码 0。**已修复**（`1e9fa22`）：`commitInstall` 回滚后重新抛出 `SdkError`；`lifecycle-install`“来源索引损坏”一条先失败后通过。
 
 ### SUGGESTION
 
-3. 预览也会清理注册表里一小时前的 `.tmp-install-*`，与 D1“预览零写入”冲突；但规格“写入注册表是原子的”明文要求“每次命令开始时 SHALL 清理”。属于规格内部的冲突，**未解决**，待用户决定改哪一边。
+3. 预览也会清理注册表里一小时前的 `.tmp-install-*`，与 D1“预览零写入”冲突；但规格“写入注册表是原子的”明文要求“每次命令开始时 SHALL 清理”。属于规格内部的冲突。用户 2026-12-11 决定只在 `--apply` 时清理：规格与 D5 已改，**已修复**（任务 9.1，`e661964`）。
 4. “中途失败回滚”在函数层验证（`registry-txn`），命令层没有“失败后无暂存残留”的断言。未处理：命令层不能注入失败。
 5. install 的“目录被占用”只用注入的 `FsOps` 模拟；理由见 7.5 行。未处理。
 6. “卸载后不留悬空链接”的“视图备份出现在 restore 列表中”没有直接断言。**已补**（`1e9fa22`，`lifecycle-uninstall`）。
@@ -240,14 +241,14 @@
 
 ### 结论
 
-没有 CRITICAL。WARNING 2 条：1 条已修复，1 条待用户确认；SUGGESTION 9 条：3 条已修复或补测试，2 条待用户决定或阶段 6 处理，其余记录不改。
+没有 CRITICAL。WARNING 2 条：1 条已修复，1 条按用户决定记为后续；SUGGESTION 9 条：4 条已修复或补测试，1 条在阶段 6 同步规格时处理，其余记录不改。
 
 ## 回归验证
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
 | 静态检查 | `npm run build`（`tsc` 严格模式）；`npx tsc --noEmit -p tsconfig.json` | 通过 | 无 | Lint 未配置（工程流程记录） |
-| 单元与集成 | `npm test` | 60 个文件，636 通过、2 跳过（`18116be` 之后）；阶段开始时 625 通过 | 无 | 2 条跳过为 `materialize` 的 symlink 用例（本机无 symlink 权限，测试基线已记录） |
+| 单元与集成 | `npm test` | 60 个文件，641 通过、2 跳过（任务 9.2 之后）；阶段开始时 625 通过 | 无 | 2 条跳过为 `materialize` 的 symlink 用例（本机无 symlink 权限，测试基线已记录） |
 | 兼容性回归 | `capture.sh`、`capture-agents.sh` 与冻结基线 `diff -r` | `out/` 30 个文件、`out-agents/` 24 个文件逐字节一致（每次修复后重跑） | 无 | 无 |
 | 端到端 | `node .viberigor/changes/registry-foundation/evidence/walkthrough.mjs` | 退出码 0，10 步、44 条断言通过，真实目录未变（修复后重跑） | 无 | 无 |
 | Windows 真实环境 | `real-links.windows`、`real-rename.windows` | 6 条与 5 条，本机未跳过，全部通过 | 无 | 无 |
@@ -264,7 +265,7 @@
 | I2 Windows 上 `finally` 里删除暂存目录抛 EPERM，会把已成功的安装或更新报成失败 | 代码审查 | 实测属实（以不共享删除方式打开文件时 `rmSync` 抛 EPERM，加重试也一样；Node 自己打开的文件不会挡住删除）。已修复 `18116be`：`removeStaging` 尽力而为；`real-rename.windows` 新增一条用 PowerShell 占住文件，先失败后通过。“改名遇到 EPERM 时短暂重试”属于 D5 的行为变化，未采纳 |
 | M3 备份目录已存在时回滚可能删掉另一份备份 | 代码审查 | 核实为不可达：来源索引按“名字@版本”只有一条记录，同一次 `update` 里两个来源组不会落到同一个版本目录。未改 |
 | M4 `update` 的新版本分支在目标目录已存在时什么都没装，却报告 `installed-new` | 代码审查 | 实测属实。已修复 `18116be`：内容相同视为无变化，不同则失败并给出目录；`lifecycle-update` 新增一条，先失败后通过 |
-| M5 内容相同的重复 install 不补写来源记录，之后 `update` 一直显示“来源未记录” | 代码审查 | 规格写明“内容相同则跳过”，改它是规格层面的变化。**未解决**，待用户决定 |
+| M5 内容相同的重复 install 不补写来源记录，之后 `update` 一直显示“来源未记录” | 代码审查 | 用户 2026-12-11 决定补写。规格“同名同版本已存在时不覆盖”与 D5 已改，**已修复**（任务 9.2）：内容相同仍不换入，索引里没有同一来源的记录时写入本次来源，输出说明“来源记录改为本次来源”；同一来源重复安装不改索引 |
 | M6 残留写锁的接管有竞态（两个进程同时判定锁过期） | 代码审查 | 前提是之前有进程崩溃、且两个写入者在同一时刻判定过期；改名后再删也有同样的窗口，彻底解决需要换锁机制。未改，记入未覆盖的范围 |
 | M7 拿不到写锁时 `sleepSync` 会阻塞 Electron 主进程，最多 5 秒 | 代码审查 | 只在有竞争时发生，桌面端只有 import 会写索引。未改，记入未覆盖的范围 |
 | M8a 本地 ZIP 用 `readFileSync` 读入，没有大小上限 | 代码审查 | 文件由用户自己指定，解压仍受条目数与总量上限约束。未改 |
@@ -298,10 +299,7 @@
 
 ## 未覆盖的范围
 
-- **待用户确认**：
-  - 30 条命令行基线与 21 个三 Agent 补充基线中，没有重新冻结过的条目不在 `npm test` 里重放，只由 `capture.sh`、`capture-agents.sh` 加 `diff -r` 保证（规格一致性 WARNING 1）。
-  - 预览命令也会清理一小时前的安装暂存残留：规格内部“预览零写入”与“每次命令开始时清理”冲突（SUGGESTION 3）。
-  - 内容相同的重复 install 不补写来源记录（审查 M5）。
+- **按用户决定记为后续**：30 条命令行基线与 21 个三 Agent 补充基线中，没有重新冻结过的条目不在 `npm test` 里重放，只由 `capture.sh`、`capture-agents.sh` 加 `diff -r` 保证（规格一致性 WARNING 1）。
 - 没有验证、也没有改的：
   - 残留写锁接管的竞态（M6）；拿不到写锁时阻塞 Electron 主进程最多 5 秒（M7）。
   - 本地 ZIP 没有读入大小上限（M8a）。

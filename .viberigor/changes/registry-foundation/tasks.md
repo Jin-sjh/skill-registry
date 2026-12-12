@@ -237,7 +237,7 @@
   - Steps: 先写失败测试：注册表下放一个两小时前的 `.tmp-install-*`，不带 `--apply` 运行 `install <来源>` 与 `update`，断言该目录仍在、注册表快照不变；再让 `installWith` 与 `updateSkills` 只在 `apply` 时调用 `cleanStaleStaging`；带 `--apply` 时仍清理
   - Verify: `npx vitest run test/lifecycle-install.test.ts test/lifecycle-update.test.ts test/registry-txn.test.ts`；`npm test`；两组基线 `diff -r`
   - Depends on: 8.2
-- [ ] 9.2 内容相同的 install 补写来源记录
+- [x] 9.2 内容相同的 install 补写来源记录
   - Files: `src/registry/txn.ts`、`src/service/lifecycle.ts`、`src/cli/render/lifecycle.ts`、`test/lifecycle-install.test.ts`
   - Steps: 先写失败测试：`import --apply` 导入 demo@1.0.0，再从内容相同的本地目录 `install --apply`，断言版本目录哈希不变、来源索引里 demo@1.0.0 改为本地来源、`update` 的结果不再是“来源未记录”、输出说明已记录来源；同一来源重复安装时来源索引逐字节不变。再让 `commitInstall` 对 `exists-same` 且记录缺失或来源不同的条目写入记录
   - Verify: `npx vitest run test/lifecycle-install.test.ts test/lifecycle-update.test.ts`；`npm test`；两组基线 `diff -r`

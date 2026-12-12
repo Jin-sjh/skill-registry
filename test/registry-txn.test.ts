@@ -196,7 +196,7 @@ describe('commitInstall：改名换入与回滚', () => {
     const { reg, staging, plans } = prepared();
     const hashes = plans.map((p) => p.candidate.hash);
     const r = commitInstall(reg, plans, { source: SOURCE, now: NOW });
-    expect(r).toEqual({ ok: true, installed: ['alpha@1.0.0', 'beta@0.2.0'] });
+    expect(r).toEqual({ ok: true, installed: ['alpha@1.0.0', 'beta@0.2.0'], recorded: [] });
     expect(listSkills(reg).map((s) => `${s.name}@${s.version}`).sort()).toEqual(['alpha@1.0.0', 'beta@0.2.0', 'old@1.0.0']);
     expect(readSources(reg)).toEqual([
       { name: 'alpha', version: '1.0.0', kind: 'local', location: '/src', subpath: 'alpha', hash: hashes[0], installedAt: NOW },
@@ -206,7 +206,7 @@ describe('commitInstall：改名换入与回滚', () => {
     rmSync(staging, { recursive: true, force: true });
   });
 
-  it('只换入状态为 new 的计划', () => {
+  it('只换入状态为 new 的计划；内容相同而没有来源记录的补写记录（任务 9.2）', () => {
     const reg = temp();
     skill(reg, 'same/1.0.0', 'same', '1.0.0');
     const staging = stage(reg, (d) => {
@@ -215,8 +215,9 @@ describe('commitInstall：改名换入与回滚', () => {
     });
     const plans = planInstall(reg, ['same', 'fresh'].map((d) => ok(inspectSkill(staging, d))));
     const r = commitInstall(reg, plans, { source: SOURCE, now: NOW });
-    expect(r).toEqual({ ok: true, installed: ['fresh@1.0.0'] });
-    expect(readSources(reg).map((s) => s.name)).toEqual(['fresh']);
+    expect(r).toEqual({ ok: true, installed: ['fresh@1.0.0'], recorded: ['same@1.0.0'] });
+    expect(readSources(reg).map((s) => s.name)).toEqual(['fresh', 'same']);
+    expect(existsSync(join(staging, 'same', 'SKILL.md'))).toBe(true); // 内容相同的不换入
   });
 
   it('重装同一版本时替换旧的来源记录，不重复', () => {

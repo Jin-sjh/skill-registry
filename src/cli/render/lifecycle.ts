@@ -76,7 +76,9 @@ export function renderInstall(result: InstallResult): void {
     case 'ok':
       head();
       for (const s of result.skills) {
-        log(s.state === 'new' ? `已入库 ${s.name}@${s.version}（${s.files} 个文件）` : `${s.name}@${s.version} 已存在，跳过`);
+        const key = `${s.name}@${s.version}`;
+        if (s.state === 'new') log(`已入库 ${key}（${s.files} 个文件）`);
+        else log(result.recorded.includes(key) ? `${key} 已存在，跳过；来源记录改为本次来源` : `${key} 已存在，跳过`);
       }
       scriptNotice(result.skills.filter((s) => s.state === 'new'));
       if (result.installed.length > 0) log('订阅到场景后才会出现在 Agent 的视图里: skills add <名>');
