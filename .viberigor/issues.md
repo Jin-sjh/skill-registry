@@ -5,7 +5,7 @@
 
 ## I-001 恢复视图与配置时，CLI 多打印出数组下标和原始数组
 
-- 状态：纳入 registry-foundation，已在 C6 任务 7.4 修复（四处 `forEach(log)` 改为逐条输出），待随变更交付关闭
+- 状态：已修复（registry-foundation 任务 7.4，随 PR #3 合并，合并提交 `854136b`），无需再提交到问题跟踪
 - 严重程度：低
 - 发现于：2026-12-08，前置阶段 3（测试基线），阶段 3；提交 516dc6b
 - 位置：`src/index.ts:93`、`src/index.ts:196`、`src/index.ts:198`、`src/index.ts:611`、`src/index.ts:615`（均为 `.forEach(log)`）
@@ -31,7 +31,7 @@
 
 ## I-003 harness 锁合并时，旧的备份路径被保留，可能恢复到过时的内容
 
-- 状态：纳入 registry-foundation（D9，用户 2026-12-11 选择方案 A），已在 C1 任务 2.7 修复（`0f98431`），待随变更交付关闭
+- 状态：已修复（registry-foundation 任务 2.7，提交 `0f98431`，方案 A，随 PR #3 合并，合并提交 `854136b`），无需再提交到问题跟踪
 - 严重程度：中
 - 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 任务 0.2（补充 CLI 基线），提交 4c45224
 - 位置：`src/harness.ts:99-112`（`mergeLock` 中 `mcpFile`、`mcpBackup`、`modelFile`、`modelBackup` 使用 `prev?.x ?? patch.x`，优先保留旧值）
@@ -91,7 +91,7 @@
 
 ## I-008 命令行 `why` 的“来源配置”总是显示 (未知)
 
-- 状态：纳入 registry-foundation（2026-12-11 用户确认：重做后的 `why` 显示来源配置的真实路径，随该变更关闭；已在该变更的 C4 实现，提交 `aa0d0c4`，待随变更交付关闭）
+- 状态：已修复（registry-foundation 任务 5.3，提交 `aa0d0c4`，随 PR #3 合并，合并提交 `854136b`），无需再提交到问题跟踪
 - 严重程度：低
 - 发现于：2026-12-10，agent-adapter-sdk 的 C3（服务层改接上下文）
 - 位置：`src/cli/render/registry.ts` 的 `renderWhy` 固定输出 `(未知)`（agent-adapter-sdk 起）；SDK 的 `scene.why` 与 `--json` 已带真实来源。改造前是 `src/index.ts` 的 `cmdWhy` 调用 `resolveContext` 时没有传来源配置
