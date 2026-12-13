@@ -28,6 +28,7 @@
 | 3.4 | `npx vitest run scenes-migrate-trigger` | 46 passed | 先对桩运行 44 条失败（另 2 条“不碰场景模型”的用例对空桩也成立，未见失败）。范围说明：本任务实现触发表与入口 `service/migration.ts` 的 `migrationGate`（读：内存视图加提示；改场景模型：先在内存结果上校验再迁移；不碰场景模型：不迁移；`SKILLS_NO_MIGRATE`；启动先做崩溃恢复），在服务层逐类验证。现有命令在 C3–C6 改用新模型时逐个接入：现在接入会让迁移后的旧写入命令因 schema 2 失败，违反“中间检查点保持全绿”，也与 C0 记录的“各基线条目在 C3、C4、C6 才改变”不符。入口没有放进 `service/context.ts`，因为它在只读命令的静态守卫范围内 |
 | 3.5 | `npx vitest run scenes-migrate-cli` | 8 passed | 先对桩运行 8 条全部失败。`migrate` 预览零写入、`--apply`、`--skip-agent`、`--rename`、阻塞时退出码 0 且原因写到标准错误；`--rollback` 预览零写入，`--apply` 后配置与投影记录逐字节复原、新建的配置删除、`workbench.toml` 改名保留、视图与投影文件不变；“迁移 → 新模型下改动 → 回退”路径。同时修正 `needsMigration`：已记入 `skipped_agents` 的 Agent 不再算“需要迁移”。帮助增加一行 `migrate`（基线第 30 条因此多一行，见 C2 检查点） |
 | C2 检查点 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；两份基线 `diff -r`；`walkthrough.mjs` | 首次 3 条失败，修正后一次全量出现 1 条偶发失败；最终 72 个文件 862 passed、2 skipped；`out-agents/` 无差异；`out/` 只有第 30 条（无参帮助）多一行 `migrate`；走查 10 步通过 | 首次失败：`render/migrate.ts` 直接引用服务层类型（静态守卫要求命令行只经 SDK 入口，改为从 `sdk/index.js` 引用）；`sdk-client` 固定了分组清单，按新增的 `migrate` 分组更新并注明。偶发失败：`registry-sources`“两个进程并发各写 15 条”在全量中失败一次，单独连跑 3 次与再跑全量均通过，未取得失败时的错误输出。推测与 3.3 的锁改动有关（等待者现在会打开锁文件读持有者，Windows 上持有者此时删除锁可能报 EPERM/EBUSY，持有者的写入随之失败）；释放锁改为带重试的删除后，`registry-sources` 与 `scenes-store` 连跑 5 轮均通过。原因未证实。基线 `out/30-help-noargs.txt` 未改，是否按新帮助重新冻结待用户决定 |
+| C2 基线重新冻结 | 用户确认后，用 C2 检查点采集的结果覆盖 `baseline-cli/out/30-help-noargs.txt`；`npx vitest run legacy-output` | 只多一行 `migrate`；37 passed | `legacy-output` 用的是 `test/` 下自己的旧基线副本，不受影响 |
 
 ### C0 观察
 
