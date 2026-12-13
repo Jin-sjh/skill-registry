@@ -2,6 +2,7 @@
 // 从 C3 起服务层只经 AgentContext 取路径，不 import 兼容层，不读 process.cwd()；
 // 项目根只来自 ctx.projectRoot（由入口显式给出）。
 import { existsSync } from 'node:fs';
+import { resolveSceneContext } from '../scenes/effective.js';
 import {
   activeGlobalEnabled,
   activeProjectEnabled,
@@ -20,6 +21,15 @@ import type { AgentContext } from '../sdk/context.js';
 import { SdkError } from '../sdk/errors.js';
 import { loadLegacyView, readAgentConfig } from '../scenes/agent-config.js';
 import type { ResolvedSkill, SkillMeta } from '../types.js';
+
+// Agent 配置已是新结构（schema 2）：按新模型的语义解析
+export function isSceneModelConfig(ctx: AgentContext): boolean {
+  try {
+    return readAgentConfig(ctx.paths.configFile).kind === 'v2';
+  } catch {
+    return false;
+  }
+}
 
 export function hasProjectConfig(root?: string): root is string {
   return Boolean(root && existsSync(projectConfigPath(root)));
@@ -69,11 +79,30 @@ export function lockEntries(skills: ResolvedSkill[], scene: string) {
 export function computeContext(
   ctx: AgentContext,
   cfg: SkillsConfig,
-  opts: { withSource?: boolean } = {},
+  // pin：按这个项目固定计算（use --scope project --dry-run 时尚未写入）；null 表示按未固定计算；缺省读 .skills.toml
+  opts: { withSource?: boolean; pin?: string | null } = {},
 ): ResolveContextResult {
   const root = ctx.projectRoot;
-  const projectCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
+  const diskCfg = root && hasProjectConfig(root) ? loadProjectConfig(root) : undefined;
+  const projectCfg =
+    opts.pin === undefined || !root ? diskCfg : { ...(diskCfg ?? { inherit_global: true, scenes: {} }), scene: opts.pin ?? undefined };
   const withSource = opts.withSource ?? true;
+  const sourceConfig = withSource ? { global: ctx.paths.configFile, project: root ? projectConfigPath(root) : undefined } : undefined;
+  if (isSceneModelConfig(ctx)) {
+    // scene-model（design D4）：空订阅表示什么都没有；项目固定场景时，项目视图 = 固定场景的技能 + 以固定场景为键的追加
+    const pinned = projectCfg?.scene;
+    return resolveSceneContext({
+      globalSkills: activeGlobalEnabled(cfg),
+      project: root && projectCfg
+        ? pinned
+          ? { pinnedSkills: cfg.scenes[pinned]?.global ?? [], additions: activeProjectEnabled(projectCfg, pinned) }
+          : { additions: activeProjectEnabled(projectCfg, cfg.active_scene) }
+        : undefined,
+      mode: cfg.mode,
+      registry: registrySkills(ctx, cfg),
+      sourceConfig,
+    });
+  }
   return resolveContext(
     activeGlobalEnabled(cfg),
     root && projectCfg ? activeProjectEnabled(projectCfg, cfg.active_scene) : [],

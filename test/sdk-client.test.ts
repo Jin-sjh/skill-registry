@@ -49,8 +49,8 @@ describe('createClient：分组与稳定性标注', () => {
     mkdirSync(home);
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(Object.keys(c).sort()).toEqual(
-      // scene-model 任务 3.5 新增 migrate 分组（@experimental）
-      ['agent', 'backups', 'context', 'doctor', 'harness', 'links', 'mcp', 'migrate', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
+      // scene-model 任务 3.5 新增 migrate 分组、任务 4.5 新增 projects 分组（均 @experimental）
+      ['agent', 'backups', 'context', 'doctor', 'harness', 'links', 'mcp', 'migrate', 'projects', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
     );
   });
 

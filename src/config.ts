@@ -33,6 +33,7 @@ export interface ProjectScene {
 export interface ProjectConfig {
   name?: string;
   inherit_global: boolean;
+  scene?: string; // 项目固定的场景（scene-model D6）；没有时跟随各 Agent 的当前场景
   scenes: Record<string, ProjectScene>;
 }
 
@@ -232,6 +233,7 @@ export function loadProjectConfig(projectRoot: string): ProjectConfig {
   return {
     name: parsed.name ? String(parsed.name) : undefined,
     inherit_global: parsed.inherit_global !== false,
+    ...(typeof parsed.scene === 'string' && parsed.scene ? { scene: parsed.scene } : {}),
     scenes,
   };
 }
@@ -241,7 +243,9 @@ export function saveProjectConfig(projectRoot: string, cfg: ProjectConfig): void
   const path = projectConfigPath(projectRoot);
   const lines: string[] = [];
   if (cfg.name) lines.push(`name = ${tomlString(cfg.name)}`);
-  lines.push(`inherit_global = ${cfg.inherit_global}`, '');
+  lines.push(`inherit_global = ${cfg.inherit_global}`);
+  if (cfg.scene) lines.push(`scene = ${tomlString(cfg.scene)}`);
+  lines.push('');
   for (const [name, scene] of Object.entries(cfg.scenes)) {
     lines.push(tomlHeader(['scenes', name]));
     lines.push(`project = ${tomlArray(scene.project)}`);

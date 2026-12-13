@@ -100,31 +100,33 @@
 
 ## 4. C3 场景命令与激活
 
-- [ ] 4.1 `scene` 命令族
+> 2026-12-13 用户确认的调整：自动迁移推迟到 C6 打开（任务 7.8）。C3–C5 期间，新模型的命令只在共享场景文件已存在（用户运行过 `skills migrate --apply`）时生效；不存在时，旧命令照旧走旧路径，新命令与新选项的写入返回 `migration-required` 并提示先迁移。共享文件已存在时，新检测到的 Agent 仍按增量自动纳入。原因：旧路径的 `harness`、`mcp add`、桌面端建场景要到 C4、C6 才能写新格式的配置，提前自动迁移会让它们失败。旧基线在 C6 之前保持不变；C0 记为“C3 改变”的基线条目随之改到 C6。
+
+- [x] 4.1 `scene` 命令族
   - Files: `src/service/scenes.ts`、`src/sdk/client.ts`、`src/cli/entry.ts`、`src/cli/render/scene.ts`、`test/scene-commands.test.ts`
   - Steps: 先写测试：`list`、`show`（预留面标“未实现”）、`add`、`add --from`（不复制覆盖）、`remove`（拒绝 `general`、当前场景、已登记项目固定的场景）、`rename`（改写覆盖、当前场景与已登记项目的键）、`set-model`（非法档位拒绝）、`add-mcp`、`remove-mcp`；名字规则；`--override` → 实现
   - Verify: `npm test -- scene-commands`
   - Depends on: 3.4
-- [ ] 4.2 多 Agent 的作用对象与结果结构
+- [x] 4.2 多 Agent 的作用对象与结果结构
   - Files: `src/service/workbench.ts`、`src/sdk/workbench.ts`（`createWorkbench`）、`test/workbench-targets.test.ts`
   - Steps: 先写测试：显式 `--agent` 或 `SKILLS_AGENT` 时单 Agent；否则全部检测到的 Agent（含未配置的）；一个 Agent 抛错不影响其余；结果按 Agent 分组、退出码规则；被 `--skip-agent` 排除的 Agent 跳过并提示 → 实现
   - Verify: `npm test -- workbench-targets`
   - Depends on: 3.4
-- [ ] 4.3 视图收窄只删锁中记录的条目
+- [x] 4.3 视图收窄只删锁中记录的条目
   - Files: `src/materialize.ts`、`test/materialize.test.ts`
   - Steps: 先写测试：新选项“按锁收窄”时只移除 `.skills.lock` 记录过且不在解析结果里的条目，手放目录保留；原有 `prune` 行为不变（`sync --prune` 回归） → 实现
   - Verify: `npm test -- materialize materialize-text-branches`
-- [ ] 4.4 `use` 与 `sync` 改用新模型
+- [x] 4.4 `use` 与 `sync` 改用新模型
   - Files: `src/service/subscriptions.ts`、`src/service/sync.ts`、`src/cli/entry.ts`、`src/cli/render/`、`test/scene-use.test.ts`
   - Steps: 先写测试：场景不存在报错且零写入；默认按锁收窄并先备份、`--keep`；`--dry-run`；`sync` 默认不 prune、不投影；未固定已登记项目的提示 → 实现（MCP 与模型投影在 C4 接入，本任务只调用现有 JSON 投影的封装）
   - Verify: `npm test -- scene-use materialize`
   - Depends on: 4.2, 4.3
-- [ ] 4.5 范围、项目固定与项目登记表
+- [x] 4.5 范围、项目固定与项目登记表
   - Files: `src/service/subscriptions.ts`、`src/service/projects.ts`、`src/config.ts`（`.skills.toml` 的 `scene`）、`src/sdk/client.ts`（`projects` 分组）、`test/scene-scope.test.ts`
   - Steps: 先写测试：`--scope project` 写 `scene` 并登记、创建 `.skills.toml`；不在项目中报业务失败；固定后全局切换不改项目视图；`--unpin`；登记表列出、添加、移除、失效路径标出 → 实现
   - Verify: `npm test -- scene-scope`
   - Depends on: 4.4
-- [ ] 4.6 `add`、`remove` 校验与覆盖提示
+- [x] 4.6 `add`、`remove` 校验与覆盖提示
   - Files: `src/service/subscriptions.ts`、`src/cli/render/`、`test/scene-add-remove.test.ts`
   - Steps: 先写测试：技能不存在、范围无匹配、场景不存在时报错且配置逐字节不变（含未迁移状态下的失败路径）；多 Agent 当前场景不同时要求 `--scene`；有覆盖的 Agent 被标出；`remove` 未订阅提示；`sync`、`add`、`remove` 不带 `--prune` 时视图无删除 → 实现
   - Verify: `npm test -- scene-add-remove`
@@ -212,6 +214,11 @@
   - Steps: 在旧命令序列中加入 `scene add work`，`mcp remove` 前先移除引用；运行并冻结；与旧基线逐条对照，每条差异对应到 Regression Scope 的 BREAKING 项并写进 verification.md；`legacy-output` 中被改变的条目改为断言新输出并注明原因；`capture-agents.sh` 同样比对
   - Verify: `bash capture-v2.sh <临时目录>` 与 `out-v2/` 的 `diff -r` 为空；verification.md 的差异表覆盖全部不同条目
   - Depends on: 7.1, 7.2, 7.3, 7.4, 7.5
+- [ ] 7.8 打开自动迁移
+  - Files: `src/service/migration.ts`、`src/cli/entry.ts`、`test/scenes-migrate-trigger.test.ts`、`test/legacy-output.test.ts`
+  - Steps: 先写测试：没有共享场景文件时，改场景模型的命令按触发表先在内存校验再迁移；读命令输出“尚未迁移”提示；旧命令不再走旧路径 → 去掉 C3 起的“只在已迁移时生效”的分支
+  - Verify: `npm test -- scenes-migrate-trigger legacy-output`
+  - Depends on: 7.3, 7.4, 5.2
 - [ ] 7.7 文档
   - Files: `README.md`（第 6 至 15 节改写，含迁移、回退、降级步骤与“桌面端与命令行需同时升级”）、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（工作台、配置面、范围、覆盖、投影键；harness 改为“已并入场景”）、`decisions/ADR-0011-shared-scene-store-and-migration.md`、`decisions/ADR-0012-projection-record-per-target.md`、ADR-0003 标为被取代
   - Steps: 按 design.md 写；README 的命令示例在沙箱里实际运行核对

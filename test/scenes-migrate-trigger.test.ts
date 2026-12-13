@@ -119,11 +119,25 @@ describe('入口', () => {
 
   it('改场景模型：校验通过后迁移，返回迁移报告', () => {
     const { home, ctx } = setup('multi-diff');
-    const g = migrationGate(ctx, 'use', {}, () => {});
+    const g = migrationGate(ctx, 'use', { autoMigrate: true }, () => {});
     expect(g.migration?.workbench.migratedFrom).toEqual(['workbuddy', 'claude-code', 'codex']);
     expect(readAgentConfig(ctx.paths.configFile).kind).toBe('v2');
     expect(existsSync(workbenchPath(home))).toBe(true);
     expect(migrationGate(ctx, 'use', {}, () => {}).migration).toBeUndefined(); // 已迁移
+  });
+
+  it('C3–C5：没有共享场景文件时，校验后返回 migration-required，不写文件；已有共享文件时增量纳入新 Agent', () => {
+    const { home, ctx } = setup('basic');
+    const before = tree(home);
+    let validated = false;
+    expect(migrationGate(ctx, 'add', {}, () => void (validated = true))).toMatchObject({ status: 'migration-required' });
+    expect(validated).toBe(true);
+    expect(tree(home)).toEqual(before);
+    migrationGate(ctx, 'add', { autoMigrate: true }, () => {});
+    mkdirSync(join(home, '.codex'), { recursive: true });
+    const g = migrationGate(ctx, 'add', {}, () => {});
+    expect(g.migration?.agents.map((a) => a.agent)).toEqual(['codex']);
+    expect(Object.keys(g.model!.agents).sort()).toEqual(['codex', 'workbuddy']);
   });
 
   it('不碰场景模型：不迁移', () => {
@@ -148,7 +162,7 @@ describe('入口', () => {
     mkdirSync(dirname(codex), { recursive: true });
     writeFileSync(codex, 'mode = \n');
     const before = tree(home);
-    expect(() => migrationGate(ctx, 'add', {}, () => {})).toThrow(expect.objectContaining({ code: 'MIGRATION_BLOCKED' }));
+    expect(() => migrationGate(ctx, 'add', { autoMigrate: true }, () => {})).toThrow(expect.objectContaining({ code: 'MIGRATION_BLOCKED' }));
     const g = migrationGate(ctx, 'list');
     expect(g.notice).toContain(codex);
     expect(g.config.scenes.general.global).toEqual([]);

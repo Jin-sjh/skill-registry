@@ -56,6 +56,10 @@ import { listBackups, restoreBackup } from '../service/backups.js';
 import type { BackupListEntry, RestoreResult } from '../service/backups.js';
 import { checkHealth, fixHealth } from '../service/health.js';
 import { migrateRollback, migrateRun } from '../service/migrate.js';
+import { listProjects, registerProject, unregisterProject } from '../service/projects.js';
+import type { ProjectEditResult, ProjectListResult } from '../service/projects.js';
+import { sceneAdd, sceneAddMcp, sceneList, sceneRemove, sceneRemoveMcp, sceneRename, sceneSetModel, sceneShow } from '../service/scenes.js';
+import type { SceneListResult, SceneShowResult } from '../service/scenes.js';
 import type { MigrateOptions, MigrateResult, RollbackResult } from '../service/migrate.js';
 import type { HealthFixResult, HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
@@ -148,7 +152,7 @@ export interface SyncRunResult extends SyncResult {
   actions: Action[]; // logs 的结构化形式（同序；带 label 的条目对应两参数形式）
 }
 
-function withActions(r: SyncResult): SyncRunResult {
+export function withActions(r: SyncResult): SyncRunResult {
   const actions = r.restore
     ? toActions(r.restore.lines)
     : r.logs.map((e) => (Array.isArray(e) ? labeledAction(e[0], e[1]) : toActions([e])[0]));
@@ -167,7 +171,7 @@ export type ClientHarnessStep =
 
 export type HarnessUseResult = { status: 'missing' } | { status: 'ok'; steps: ClientHarnessStep[] };
 
-function projection(r: ProjectResult): ProjectionResult {
+export function projection(r: ProjectResult): ProjectionResult {
   return { ...r, actions: toActions(r.actions) };
 }
 
@@ -242,6 +246,16 @@ export interface Client {
     effective(): EffectiveResult;
     overview(): SkillOverview;
     why(skill: string): WhyHit[];
+    // ---- scene-model 场景管理（共享场景）。上面的 list/create/delete/add/remove 在桌面端适配（任务 7.4）前保持旧含义。----
+    listScenes(): SceneListResult;
+    show(name: string): SceneShowResult;
+    addScene(name: string, opts?: { from?: string }): ReturnType<typeof sceneAdd>;
+    removeScene(name: string): ReturnType<typeof sceneRemove>;
+    rename(from: string, to: string): ReturnType<typeof sceneRename>;
+    /** override：只改本 Agent 的覆盖。 */
+    setModel(name: string, opts: { tier: string; override?: boolean }): ReturnType<typeof sceneSetModel>;
+    addMcp(name: string, mcp: string, opts?: { override?: boolean }): ReturnType<typeof sceneAddMcp>;
+    removeMcp(name: string, mcp: string, opts?: { override?: boolean }): ReturnType<typeof sceneRemoveMcp>;
   };
 
   /** @experimental */
@@ -306,6 +320,13 @@ export interface Client {
   migrate: {
     run(opts?: MigrateOptions): MigrateResult;
     rollback(opts?: { apply?: boolean }): RollbackResult;
+  };
+
+  /** @experimental scene-model：项目登记表（只记路径；路径不存在的条目标出，不自动删除）。 */
+  projects: {
+    list(): ProjectListResult;
+    add(path: string): ProjectEditResult;
+    remove(path: string): ProjectEditResult;
   };
 }
 
@@ -387,6 +408,14 @@ export function clientFor(ctx: AgentContext): Client {
       effective: () => effectiveSkills(ctx),
       overview: () => skillOverview(ctx),
       why: (skill) => whySkill(ctx, skill),
+      listScenes: () => sceneList(ctx),
+      show: (name) => sceneShow(ctx, name),
+      addScene: (name, o = {}) => sceneAdd(ctx, name, o),
+      removeScene: (name) => sceneRemove(ctx, name),
+      rename: (from, to) => sceneRename(ctx, from, to),
+      setModel: (name, o) => sceneSetModel(ctx, name, o),
+      addMcp: (name, mcp, o = {}) => sceneAddMcp(ctx, name, mcp, o),
+      removeMcp: (name, mcp, o = {}) => sceneRemoveMcp(ctx, name, mcp, o),
     },
     registry: {
       init: () => bootstrap(ctx),
@@ -430,6 +459,11 @@ export function clientFor(ctx: AgentContext): Client {
     migrate: {
       run: (o = {}) => migrateRun(ctx, o),
       rollback: (o = {}) => migrateRollback(ctx, o),
+    },
+    projects: {
+      list: () => listProjects(ctx),
+      add: (path) => registerProject(ctx, path),
+      remove: (path) => unregisterProject(ctx, path),
     },
   };
 }

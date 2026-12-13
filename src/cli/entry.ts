@@ -6,16 +6,18 @@
 //   （业务失败也在 data 里，以 status 区分，退出码 0）；未处理的异常为 { ok: false, error: { code, message } }，退出码 1。
 // - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
 
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { explicitAgent, resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
-import { createClient, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
-import type { Client } from '../sdk/index.js';
+import { createClient, createWorkbench, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
+import type { Client, Workbench } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
 import { renderBackupList, renderRestore } from './render/backups.js';
 import { renderMigrate, renderRollback } from './render/migrate.js';
+import { renderSceneList, renderSceneShow, renderSceneWrite } from './render/scene.js';
 import { renderHealth, renderHealthFix } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
@@ -28,7 +30,7 @@ import {
   renderOrphans,
   renderWhy,
 } from './render/registry.js';
-import { renderSubscription, renderSync, renderUse } from './render/sync.js';
+import { renderSceneEdit, renderSceneSync, renderSceneUse, renderSubscription, renderSync, renderUse } from './render/sync.js';
 
 export interface RunOptions {
   env?: Record<string, string | undefined>;
@@ -81,11 +83,19 @@ interface Session {
   agent: { name: string; source: AgentSource };
   agentFlag?: string; // 命令行上写的 --agent（不含环境变量）；list 用它过滤
   client: () => Client; // 按需创建：帮助等命令不需要 client
+  workbench: () => Workbench; // scene-model 多 Agent 入口
+  explicit: boolean; // 显式指定了 Agent（--agent 或 SKILLS_AGENT）
   cwd: string;
   net: { fetch?: typeof fetch; githubApi?: string };
 }
 
 // --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
+const USE_NEW_FLAGS = ['--keep', '--dry-run', '--scope', '--unpin'];
+const USE_USAGE = [
+  '用法: skills use <scene> [--scope global|project] [--keep] [--dry-run]',
+  '       skills use --scope project --unpin',
+];
+
 function sceneArg(flags: string[], c: Client): string {
   const i = flags.indexOf('--scene');
   return i >= 0 ? String(flags[i + 1]) : c.scene.list().active;
@@ -93,7 +103,18 @@ function sceneArg(flags: string[], c: Client): string {
 
 function subscription(s: Session, action: 'add' | 'remove', name: string | undefined, flags: string[]): Outcome {
   if (!name) {
-    return usage(`用法: skills ${action} <name> [--project] [--scene <scene>]`);
+    return usage(`用法: skills ${action} <name> [--project] [--scene <scene>] [--override]`);
+  }
+  // scene-model：已迁移或带 --override 时走新模型（C3–C5）；否则旧路径不变
+  const w = s.workbench();
+  if (flags.includes('--override') || w.migrated()) {
+    const opts = {
+      ...(flags.includes('--scene') ? { scene: String(flagVal(flags, '--scene')) } : {}),
+      project: flags.includes('--project'),
+      override: flags.includes('--override'),
+    };
+    const r = action === 'add' ? w.add(name, opts) : w.remove(name, opts);
+    return { data: r, render: () => renderSceneEdit(r, s.explicit) };
   }
   const c = s.client();
   const project = flags.includes('--project');
@@ -264,6 +285,71 @@ function flagVals(args: string[], flag: string): string[] {
   return args.flatMap((a, i) => (a === flag && args[i + 1] !== undefined ? [args[i + 1]] : []));
 }
 
+const SCENE_USAGE = [
+  '用法: skills scene list',
+  '       skills scene show <名>',
+  '       skills scene add <名> [--from <场景>]',
+  '       skills scene remove <名>',
+  '       skills scene rename <旧名> <新名>',
+  '       skills scene set-model <名> --tier <lite|standard|pro|fast|max> [--override]',
+  '       skills scene add-mcp <名> <定义> [--override]',
+  '       skills scene remove-mcp <名> <定义> [--override]',
+];
+
+function sceneCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
+  const pos = args.filter((a, i) => !a.startsWith('--') && !['--from', '--tier'].includes(args[i - 1]));
+  const [name, second] = pos;
+  const override = args.includes('--override');
+  const c = (): Client => s.client();
+  const write = (r: { status: string }, ok: string): Outcome => ({ data: r, render: () => renderSceneWrite(r, ok) });
+  switch (sub) {
+    case 'list': {
+      const r = c().scene.listScenes();
+      return { data: r, render: () => renderSceneList(r) };
+    }
+    case 'show': {
+      if (name === undefined) return usage(...SCENE_USAGE);
+      const r = c().scene.show(name);
+      return { data: r, render: () => renderSceneShow(r) };
+    }
+    case 'add': {
+      if (name === undefined) return usage(...SCENE_USAGE);
+      const from = flagVal(args, '--from');
+      return write(c().scene.addScene(name, from !== undefined ? { from } : {}), from !== undefined ? `已新建场景 ${name}（复制自 ${from} 的共享定义）` : `已新建场景 ${name}`);
+    }
+    case 'remove':
+      if (name === undefined) return usage(...SCENE_USAGE);
+      return write(c().scene.removeScene(name), `已删除场景 ${name}`);
+    case 'rename': {
+      if (name === undefined || second === undefined) return usage(...SCENE_USAGE);
+      const r = c().scene.rename(name, second);
+      return {
+        data: r,
+        render: () => {
+          renderSceneWrite(r, `场景 ${name} 已改名为 ${second}`);
+          if (r.status !== 'ok') return;
+          if (r.agents.length) log(`  已改写这些 Agent 的当前场景与覆盖：${r.agents.join(', ')}`);
+          for (const p of r.projects) log(`  已改写已登记项目：${p}`);
+          log('  未登记的项目无法检查：其中 .skills.toml 引用旧名的需要手工修改（登记：skills projects add <路径>）');
+        },
+      };
+    }
+    case 'set-model': {
+      const tier = flagVal(args, '--tier');
+      if (name === undefined || tier === undefined) return usage(...SCENE_USAGE);
+      return write(c().scene.setModel(name, { tier, override }), `场景 ${name} 的模型档位设为 ${tier}${override ? `（${s.agent.name} 的覆盖）` : ''}`);
+    }
+    case 'add-mcp':
+    case 'remove-mcp': {
+      if (name === undefined || second === undefined) return usage(...SCENE_USAGE);
+      const r = sub === 'add-mcp' ? c().scene.addMcp(name, second, { override }) : c().scene.removeMcp(name, second, { override });
+      return write(r, `场景 ${name} ${sub === 'add-mcp' ? '已启用' : '已停用'} MCP ${second}${override ? `（${s.agent.name} 的覆盖）` : ''}（下次 skills use 生效）`);
+    }
+    default:
+      return usage(...SCENE_USAGE);
+  }
+}
+
 function migrateCommand(s: Session, flags: string[]): Outcome {
   const apply = flags.includes('--apply');
   if (flags.includes('--rollback')) {
@@ -311,11 +397,38 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       return { data: r, render: () => renderUninstall(r) };
     }
     case 'use': {
-      if (!name) return usage('用法: skills use <scene>');
+      // scene-model：已迁移（共享场景文件存在）或带新选项时走新模型；否则旧路径不变（C3–C5，自动迁移在 C6 打开）
+      const newFlags = USE_NEW_FLAGS.some((f) => flags.includes(f));
+      const scene = flags.find((f, i) => !f.startsWith('--') && flags[i - 1] !== '--scope');
+      const scope = flagVal(flags, '--scope');
+      const unpin = flags.includes('--unpin');
+      if (flags.includes('--scope') && scope !== 'global' && scope !== 'project') return usage(...USE_USAGE, '--scope 只接受 global 或 project');
+      if (unpin && scope !== 'project') return usage(...USE_USAGE, '--unpin 只能与 --scope project 一起使用');
+      if (!scene && !unpin) return usage(...USE_USAGE);
+      const w = s.workbench();
+      if (newFlags || w.migrated()) {
+        const r = w.use(unpin ? undefined : scene, {
+          keep: flags.includes('--keep'),
+          dryRun: flags.includes('--dry-run'),
+          ...(scope ? { scope: scope as 'global' | 'project' } : {}),
+          unpin,
+        });
+        return { data: r, render: () => renderSceneUse(scene, r, s.explicit) };
+      }
+      const name = scene!;
       const r = s.client().scene.use(name);
       return { data: r, render: () => renderUse(name, r) };
     }
     case 'sync': {
+      if (!flags.includes('--restore') && s.workbench().migrated()) {
+        const r = s.workbench().sync({
+          prune: flags.includes('--prune'),
+          dryRun: flags.includes('--dry-run'),
+          globalOnly: flags.includes('--global'),
+          projectOnly: flags.includes('--project'),
+        });
+        return { data: r, render: () => renderSceneSync(r, s.explicit) };
+      }
       const c = s.client();
       const projectOnly = flags.includes('--project');
       const restore = flags.includes('--restore') ? flags[flags.indexOf('--restore') + 1] : undefined;
@@ -371,6 +484,8 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
     }
     case 'migrate':
       return migrateCommand(s, flags);
+    case 'scene':
+      return sceneCommand(s, flags[0], flags.slice(1));
     case 'harness':
       return harnessCommand(s, flags[0], flags.slice(1));
     case 'mcp':
@@ -403,6 +518,14 @@ export function run(rawArgs: string[], opts: RunOptions = {}): number | Promise<
       net: { fetch: opts.fetch, githubApi: opts.githubApi },
       agent: { name: resolved.name, source: resolved.source },
       agentFlag: explicitAgent(['node', 'skills', ...rawArgs], {}),
+      explicit: Boolean(explicitAgent(['node', 'skills', ...rawArgs], env)),
+      workbench: () =>
+        createWorkbench({
+          home: opts.home ?? homedir(),
+          env: { ...env },
+          projectRoot: findProjectRoot(cwd),
+          agent: explicitAgent(['node', 'skills', ...rawArgs], {}),
+        }),
       client: () =>
         (client ??= createClient({
           agent: resolved.name,

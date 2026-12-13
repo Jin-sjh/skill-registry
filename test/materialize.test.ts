@@ -111,4 +111,44 @@ describe('materialize', () => {
     expect(existsSync(join(VIEW, 'agent-created-skills.json'))).toBe(true);
     expect(existsSync(join(VIEW, 'llm-wiki-init.bak.123'))).toBe(true);
   });
+
+  // scene-model 任务 4.3：按锁收窄只移除 .skills.lock 记录过的条目
+  describe('按锁收窄（narrowTo）', () => {
+    function withHandPlaced() {
+      setup();
+      mkdirSync(join(VIEW, 'mine'), { recursive: true }); // 用户手放，不在锁里
+      writeFileSync(join(VIEW, 'mine', 'SKILL.md'), '# mine');
+    }
+
+    it('只移除锁里记录过且不在解析结果里的条目，手放目录保留', () => {
+      withHandPlaced();
+      const actions = materialize(resolved, 'copy', false, false, VIEW, 'SKILL.md', 'dir', { narrowTo: new Set(['x', 'a']) });
+      expect(existsSync(join(VIEW, 'x'))).toBe(false);
+      expect(existsSync(join(VIEW, 'mine'))).toBe(true);
+      expect(existsSync(join(VIEW, 'a'))).toBe(true); // 在解析结果里：保留并更新
+      expect(actions).toContain(`已移除 ${join(VIEW, 'x')}`);
+      expect(actions).toContain(`(未 prune，保留) ${join(VIEW, 'mine')}`);
+    });
+
+    it('dry-run 只报告将移除的锁内条目，不改动', () => {
+      withHandPlaced();
+      const actions = materialize(resolved, 'copy', false, true, VIEW, 'SKILL.md', 'dir', { narrowTo: new Set(['x']) });
+      expect(actions).toContain(`[dry-run] 将移除 ${join(VIEW, 'x')}`);
+      expect(existsSync(join(VIEW, 'x'))).toBe(true);
+    });
+
+    it('空的锁记录不移除任何条目', () => {
+      withHandPlaced();
+      materialize(resolved, 'copy', false, false, VIEW, 'SKILL.md', 'dir', { narrowTo: new Set() });
+      expect(existsSync(join(VIEW, 'x'))).toBe(true);
+      expect(existsSync(join(VIEW, 'mine'))).toBe(true);
+    });
+
+    it('prune 照旧移除全部解析集外的技能项（sync --prune 回归），不受 narrowTo 影响', () => {
+      withHandPlaced();
+      materialize(resolved, 'copy', true, false, VIEW, 'SKILL.md', 'dir', { narrowTo: new Set(['x']) });
+      expect(existsSync(join(VIEW, 'x'))).toBe(false);
+      expect(existsSync(join(VIEW, 'mine'))).toBe(false);
+    });
+  });
 });

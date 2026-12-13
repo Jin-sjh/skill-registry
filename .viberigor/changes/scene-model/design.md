@@ -302,6 +302,7 @@ model = "opus"
   - C0 把现有 30 条与 21 个三 Agent 基线保留为“旧行为”；`legacy-output` 特征测试按条目固定将要改变的输出。变化从第 01 条就开始（`list` 与 `store prune` 依赖空 `general` 等于全部），第 03 条起依赖隐式建场景，第 29 条会被引用保护拒绝。
   - 新增 `capture-v2.sh`：在旧命令序列中加入 `scene add work`，`mcp remove` 前先移除引用；**在 C6 之后冻结**（C4 的投影、C6 的别名与输出完成之后）。与旧基线逐条对照，差异只能来自 BREAKING 清单。
 - **中间检查点保持全绿**：C1 起所有配置读取经统一加载入口（同时读 schema 1 与 2），因此 C2 之后磁盘上是 schema 2 时，`shared-agents`、`backups/retention.ts`、`health.ts` 等仍能工作。
+- **自动迁移在 C6 打开**（2026-12-13 用户确认，C3 开始时发现）：旧路径的 `harness`、`mcp add`、桌面端建场景要到 C4、C6 才能写 schema 2，若 C3 起写入命令就自动迁移，迁移后这些命令会失败。因此 C3–C5 只在共享场景文件已存在（运行过 `migrate --apply`）时走新模型，此时新检测到的 Agent 仍增量自动纳入；没有共享文件时旧命令照旧，新命令的写入返回 `migration-required`。C6 与 harness 别名、桌面端适配一起去掉这个分支（任务 7.8）。
 - 多 Agent：`real-links.windows`、`real-rename.windows` 照跑；新增三 Agent 同时检测到的沙箱测试（视图、JSON 与 TOML 的 MCP、三种模型形状）。
 - 正式规格涉及的已有行为：`backup-restore`（按目标的备份链与保留）、`health-check`（按目标的摘要、`codex-toml`）、`skill-inventory`、`skill-lifecycle`、`view-linking`（备份与链接；`sync --prune` 不变）、`desktop-agent-selection`（检测判据）。
 - 桌面端：`api-characterization` 不改即通过；`api-harness-characterization` 的改动逐条写明原因。
