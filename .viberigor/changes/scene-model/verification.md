@@ -11,8 +11,8 @@
 | 1.1 | `npx vitest run scene-legacy-fixtures` | 14 passed | 夹具改为用代码构造（`test/fixtures/scene-legacy/build.ts`）：`harness.lock` 与投影文件记录绝对路径，不能存成静态文件。旧配置用改动前的 `saveConfig` 写出，投影经命令行 `harness use` 产生。12 个夹具，覆盖规则见同目录 README.md |
 | 1.2 | `npx vitest run scene-legacy-snapshot` | 12 passed，写入 12 份快照 | 快照路径中的沙箱主目录已替换为 `<HOME>`（核对快照中没有 `sl-`、`Temp`）。发现一处现有行为不一致，见下方“C0 观察” |
 | 1.3 | `npx vitest run legacy-output` | 37 passed | 补入 `out/` 13 条（02、03、04、07、12–16、18、20、21、28）与三 Agent 各 4 条（02、03、06、07）；每组注明由哪个检查点改变。三 Agent 的 08（`init`）没有补入：`legacy()` 把 `init` 映射为 `import`，08 需要的是原始 `init`，它的输出不受本变更影响 |
-| C0 检查点 | `npm run build`；`npx vitest run` | 构建通过；62 个文件、692 passed、2 skipped（两条 Windows 真实链接测试中的既有跳过，与本组无关） | 本组未改 `src/`，按项目规则不跑 `capture.sh`、`capture-agents.sh` 与 walkthrough |
 | 1.4 | 对照 `test/api-harness-characterization.test.ts` 与 `test/api-characterization.test.ts` 逐条核对 | 清单见下方 | 只写记录 |
+| C0 检查点 | `npm run build`；`npx vitest run` | 构建通过；62 个文件、692 passed、2 skipped（推断为 `materialize.test.ts` 中两条按 `CAN_SYMLINK` 跳过的符号链接用例，本机无创建符号链接权限；与本组无关） | 本组未改 `src/`，按项目规则不跑 `capture.sh`、`capture-agents.sh` 与 walkthrough |
 
 ### C0 观察
 
