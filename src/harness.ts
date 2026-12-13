@@ -81,7 +81,7 @@ function readJson(file: string): Record<string, any> | undefined {
 }
 
 // 把 MCP 定义转成各工具通用的 mcpServers 条目（stdio 带 type/command，remote 带 url/headers）。
-function toMcpServerEntry(def: MCPDefinition): Record<string, unknown> {
+export function toMcpServerEntry(def: MCPDefinition): Record<string, unknown> {
   if (def.type === 'remote') {
     const entry: Record<string, unknown> = {};
     if (def.url) entry.url = def.url;

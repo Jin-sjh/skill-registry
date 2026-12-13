@@ -1,7 +1,10 @@
 // 跨进程的文件写锁（ADR-0009 的规则）：以 O_EXCL 创建锁文件，拿不到时每 25ms 重试，
 // 超过 waitMs 抛出调用方给的错误；锁文件超过 staleMs 没有变动视为残留，接管。
+// 锁文件内容为持有者的“主机名 进程号”（scene-model 任务 3.3）：同一主机上持有进程已不存在（崩溃、被杀）时立即接管，
+// 不必等 staleMs；内容为空或无法判断时只按 staleMs。
 // 同一进程内对同一锁的嵌套获取不重复加锁（迁移持锁期间还要读写共享场景文件）。
-import { closeSync, openSync, rmSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
+import { hostname } from 'node:os';
 
 export interface FileLockOptions {
   waitMs?: number; // 缺省 5 秒
@@ -14,11 +17,38 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+const owner = (): string => `${hostname()} ${process.pid}`;
+
+// 锁的持有者在本机且进程已不存在。
+function ownerGone(lockPath: string): boolean {
+  let text: string;
+  try {
+    text = readFileSync(lockPath, 'utf8').trim();
+  } catch {
+    return false;
+  }
+  const m = /^(.+) (\d+)$/.exec(text);
+  if (!m || m[1] !== hostname()) return false;
+  const pid = Number(m[2]);
+  if (pid === process.pid) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+}
+
 function acquire(lockPath: string, waitMs: number, staleMs: number, onTimeout: () => Error): void {
   const deadline = Date.now() + waitMs;
   for (;;) {
     try {
-      closeSync(openSync(lockPath, 'wx'));
+      const fd = openSync(lockPath, 'wx');
+      try {
+        writeSync(fd, owner());
+      } finally {
+        closeSync(fd);
+      }
       return;
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
@@ -26,7 +56,7 @@ function acquire(lockPath: string, waitMs: number, staleMs: number, onTimeout: (
       if (code !== 'EEXIST' && code !== 'EPERM') throw e;
     }
     try {
-      if (Date.now() - statSync(lockPath).mtimeMs > staleMs) {
+      if (Date.now() - statSync(lockPath).mtimeMs > staleMs || ownerGone(lockPath)) {
         rmSync(lockPath, { force: true }); // 残留锁：接管
         continue;
       }
@@ -48,7 +78,8 @@ export function withFileLock<T>(lockPath: string, fn: () => T, onTimeout: () => 
   } finally {
     if (depth === 0) {
       held.delete(lockPath);
-      rmSync(lockPath, { force: true });
+      // 等待者会短暂打开锁文件读取持有者；Windows 上此时删除可能报 EPERM/EBUSY，重试几次
+      rmSync(lockPath, { force: true, maxRetries: 20, retryDelay: 10 });
     } else held.set(lockPath, depth);
   }
 }

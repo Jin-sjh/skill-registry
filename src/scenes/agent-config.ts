@@ -14,7 +14,7 @@ import type { SkillsConfig } from '../config.js';
 import { SdkError } from '../sdk/errors.js';
 import type { LinkMode, Mode } from '../types.js';
 import { parseSceneModel, readWorkbench, sceneModelInline, workbenchPath } from './workbench.js';
-import type { SceneModel } from './workbench.js';
+import type { SceneModel, Workbench } from './workbench.js';
 import { tomlArray, tomlHeader, tomlKey, tomlString, tomlValue } from './toml.js';
 
 export interface SceneOverride {
@@ -131,8 +131,11 @@ export function agentSettings(file: AgentConfigFile): AgentSettings {
 export function legacyView(home: string, file: AgentConfigFile): SkillsConfig {
   if (file.kind === 'missing') return defaultConfig();
   if (file.kind === 'v1') return file.config;
-  const c = file.config;
-  const wb = readWorkbench(workbenchPath(home));
+  return legacyViewFrom(readWorkbench(workbenchPath(home)), file.config);
+}
+
+// 给定共享定义与 schema 2 配置拼出旧形状（读命令在内存迁移结果上使用，scene-model 任务 3.4）。
+export function legacyViewFrom(wb: Workbench | undefined, c: AgentConfigV2): SkillsConfig {
   const shared = wb?.scenes ?? { general: { skills: [], mcp: [], extra: {} } };
   const scenes: SkillsConfig['scenes'] = {};
   for (const [name, def] of Object.entries(shared)) scenes[name] = { global: c.overrides[name]?.skills ?? def.skills };

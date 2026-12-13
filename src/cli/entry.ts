@@ -15,6 +15,7 @@ import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
 import { renderBackupList, renderRestore } from './render/backups.js';
+import { renderMigrate, renderRollback } from './render/migrate.js';
 import { renderHealth, renderHealthFix } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
@@ -258,6 +259,27 @@ function orphansOutcome(s: Session, renamed: boolean): Outcome {
   };
 }
 
+// 可重复的选项：--skip-agent a --skip-agent b
+function flagVals(args: string[], flag: string): string[] {
+  return args.flatMap((a, i) => (a === flag && args[i + 1] !== undefined ? [args[i + 1]] : []));
+}
+
+function migrateCommand(s: Session, flags: string[]): Outcome {
+  const apply = flags.includes('--apply');
+  if (flags.includes('--rollback')) {
+    const r = s.client().migrate.rollback({ apply });
+    return { data: r, render: () => renderRollback(r) };
+  }
+  const renames: Record<string, string> = {};
+  for (const v of flagVals(flags, '--rename')) {
+    const i = v.lastIndexOf('=');
+    if (i <= 0) return usage('用法: skills migrate [--apply] [--skip-agent <名>]... [--rename <旧名>=<新名>]... | --rollback [--apply]');
+    renames[v.slice(0, i)] = v.slice(i + 1);
+  }
+  const r = s.client().migrate.run({ apply, skipAgents: flagVals(flags, '--skip-agent'), renames });
+  return { data: r, render: () => renderMigrate(r) };
+}
+
 function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
   const name = firstPositional(flags);
   switch (command) {
@@ -347,6 +369,8 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       if (flags[0] !== 'orphans' && flags[0] !== 'prune') return usage('用法: skills store orphans');
       return orphansOutcome(s, flags[0] === 'prune');
     }
+    case 'migrate':
+      return migrateCommand(s, flags);
     case 'harness':
       return harnessCommand(s, flags[0], flags.slice(1));
     case 'mcp':

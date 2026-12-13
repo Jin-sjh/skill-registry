@@ -167,7 +167,7 @@ export function readProjectionLock(path: string): ProjectionLock | undefined {
   return { harness: String(parsed.harness ?? ''), scene: optStr(parsed.scene), projectRoot: optStr(parsed.project_root), targets };
 }
 
-export function writeProjectionLock(lock: ProjectionLock, path: string): void {
+export function serializeProjectionLock(lock: ProjectionLock): string {
   const lines: string[] = ['schema = "2"', `harness = ${q(lock.harness)}`];
   if (lock.scene) lines.push(`scene = ${q(lock.scene)}`);
   if (lock.projectRoot) lines.push(`project_root = ${q(lock.projectRoot)}`);
@@ -184,9 +184,13 @@ export function writeProjectionLock(lock: ProjectionLock, path: string): void {
     if (t.backup) lines.push(`backup = ${q(t.backup)}`);
     lines.push('');
   }
+  return lines.join('\n');
+}
+
+export function writeProjectionLock(lock: ProjectionLock, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const tempPath = `${path}.tmp.${process.pid}`;
-  writeFileSync(tempPath, lines.join('\n'));
+  writeFileSync(tempPath, serializeProjectionLock(lock));
   renameSync(tempPath, path);
 }
 

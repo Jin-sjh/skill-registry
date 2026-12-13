@@ -55,6 +55,8 @@ import { findOrphans } from '../service/orphans.js';
 import { listBackups, restoreBackup } from '../service/backups.js';
 import type { BackupListEntry, RestoreResult } from '../service/backups.js';
 import { checkHealth, fixHealth } from '../service/health.js';
+import { migrateRollback, migrateRun } from '../service/migrate.js';
+import type { MigrateOptions, MigrateResult, RollbackResult } from '../service/migrate.js';
 import type { HealthFixResult, HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
 import type { InventoryOptions, InventoryResult, WhyResult } from '../service/inventory.js';
@@ -299,6 +301,12 @@ export interface Client {
     /** 安全修复：先备份视图，再重建悬空链接、重新复制过期副本（仅限解析结果里且注册表版本存在的条目），最后复查。不删除，不改配置与注册表。 */
     fix(): HealthFixResult;
   };
+
+  /** @experimental scene-model：把旧配置迁移到场景模型（默认预览）与回退最近一次迁移。 */
+  migrate: {
+    run(opts?: MigrateOptions): MigrateResult;
+    rollback(opts?: { apply?: boolean }): RollbackResult;
+  };
 }
 
 export function createClient(opts: CreateClientOptions): Client {
@@ -418,6 +426,10 @@ export function clientFor(ctx: AgentContext): Client {
       run: () => runDoctor(ctx),
       check: () => checkHealth(ctx),
       fix: () => fixHealth(ctx),
+    },
+    migrate: {
+      run: (o = {}) => migrateRun(ctx, o),
+      rollback: (o = {}) => migrateRollback(ctx, o),
     },
   };
 }

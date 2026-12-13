@@ -72,27 +72,27 @@
 
 ## 3. C2 迁移
 
-- [ ] 3.1 迁移计算（纯函数）
+- [x] 3.1 迁移计算（纯函数）
   - Files: `src/scenes/migrate.ts`、`test/scenes-migrate-plan.test.ts`
   - Steps: 先写测试：每个 C0 夹具的迁移结果符合 design D3 第 1–7 步（空订阅展开、`active_scene` 保留、悬空场景新建、同名合并与覆盖、harness 改名与 `harness_aliases`、MCP 库内改名而 `server_name` 不变、未配置 Agent 建配置、不改项目文件）；解析失败或非法场景名返回阻塞原因 → 实现
   - Verify: `npm test -- scenes-migrate-plan`
   - Depends on: 1.1, 2.4, 2.5, 2.8
-- [ ] 3.2 迁移核对
+- [x] 3.2 迁移核对
   - Files: `src/scenes/migrate.ts`、`test/scenes-migrate-verify.test.ts`
   - Steps: 先写测试：对每个夹具，迁移后用新解析计算的结果与 1.2 的快照相同；人为构造一个不等价的计划时核对报告差异并阻止写入 → 实现核对（全局集合、当前项目集合、目标文件条目与模型）
   - Verify: `npm test -- scenes-migrate-verify scene-legacy-snapshot`
   - Depends on: 1.2, 3.1
-- [ ] 3.3 迁移写入、提交点与崩溃恢复
+- [x] 3.3 迁移写入、提交点与崩溃恢复
   - Files: `src/scenes/migrate.ts`、`test/scenes-migrate-apply.test.ts`
   - Steps: 先写测试：备份 `*.pre-scene-model.<时间戳>`；写迁移日志与 `.pending`，改名提交；以注入的 `FsOps` 在第 N 步抛错后全部文件逐字节复原；用测试钩子在提交前中止进程（子进程），再启动任意命令时按日志复原；二次运行不迁移；增量纳入新检测到的 Agent；持锁期间另一进程等待 → 实现
   - Verify: `npm test -- scenes-migrate-apply`
   - Depends on: 3.2
-- [ ] 3.4 触发规则与先校验后落盘
+- [x] 3.4 触发规则与先校验后落盘
   - Files: `src/scenes/migrate.ts`、`src/service/context.ts`、`test/scenes-migrate-trigger.test.ts`
   - Steps: 先写测试：按 design D3 的触发表，每类命令各一个用例（读命令零写入且提示写标准错误或 `warnings`；改场景模型的命令校验失败不迁移；`doctor --fix`、`restore --apply`、`install --apply`、`config set mode` 不迁移）；`SKILLS_NO_MIGRATE=1` 返回 `migration-required` → 实现内存迁移视图与触发入口
   - Verify: `npm test -- scenes-migrate-trigger`
   - Depends on: 3.3
-- [ ] 3.5 `migrate` 命令与回退
+- [x] 3.5 `migrate` 命令与回退
   - Files: `src/service/migrate.ts`、`src/sdk/client.ts`（实验分组）、`src/cli/entry.ts`、`src/cli/render/migrate.ts`、`test/scenes-migrate-cli.test.ts`
   - Steps: 先写测试：`migrate` 预览零写入；`--apply` 执行；`--skip-agent`、`--rename`；`--rollback` 预览与 `--apply`（配置与投影记录逐字节复原、新建的配置删除、`workbench.toml` 改名保留、视图与 MCP 文件不动）；“迁移 → 新模型下改动 → 回退”路径 → 实现
   - Verify: `npm test -- scenes-migrate-cli`

@@ -1,7 +1,7 @@
 // scene-model 任务 2.4：共享场景文件 workbench.toml 的读写与写锁。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -110,6 +110,24 @@ describe('workbench.lock', () => {
     updateWorkbench(path, (wb) => void (wb.migratedFrom = ['x']), { waitMs: 200 });
     expect(readWorkbench(path)!.migratedFrom).toEqual(['x']);
     expect(existsSync(lock)).toBe(false);
+  });
+
+  it('持有进程已不存在（本机）：立即接管；进程仍在：照常等待', () => {
+    const dir = temp();
+    const path = join(dir, 'workbench.toml');
+    const lock = join(dir, WORKBENCH_LOCK);
+    const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))']).stdout.toString();
+    writeFileSync(lock, `${hostname()} ${dead}`);
+    updateWorkbench(path, (wb) => void (wb.migratedFrom = ['x']), { waitMs: 200 });
+    expect(readWorkbench(path)!.migratedFrom).toEqual(['x']);
+    writeFileSync(lock, `${hostname()} ${process.ppid}`); // 父进程仍在运行
+    expect(() => updateWorkbench(path, (wb) => void (wb.migratedFrom = ['y']), { waitMs: 200 })).toThrow(
+      expect.objectContaining({ code: 'WORKBENCH_LOCKED' }),
+    );
+    writeFileSync(lock, `other-host ${dead}`); // 其他主机的锁无法判断，只按 10 分钟规则
+    expect(() => updateWorkbench(path, (wb) => void (wb.migratedFrom = ['y']), { waitMs: 200 })).toThrow(
+      expect.objectContaining({ code: 'WORKBENCH_LOCKED' }),
+    );
   });
 
   it('mutate 抛错时释放锁，不写入', () => {

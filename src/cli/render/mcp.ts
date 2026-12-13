@@ -51,6 +51,7 @@ export function renderHelp(agents: string[]): void {
   log('  doctor [--fix]         健康检查：配置、注册表、视图、检出投影、未声明的 depends_on（默认只报告）');
   log('                         --fix 先备份视图，再重建悬空链接、重新复制过期副本；不删除，不改配置与注册表');
   log('  store orphans          列出不被任何场景选中的版本（只读，从不删除；store prune 为旧名）');
+  log('  migrate [--apply] [--skip-agent <名>] [--rename <旧>=<新>] | --rollback [--apply]  把旧配置迁移到场景模型（默认预览）')
   log('  harness ...            环境预设切换（harness list 查看子命令）');
   log('  mcp ...                MCP 定义库管理（mcp list 查看子命令）');
   log('带 --apply 的命令默认只预览。备份：每个目标保留最近 20 份，skills restore 查看与恢复。');
