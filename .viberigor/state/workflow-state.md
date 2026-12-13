@@ -5,13 +5,13 @@
 ## 当前摘要
 
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
-- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 3（规格与任务），`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
+- 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 4（开发），C0 完成，`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：scene-model 阶段 3（S6-37），delta 规格 10 份与 tasks.md（8 组 40 项）写成，待用户确认。
+- 当前阶段与步骤：scene-model 阶段 4（S6-38），C0（任务 1.1–1.4）完成，停在检查点等用户确认后进入 C1。
 - 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
-- 本任务起点提交与最近一次提交：registry-foundation 任务起点 `81b3a6f`，合并提交 `854136b`；之后只有记录提交。
-- 阻塞与所需输入：(1) 用户确认 scene-model 的规格与任务；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
-- 下一动作：用户确认规格与任务后进入阶段 4（从 C0 开始，每个检查点停下确认）。后续事项：未重新冻结的基线条目接入 `npm test` 自动重放；基线采集脚本把沙箱路径归一化成占位符。
+- 本任务起点提交与最近一次提交：scene-model 任务起点 `8f4a285`（verification.md 开头）；最近一次提交见 `git log`。
+- 阻塞与所需输入：(1) 用户确认 scene-model 的 C0 检查点；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
+- 下一动作：用户确认 C0 后执行 C1（tasks.md 第 2 组，任务 2.1–2.8）。后续事项：未重新冻结的基线条目接入 `npm test` 自动重放；基线采集脚本把沙箱路径归一化成占位符。
 - 最后更新时间：2026-12-12
 
 ## 安装结果
@@ -341,3 +341,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-12` S6-35（scene-model 阶段 1 复核）：提案写于 agent-adapter-sdk 之前，对照现状重写。用户确认四项取舍：指令文件、知识库、环境变量拆为后续变更 `scene-facets`；只有 `use` 默认收窄，`sync`、`add`、`remove` 仍默认不 prune；取消“空订阅 = 全部技能”，迁移时展开为当时注册表的全部技能名；跨 Agent 迁移时同名场景内容相同则合并、不同则记为该 Agent 的覆盖。按现状修订：影响范围改为现有模块（`src/profiles.ts` 已不存在，入口在 `src/cli/`）；Modified Capabilities 由“无”改为 `skill-inventory`、`skill-lifecycle`、`backup-restore`、`health-check`、`sdk-client`、`agent-adapters`；新增能力 `scene-facets` 换为 `model-tiers`；纳入 I-009；补 Codex 的 TOML MCP 投影（agent-adapter-sdk 只声明）；验收改为 12 条（新增“sync/add/remove 不 prune”回归、已有命令在新模型下结论不变、基线与 IPC）。待用户确认修订后的提案，再进入阶段 2。
 - `2026-12-13` S6-36（scene-model 阶段 2，方案）：design.md v1 写成后做 L4 独立工程评审（子 agent，只提问题）20 条（必须解决 13、建议 6、存疑 1），抽查代码核实属实后全部处理，写成 v2，处理对照见 design.md 的 Review Resolution；评审原文在会话笔记目录 `review-scene-model-design.md`。用户确认四项取舍：项目视图未固定照旧、固定才含场景技能；`use` 切到没有 MCP 的场景时受管 MCP 跟随收窄、模型不动；检测到但未配置的 Agent 纳入多 Agent `use`，默认收窄只删 `.skills.lock` 记录过的条目；桌面端 IPC 保留隐式建场景，`api-harness-characterization` 按新模型改并写明原因。v2 的关键调整：迁移不改 `active_scene`、不改已有场景名，MCP 增加 `server_name` 保持投影键，写入用迁移日志加 `.pending` 提交点、可增量、崩溃自动复原，先在内存校验后落盘，给出触发迁移的命令表与 `SKILLS_NO_MIGRATE`；`harness.lock` 改为按目标文件分条（schema 2），Codex 同一文件一次读改写；不接管手写的 MCP 条目；TOML 编辑器加文本级逐字节校验。proposal.md 的修订列在 design 末尾，待设计确认后改。未推送、代码未改。
 - `2026-12-13` S6-37（scene-model 阶段 3）：用户确认 design v2。proposal.md 按 design 的“提案修订”改（多 Agent 的 `sync`、`use` 投影 MCP 与空面规则、收窄只删本工具物化的条目、`migrate` 命令、`import` 加入 `general`、`harness.lock` 按目标文件、验收 1/2/5/11 改写、IPC 保留隐式建场景）。delta 规格 10 份：新增 `scene-management`、`scene-activation`、`model-tiers`、`mcp-library`；修改 `skill-inventory`、`skill-lifecycle`、`backup-restore`、`health-check`、`sdk-client`、`agent-adapters`（MODIFIED 块均从正式规格整块复制后修改，脚本核对标题都在正式规格中、每个需求都有 WHEN/THEN 场景）。写规格时补充了一条设计：删除仍是某 Agent 当前场景或已登记项目固定的场景时拒绝，`scene rename` 同时改写已登记项目的键（design D2 已补）。tasks.md 8 组 40 项，对应 C0 至 C6 与集成检查，脚本核对每项有 Files、Steps、Verify，依赖都在前面。未推送、代码未改。
+- `2026-12-13` S6-38（scene-model 阶段 4，C0）：用户确认规格与任务。建 verification.md（起点 `8f4a285`）。完成 1.1 多 Agent 旧配置夹具（改为 `test/fixtures/scene-legacy/build.ts` 代码构造，12 个夹具）、1.2 旧行为快照（12 份）、1.3 `legacy-output` 补入将改变的基线条目（37 条通过）、1.4 桌面端待改断言清单。全量 `npx vitest run` 692 passed、2 skipped，构建通过。观察：`active-missing` 夹具中旧代码的生效集合（全部技能）与 `store orphans`（列出 beta、gamma）不一致，迁移后孤立结论会变，记入 verification.md 待 7.1 写明。未改 `src/`。

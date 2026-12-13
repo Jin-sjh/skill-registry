@@ -8,21 +8,21 @@
 
 ## 1. C0 特征测试与迁移夹具（不改业务代码）
 
-- [ ] 1.1 多 Agent 旧配置夹具
-  - Files: `test/fixtures/scene-legacy/`（每个夹具一个目录：`home/` 下的各 Agent `config.toml`、`harness.lock`、注册表、视图、MCP 与模型文件，加一个项目目录）、`test/fixtures/scene-legacy/README.md`
+- [x] 1.1 多 Agent 旧配置夹具
+  - Files: `test/fixtures/scene-legacy/build.ts`（在沙箱主目录里用代码构造各夹具：`harness.lock` 与投影文件记录绝对路径，不能存成静态文件）、`test/fixtures/scene-legacy/README.md`、`test/scene-legacy-fixtures.test.ts`
   - Steps: 建以下夹具：`basic`（单 Agent，宽松空 general）；`multi-same`（三个 Agent 同名同内容场景）；`multi-diff`（同名不同内容场景）；`harness`（harness 有 MCP 与模型，与已有场景同名、不同名各一）；`harness-dangling`（`active_harness` 指向已删 harness、harness 引用不存在的场景，即基线第 20、21 条的状态）；`active-missing`（`active_scene` 指向已删场景）；`mcp-conflict`（两个 Agent 同名不同内容的 MCP）；`strict`（严格模式空订阅）；`no-share`（`share_registry=false`）；`unconfigured`（检测到但没有 `config.toml` 的 Agent）；`project`（项目 `.skills.toml` 以场景名为键的追加）；`baseline-final`（`capture.sh` 跑完后的沙箱状态）。README 写明每个夹具覆盖的规则
   - Verify: `npm test -- scene-legacy-fixtures`：每个夹具的 `config.toml` 能被现有 `loadConfig` 解析
   - No test needed: 只增加夹具数据，自检测试只校验夹具可解析
-- [ ] 1.2 旧行为快照（迁移核对的参照）
+- [x] 1.2 旧行为快照（迁移核对的参照）
   - Files: `test/scene-legacy-snapshot.test.ts`、`test/__snapshots__/scene-legacy-snapshot.test.ts.snap`
   - Steps: 对每个夹具、每个检测到的 Agent，用现有代码计算并快照：全局生效技能集合、项目生效集合、按当前 `harness.lock` 与 harness 计算的投影目标文件中受管条目（server 名 → 内容）与模型值；`why`、`store orphans`、`uninstall` 订阅检查的结论
   - Verify: `npm test -- scene-legacy-snapshot` 在当前代码上通过
   - Depends on: 1.1
-- [ ] 1.3 将改变的命令行输出固定为特征测试
+- [x] 1.3 将改变的命令行输出固定为特征测试
   - Files: `test/fixtures/legacy-baseline/`（补入 `out/01`、`02`、`03`、`04`、`07`、`12`、`13`、`14`、`15`、`16`、`18`、`20`、`21`、`28`、`30` 与受影响的 `out-agents/*`）、`test/legacy-output.test.ts`
   - Steps: 按 Regression Scope 把将被重新冻结的条目加入现有特征测试；每条注明将由哪一组改变
   - Verify: `npm test -- legacy-output` 在当前代码上通过
-- [ ] 1.4 桌面端特征测试中将修改的断言清单
+- [x] 1.4 桌面端特征测试中将修改的断言清单
   - Files: `.viberigor/changes/scene-model/verification.md`
   - Steps: 逐条列出 `api-harness-characterization.test.ts` 中依赖“harness 绑定另一个场景”“引用不存在的场景”“activeHarness 独立于当前场景”的断言（行号与原因）；确认 `api-characterization.test.ts` 全部断言不在清单内
   - Verify: verification.md 中有该清单，与测试文件逐条对应

@@ -137,10 +137,26 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     }
   }
 
+  // scene-model C0（任务 1.3）补入的条目，注释写明由哪一组改变：
+  // C3：空订阅不再表示全部（01、02、05、26、29）、add/use 不隐式建场景（03、04、07）；
+  // C4：mcp remove 引用保护（28）；C6：harness 改为过期别名（12–16、18、20、21）。
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
+    [2, '02-store-prune-preview.txt'],
+    [3, '03-add-alpha-work.txt'],
+    [4, '04-add-beta-work.txt'],
     [5, '05-list.txt'],
+    [7, '07-use-work.txt'],
+    [12, '12-harness-add.txt'],
+    [13, '13-harness-add-mcp.txt'],
+    [14, '14-harness-use-dry.txt'],
+    [15, '15-harness-use.txt'],
+    [16, '16-harness-use-again.txt'],
+    [18, '18-harness-list.txt'],
+    [20, '20-harness-use-missing-scene-add.txt'],
+    [21, '21-harness-use-missing-scene.txt'],
     [26, '26-list-project.txt'],
+    [28, '28-mcp-remove.txt'],
     [29, '29-list-final.txt'],
   ];
   it.skipIf(!home).each(cases)('第 %i 条与旧基线 %s 一致', (n, file) => {
@@ -196,12 +212,25 @@ describe('capture-agents.sh 序列中将被重新冻结的条目', () => {
       writeSkill(home, 'demo-beta', '1.0.0');
       writeSkill(home, 'legacy-one', '1.0.0', join(home, ...viewRel.split('/'), 'legacy-one'));
       const env = sandboxEnv(home, agent);
-      const steps = [['init'], ['init', '--apply'], ['add', 'demo-alpha', '--scene', 'work'], ['sync'], ['list']];
+      const steps = [
+        ['init'],
+        ['init', '--apply'],
+        ['add', 'demo-alpha', '--scene', 'work'],
+        ['sync'],
+        ['list'],
+        ['harness', 'add', 'dev', '--scene', 'work'],
+        ['harness', 'use', 'dev', '--dry-run'],
+      ];
       steps.forEach((step, i) => outputs.set(i + 1, run(legacy(step), home, proj, env)));
     }
+    // scene-model C0（任务 1.3）补入：02（import 把技能加入 general，C6）、03（add 不隐式建场景，C3）、06、07（harness 别名，C6）。
     const cases: Array<[number, string]> = [
       [1, `${agent}-01-init-preview.txt`],
+      [2, `${agent}-02-init-apply.txt`],
+      [3, `${agent}-03-add.txt`],
       [5, `${agent}-05-list.txt`],
+      [6, `${agent}-06-harness-add.txt`],
+      [7, `${agent}-07-harness-use-dry.txt`],
     ];
     it.skipIf(!home).each(cases)(`${agent} 第 %i 条与旧基线 %s 一致`, (n, file) => {
       expect(normalize(outputs.get(n) ?? '', home!)).toBe(normalize(fixture(join('agents', file)), baseHome));

@@ -1,0 +1,5 @@
+[dry-run] 将切换到场景 work（harness dev）
+[dry-run] 将 symlink C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\demo-alpha\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\demo-alpha
+[dry-run] 将 symlink C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\demo-beta\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\demo-beta
+[dry-run] 将 symlink C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry\legacy-one\1.0.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills\legacy-one
+exit=0
