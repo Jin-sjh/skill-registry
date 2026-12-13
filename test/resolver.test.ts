@@ -19,6 +19,11 @@ const skills: SkillMeta[] = [
 ];
 
 describe('resolver', () => {
+  it('按语义版本取最高：1.10.0 高于 1.9.0（与 getSkill 相同，I-009）', () => {
+    const r = resolveScene(['v'], 'lenient', [mk('v', '1.9.0'), mk('v', '1.10.0')]);
+    expect(r.skills[0].version).toBe('1.10.0');
+  });
+
   it('lenient 展开 depends_on 闭包', () => {
     const r = resolveScene(['a'], 'lenient', skills);
     expect(r.errors).toHaveLength(0);

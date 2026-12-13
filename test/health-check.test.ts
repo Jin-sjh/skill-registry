@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { saveProjectConfig } from '../src/config.js';
+import { readHarnessLock } from '../src/lock.js';
 import { createClient } from '../src/sdk/index.js';
 import { cli, makeCwd } from './_cli.js';
 import { skillMd } from './_zip.js';
@@ -171,7 +172,11 @@ describe('检出投影被外部改动', () => {
     return c;
   }
   const lockFile = () => client().context.paths.harnessLockFile;
-  const lockField = (key: string): string => /"(.*)"/.exec(readFileSync(lockFile(), 'utf8').split('\n').find((l) => l.startsWith(`${key} =`))!)![1].replace(/\\\\/g, '\\');
+  // scene-model 任务 2.7：harness.lock 改为按目标文件分条（schema 2），不再有顶层 mcp_file / model_file 行，改用读取函数取路径。
+  const lockField = (key: 'mcp_file' | 'model_file'): string => {
+    const lock = readHarnessLock(lockFile())!;
+    return (key === 'mcp_file' ? lock.mcpFile : lock.modelFile)!;
+  };
 
   it('投影后未改动：通过', () => {
     const r = useHarness().doctor.check();

@@ -35,6 +35,17 @@ const profile = (name: string, registryDir: string): AgentProfile => ({
 });
 
 describe('registry（显式目录）', () => {
+  // scene-model 任务 2.3：I-009 复现。字符串比较会把 1.9.0 排在 1.10.0 之前。
+  it('getSkill 按语义版本取最高：1.10.0 高于 1.9.0', () => {
+    const reg = join(root, 'reg');
+    skill(reg, 'v', '1.9.0');
+    skill(reg, 'v', '1.10.0');
+    skill(reg, 'v', '1.2.0');
+    expect(getSkill(reg, 'v')?.version).toBe('1.10.0');
+    expect(getSkill(reg, 'v', '^1')?.version).toBe('1.10.0');
+    expect(getSkill(reg, 'v', '~1.9.0')?.version).toBe('1.9.0');
+  });
+
   it('ensureRegistry 建目录；listSkills 只列含 SKILL.md 的版本；getSkill 选满足范围的最高版本', () => {
     const reg = join(root, 'reg');
     expect(listSkills(reg)).toEqual([]);

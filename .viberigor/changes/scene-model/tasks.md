@@ -30,41 +30,41 @@
 
 ## 2. C1 底座：转义、统一加载入口、共享存储、投影记录 schema 2、I-009
 
-- [ ] 2.1 TOML 输出与转义（I-002）
+- [x] 2.1 TOML 输出与转义（I-002）
   - Files: `src/scenes/toml.ts`、`test/scenes-toml.test.ts`
   - Steps: 先写测试：字符串含 `\`、`"`、换行、控制字符时转义正确；键名含非裸键字符时加引号；数组与内联表；表名 `[scenes."写作"]`；输出能被 `smol-toml` 解析且值相同 → 实现
   - Verify: `npm test -- scenes-toml`
-- [ ] 2.2 旧配置写入改用统一转义
+- [x] 2.2 旧配置写入改用统一转义
   - Files: `src/config.ts`、`test/config.test.ts`
   - Steps: 先写 I-002 复现测试：场景名、技能名、harness 名、项目名、`active_scene` 含 `\` 与 `"` 时 `saveConfig`、`saveProjectConfig` 后能读回同样的值 → 改用 `toml.ts`；对不含特殊字符的配置，输出与改动前逐字节相同
   - Verify: `npm test -- config`；`capture.sh` 比对无差异
   - Depends on: 2.1
-- [ ] 2.3 `getSkill` 按语义版本（I-009）
+- [x] 2.3 `getSkill` 按语义版本（I-009）
   - Files: `src/registry.ts`、`test/registry.test.ts`
   - Steps: 先写复现测试：注册表有 `1.9.0` 与 `1.10.0` 时选出 `1.10.0` → 改用 `cmpVer`；`pickBest` 同样核对
   - Verify: `npm test -- registry resolver`
-- [ ] 2.4 共享场景文件与写锁
+- [x] 2.4 共享场景文件与写锁
   - Files: `src/scenes/store.ts`、`src/sdk/errors.ts`（错误码 `WORKBENCH_PARSE`、`WORKBENCH_LOCKED`）、`test/scenes-store.test.ts`
   - Steps: 先写测试：读写往返（场景三面、预留面原样保留、MCP 库含 `server_name`、档位预设、`harness_aliases`、项目登记表）；临时文件加改名；损坏时抛 `WORKBENCH_PARSE`；`workbench.lock` 等待 5 秒超时、10 分钟残留接管；两个子进程并发读改写各加一个场景后两个都在 → 实现
   - Verify: `npm test -- scenes-store`
   - Depends on: 2.1
-- [ ] 2.5 Agent 配置 schema 2 与统一加载入口
+- [x] 2.5 Agent 配置 schema 2 与统一加载入口
   - Files: `src/scenes/load.ts`、`src/config.ts`、`test/scenes-load.test.ts`
   - Steps: 先写测试：schema 1 与 schema 2 的 `config.toml` 都能读出统一结构（当前场景、mode、link、share_registry、tier_preset、覆盖）；schema 2 写入往返；在 schema 1 文件上只改 mode 时其他键与格式不变 → 实现。之后各模块的配置读取一律经 `load.ts`（本任务只加入口，不改调用方）
   - Verify: `npm test -- scenes-load config`
   - Depends on: 2.1
-- [ ] 2.6 现有读取方改经统一加载入口
+- [x] 2.6 现有读取方改经统一加载入口
   - Files: `src/service/context.ts`、`src/service/shared-agents.ts`、`src/backups/retention.ts`、`src/service/health.ts`、`src/service/settings.ts`、`src/service/orphans.ts`、`src/service/inventory.ts`、`src/service/lifecycle.ts`
   - Steps: 把直接的 `loadConfig` 调用换成 `load.ts`；磁盘仍是 schema 1 时行为不变
   - Verify: `npm test`；`capture.sh`、`capture-agents.sh` 比对无差异；`walkthrough.mjs` 退出码 0
   - Depends on: 2.5
   - No test needed: 只换读取入口，行为由现有测试与基线覆盖
-- [ ] 2.7 投影记录 schema 2（按目标文件）
+- [x] 2.7 投影记录 schema 2（按目标文件）
   - Files: `src/lock.ts`、`src/harness.ts`、`test/harness-lock-v2.test.ts`
   - Steps: 先写测试：schema 1 的锁读成一到两条 `targets`；schema 2 读写往返；`harness` 与 `scene` 同值；按目标的备份链规则（同一场景同一文件保留最早备份、目标文件不存在时清空、换场景重新记录）；删除受管条目只依据该文件的记录 → 实现读写；现有 `useHarness` 改为按目标写记录，单目标时行为与改动前相同
   - Verify: `npm test -- harness-lock-v2 harness-lock-merge harness harness-digest api-harness-characterization`；`capture.sh` 比对无差异
   - Depends on: 2.1
-- [ ] 2.8 新模型的解析（去掉空订阅等于全部）
+- [x] 2.8 新模型的解析（去掉空订阅等于全部）
   - Files: `src/scenes/effective.ts`、`src/resolver.ts`、`test/scenes-effective.test.ts`
   - Steps: 先写测试：共享定义套覆盖（按面整体替换）；空订阅不选中任何技能；未固定项目只有追加、固定项目为场景技能加追加；依赖递归；同名项目优先 → 实现 `effectiveScene` 与新解析路径；旧路径（schema 1）保持 `emptyMeansAll`，直到迁移完成后不再走旧路径
   - Verify: `npm test -- scenes-effective resolver`

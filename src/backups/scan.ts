@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { parse } from 'smol-toml';
 import { allAdapters } from '../adapters/load.js';
 import { projectViewDir } from '../config.js';
-import { readHarnessLock } from '../lock.js';
+import { readProjectionLock } from '../lock.js';
 import { buildContext } from '../sdk/context.js';
 import type { AgentContext } from '../sdk/context.js';
 import { hasProjectConfig, registryDirOf } from '../service/context.js';
@@ -119,9 +119,9 @@ export function backupTargets(ctx: AgentContext): Array<{ kind: 'view' | 'mcp' |
       add('model', `${name}@project`, project.modelTarget);
     }
     try {
-      const lock = readHarnessLock(a.paths.harnessLockFile);
-      add('mcp', `${name}@lock`, lock?.mcpFile);
-      add('model', `${name}@lock`, lock?.modelFile);
+      for (const t of readProjectionLock(a.paths.harnessLockFile)?.targets ?? []) {
+        add(t.mcp ? 'mcp' : 'model', `${name}@lock`, t.file);
+      }
     } catch {
       // 锁损坏：只用适配描述给出的位置
     }

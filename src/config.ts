@@ -6,6 +6,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
+import { tomlArray, tomlHeader, tomlInline, tomlString } from './scenes/toml.js';
 import { SdkError } from './sdk/errors.js';
 import type { HarnessConfig, LinkMode, MCPDefinition, Mode } from './types.js';
 
@@ -22,6 +23,7 @@ export interface SkillsConfig {
   active_harness?: string; // 当前激活的 harness（可选，未设置=仅 scene 模式）
   mcp?: Record<string, MCPDefinition>; // MCP 定义库（[[mcp]]，按 name 索引）
   harnesses?: Record<string, HarnessConfig>; // harness 预设（[harness.<name>]）
+  tier_preset?: string; // 档位预设（scene-model）；迁移前也可设置，未设置时不写出
 }
 
 export interface ProjectScene {
@@ -169,60 +171,44 @@ export function loadConfig(path: string): SkillsConfig {
     active_harness: parsed.active_harness ? String(parsed.active_harness) : undefined,
     mcp: parseMcp(parsed),
     harnesses: parseHarnesses(parsed),
+    ...(typeof parsed.tier_preset === 'string' && parsed.tier_preset ? { tier_preset: parsed.tier_preset } : {}),
   };
 }
 
-// TOML 基础字符串转义（用于手工拼写 inline 内容）
-function tomlStr(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\t/g, '\\t');
-}
-
-// TOML inline table（如 env = { A = "b" }）
-function inlineTable(map: Record<string, string>): string {
-  const parts = Object.entries(map).map(([k, v]) => `${k} = "${tomlStr(v)}"`);
-  return `{ ${parts.join(', ')} }`;
-}
-
-function quoteList(items: string[]): string {
-  return `[${items.map((s) => `"${tomlStr(s)}"`).join(', ')}]`;
-}
-
+// 写出全局配置。所有名字与值经 scenes/toml.ts 转义（I-002）；只含普通字符时输出与改动前逐字节相同。
 export function saveConfig(cfg: SkillsConfig, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const lines: string[] = [
-    `active_scene = "${cfg.active_scene}"`,
-    `mode = "${cfg.mode}"`,
-    `link = "${cfg.link}"`,
+    `active_scene = ${tomlString(cfg.active_scene)}`,
+    `mode = ${tomlString(cfg.mode)}`,
+    `link = ${tomlString(cfg.link)}`,
     `share_registry = ${cfg.share_registry}`,
   ];
-  if (cfg.active_harness) lines.push(`active_harness = "${cfg.active_harness}"`);
+  if (cfg.active_harness) lines.push(`active_harness = ${tomlString(cfg.active_harness)}`);
+  if (cfg.tier_preset) lines.push(`tier_preset = ${tomlString(cfg.tier_preset)}`);
   lines.push('');
   for (const [name, scene] of Object.entries(cfg.scenes)) {
-    lines.push(`[scenes.${name}]`);
-    lines.push(`global = [${scene.global.map((s) => `"${tomlStr(s)}"`).join(', ')}]`);
+    lines.push(tomlHeader(['scenes', name]));
+    lines.push(`global = ${tomlArray(scene.global)}`);
     lines.push('');
   }
   for (const def of Object.values(cfg.mcp ?? {})) {
-    lines.push('[[mcp]]');
-    lines.push(`name = "${def.name}"`);
-    lines.push(`type = "${def.type}"`);
-    if (def.command) lines.push(`command = "${tomlStr(def.command)}"`);
-    if (def.args?.length) lines.push(`args = ${quoteList(def.args)}`);
-    if (def.env && Object.keys(def.env).length) lines.push(`env = ${inlineTable(def.env)}`);
-    if (def.url) lines.push(`url = "${tomlStr(def.url)}"`);
-    if (def.headers && Object.keys(def.headers).length) lines.push(`headers = ${inlineTable(def.headers)}`);
-    if (def.description) lines.push(`description = "${tomlStr(def.description)}"`);
+    lines.push(tomlHeader(['mcp'], true));
+    lines.push(`name = ${tomlString(def.name)}`);
+    lines.push(`type = ${tomlString(def.type)}`);
+    if (def.command) lines.push(`command = ${tomlString(def.command)}`);
+    if (def.args?.length) lines.push(`args = ${tomlArray(def.args)}`);
+    if (def.env && Object.keys(def.env).length) lines.push(`env = ${tomlInline(def.env)}`);
+    if (def.url) lines.push(`url = ${tomlString(def.url)}`);
+    if (def.headers && Object.keys(def.headers).length) lines.push(`headers = ${tomlInline(def.headers)}`);
+    if (def.description) lines.push(`description = ${tomlString(def.description)}`);
     lines.push('');
   }
   for (const [name, h] of Object.entries(cfg.harnesses ?? {})) {
-    lines.push(`[harness.${name}]`);
-    lines.push(`scene = "${h.scene}"`);
-    lines.push(`mcp = ${quoteList(h.mcp)}`);
-    if (h.model) lines.push(`model = "${tomlStr(h.model)}"`);
+    lines.push(tomlHeader(['harness', name]));
+    lines.push(`scene = ${tomlString(h.scene)}`);
+    lines.push(`mcp = ${tomlArray(h.mcp)}`);
+    if (h.model) lines.push(`model = ${tomlString(h.model)}`);
     lines.push('');
   }
   writeFileSync(path, lines.join('\n'));
@@ -254,11 +240,11 @@ export function saveProjectConfig(projectRoot: string, cfg: ProjectConfig): void
   mkdirSync(projectRoot, { recursive: true });
   const path = projectConfigPath(projectRoot);
   const lines: string[] = [];
-  if (cfg.name) lines.push(`name = "${cfg.name}"`);
+  if (cfg.name) lines.push(`name = ${tomlString(cfg.name)}`);
   lines.push(`inherit_global = ${cfg.inherit_global}`, '');
   for (const [name, scene] of Object.entries(cfg.scenes)) {
-    lines.push(`[scenes.${name}]`);
-    lines.push(`project = [${scene.project.map((s) => `"${s}"`).join(', ')}]`);
+    lines.push(tomlHeader(['scenes', name]));
+    lines.push(`project = ${tomlArray(scene.project)}`);
     lines.push('');
   }
   writeFileSync(path, lines.join('\n'));

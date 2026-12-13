@@ -5,7 +5,6 @@ import { existsSync } from 'node:fs';
 import {
   activeGlobalEnabled,
   activeProjectEnabled,
-  loadConfig,
   loadProjectConfig,
   projectConfigPath,
   projectViewDir,
@@ -18,17 +17,26 @@ import { listSkills } from '../registry.js';
 import { resolveContext } from '../resolver.js';
 import type { ResolveContextResult } from '../resolver.js';
 import type { AgentContext } from '../sdk/context.js';
+import { SdkError } from '../sdk/errors.js';
+import { loadLegacyView, readAgentConfig } from '../scenes/agent-config.js';
 import type { ResolvedSkill, SkillMeta } from '../types.js';
 
 export function hasProjectConfig(root?: string): root is string {
   return Boolean(root && existsSync(projectConfigPath(root)));
 }
 
+// 读取经统一加载入口（scene-model 任务 2.6）：schema 1 与不存在时与改动前相同；
+// schema 2 时用共享场景定义套用该 Agent 的覆盖，拼出旧形状。
 export function readConfig(ctx: AgentContext): SkillsConfig {
-  return loadConfig(ctx.paths.configFile);
+  return loadLegacyView(ctx.home, ctx.paths.configFile);
 }
 
+// 旧形状只能写回 schema 1 的文件。schema 2 的写入由新的场景命令负责（C3 起接入），
+// 在那之前误写会丢掉覆盖与档位预设，所以拒绝。
 export function writeConfig(ctx: AgentContext, cfg: SkillsConfig): void {
+  if (readAgentConfig(ctx.paths.configFile).kind === 'v2') {
+    throw new SdkError('INTERNAL', `该命令尚不支持新结构的配置（schema 2）: ${ctx.paths.configFile}`, { path: ctx.paths.configFile });
+  }
   saveConfig(cfg, ctx.paths.configFile);
 }
 

@@ -17,9 +17,10 @@ import {
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
-import { readHarnessLock, writeHarnessLock } from './lock.js';
+import { readProjectionLock, writeProjectionLock } from './lock.js';
+import type { ProjectionLock, ProjectionTarget } from './lock.js';
 import type { AgentProfile, ModelConfig } from './adapters/schema.js';
-import type { HarnessLock, MCPDefinition } from './types.js';
+import type { MCPDefinition } from './types.js';
 
 export interface ProjectResult {
   actions: string[];
@@ -141,60 +142,31 @@ export function currentModelDigest(file: string, mc: ModelConfig, model: string)
   return json ? modelDigestOf(json, mc, model) : undefined;
 }
 
-// 备份路径的规则（I-003，方案 A）：
+// 投影记录按目标文件更新（scene-model 任务 2.7）。只改本次投影的那个文件的记录，其他文件的记录原样保留。
+// 备份路径的规则（I-003，方案 A，按文件）：
 // - 本次投影没有产生备份（目标文件原本不存在）→ 清空，避免之后用过时的备份覆盖当前文件；
-// - 同一 harness、同一目标文件连续投影 → 保留最早的备份，restore 回到第一次投影之前的内容；
-// - 其余情况（切换 harness、目标文件变了、此前没有备份）→ 记录本次的备份。
-function nextBackup(
-  sameHarness: boolean,
-  prevFile: string | undefined,
-  prevBackup: string | undefined,
-  file: string | undefined,
-  backup: string | undefined,
-): string | undefined {
-  if (!backup) return undefined;
-  return sameHarness && prevBackup && prevFile === file ? prevBackup : backup;
-}
+// - 该文件上一次也是同一投影者（迁移前为 harness 名）投影的 → 保留最早的备份，restore 回到第一次投影之前的内容；
+// - 其余情况（换了投影者、此前没有备份）→ 记录本次的备份。
+type TargetPatch =
+  | { side: 'mcp'; backup?: string; managed: string[]; mcpDigest?: string }
+  | { side: 'model'; backup?: string; model: string; modelDigest?: string };
 
-// 合并 harness lock：projectMcp / projectModel 各自更新自己这一侧，取本次投影的值。
-// 另一侧描述的是目标文件里仍然存在的内容（受管 MCP 条目、已写入的模型），照旧保留；
-// 但切换到另一个 harness 时另一侧的备份不沿用，由那一侧自己的投影重新记录。
-function mergeLock(
-  prev: HarnessLock | undefined,
-  patch: Partial<HarnessLock> & { harness: string },
-  side: 'mcp' | 'model',
-): HarnessLock {
-  const same = prev?.harness === patch.harness;
-  const base: HarnessLock = {
-    schema: '1',
-    harness: patch.harness,
-    scene: patch.scene,
-    projectRoot: patch.projectRoot,
-    mcpFile: prev?.mcpFile,
-    mcpBackup: same ? prev?.mcpBackup : undefined,
-    managedMcp: prev?.managedMcp ?? [],
-    mcpDigest: prev?.mcpDigest,
-    modelFile: prev?.modelFile,
-    modelBackup: same ? prev?.modelBackup : undefined,
-    model: prev?.model,
-    modelDigest: prev?.modelDigest,
+function updateTarget(prev: ProjectionLock | undefined, owner: string, file: string, patch: TargetPatch): ProjectionLock {
+  const old = prev?.targets.find((t) => t.file === file);
+  const rest = (prev?.targets ?? []).filter((t) => t.file !== file);
+  const backup = patch.backup ? (old?.scene === owner && old.backup ? old.backup : patch.backup) : undefined;
+  const t: ProjectionTarget = {
+    file,
+    mcp: Boolean(old?.mcp) || patch.side === 'mcp',
+    modelSide: Boolean(old?.modelSide) || patch.side === 'model',
+    managed: patch.side === 'mcp' ? patch.managed : old?.managed ?? [],
+    mcpDigest: patch.side === 'mcp' ? patch.mcpDigest : old?.mcpDigest,
+    model: patch.side === 'model' ? patch.model : old?.model,
+    modelDigest: patch.side === 'model' ? patch.modelDigest : old?.modelDigest,
+    backup,
+    scene: owner,
   };
-  if (side === 'mcp') {
-    return {
-      ...base,
-      mcpFile: patch.mcpFile,
-      mcpBackup: nextBackup(same, prev?.mcpFile, prev?.mcpBackup, patch.mcpFile, patch.mcpBackup),
-      managedMcp: patch.managedMcp ?? [],
-      mcpDigest: patch.mcpDigest,
-    };
-  }
-  return {
-    ...base,
-    modelFile: patch.modelFile,
-    modelBackup: nextBackup(same, prev?.modelFile, prev?.modelBackup, patch.modelFile, patch.modelBackup),
-    model: patch.model,
-    modelDigest: patch.modelDigest,
-  };
+  return { harness: owner, targets: [t, ...rest] };
 }
 
 // MCP 投影：合并重建目标 .mcp.json。
@@ -208,9 +180,9 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
   }
 
   // 先读 lock：损坏则在改动任何文件之前报错返回
-  let prevLock: HarnessLock | undefined;
+  let prevLock: ProjectionLock | undefined;
   try {
-    prevLock = readHarnessLock(lockPath);
+    prevLock = readProjectionLock(lockPath);
   } catch (e) {
     result.errors.push(e instanceof Error ? e.message : String(e));
     return result;
@@ -225,7 +197,8 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
           result.warnings.push(`目标 ${target} 缺少 mcpServers 字段，按空对象重建`);
           return {};
         })();
-  const managed = new Set(prevLock?.managedMcp ?? []);
+  // 只移除这个文件自己的受管条目（按目标文件的记录）
+  const managed = new Set(prevLock?.targets.find((t) => t.file === target)?.managed ?? []);
 
   // 解析启用的定义：缺失的定义警告并跳过（对齐 resolver 的 lenient 语义）
   const defs: MCPDefinition[] = [];
@@ -268,12 +241,13 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
     } else {
       result.actions.push('启用的 MCP 列表为空且目标不存在，跳过写入');
     }
-    const nextLock = mergeLock(
-      prevLock,
-      { harness: name, mcpFile: target, mcpBackup: result.backup, managedMcp: defs.map((d) => d.name), mcpDigest },
-      'mcp',
-    );
-    writeHarnessLock(nextLock, lockPath);
+    const nextLock = updateTarget(prevLock, name, target, {
+      side: 'mcp',
+      backup: result.backup,
+      managed: defs.map((d) => d.name),
+      mcpDigest,
+    });
+    writeProjectionLock(nextLock, lockPath);
   }
 
   return result;
@@ -302,9 +276,9 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
   }
 
   // 先读 lock：损坏则在备份和写入之前报错返回
-  let prevLock: HarnessLock | undefined;
+  let prevLock: ProjectionLock | undefined;
   try {
-    prevLock = readHarnessLock(lockPath);
+    prevLock = readProjectionLock(lockPath);
   } catch (e) {
     result.errors.push(e instanceof Error ? e.message : String(e));
     return result;
@@ -343,18 +317,13 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
   }
 
   if (!dryRun) {
-    const nextLock = mergeLock(
-      prevLock,
-      {
-        harness: name,
-        modelFile: target,
-        modelBackup: result.backup,
-        model,
-        modelDigest: written ? modelDigestOf(written, mc, model) : undefined,
-      },
-      'model',
-    );
-    writeHarnessLock(nextLock, lockPath);
+    const nextLock = updateTarget(prevLock, name, target!, {
+      side: 'model',
+      backup: result.backup,
+      model,
+      modelDigest: written ? modelDigestOf(written, mc, model) : undefined,
+    });
+    writeProjectionLock(nextLock, lockPath);
   }
 
   return result;

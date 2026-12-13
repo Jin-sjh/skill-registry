@@ -1,7 +1,8 @@
 // 全局设置与状态概览（桌面端的 getState / setMode / setLink / setShareRegistry）。只读写配置，不输出文字。
 import type { HarnessConfig, LinkMode, Mode } from '../types.js';
 import type { AgentContext } from '../sdk/context.js';
-import { hasProjectConfig, readConfig, writeConfig } from './context.js';
+import { updateAgentSettings } from '../scenes/load.js';
+import { hasProjectConfig, readConfig } from './context.js';
 
 export interface Settings {
   mode: Mode;
@@ -15,13 +16,10 @@ export function getSettings(ctx: AgentContext): Settings {
 }
 
 // 只改传入的字段；读一次、写一次（与桌面端逐项设置时的读写次数一致）。
+// 新旧两种结构都只改这几个键，不触发迁移（scene-model：稳定分组 settings 的语义不变）。
 export function setSettings(ctx: AgentContext, patch: Partial<Settings>): Settings {
-  const cfg = readConfig(ctx);
-  if (patch.mode !== undefined) cfg.mode = patch.mode;
-  if (patch.link !== undefined) cfg.link = patch.link;
-  if (patch.shareRegistry !== undefined) cfg.share_registry = patch.shareRegistry;
-  writeConfig(ctx, cfg);
-  return { mode: cfg.mode, link: cfg.link, shareRegistry: cfg.share_registry };
+  const s = updateAgentSettings(ctx.paths.configFile, { mode: patch.mode, link: patch.link, share_registry: patch.shareRegistry });
+  return { mode: s.mode, link: s.link, shareRegistry: s.share_registry };
 }
 
 export interface StateOverview extends Settings {

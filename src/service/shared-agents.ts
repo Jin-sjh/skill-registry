@@ -5,7 +5,8 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { allAdapters, toLegacyProfile } from '../adapters/load.js';
-import { loadConfig, loadProjectConfig, projectConfigPath, projectViewDir, resolveRegistryDir } from '../config.js';
+import { loadProjectConfig, projectConfigPath, projectViewDir, resolveRegistryDir } from '../config.js';
+import { loadLegacyView } from '../scenes/agent-config.js';
 import type { SkillsConfig } from '../config.js';
 import { listSkills } from '../registry.js';
 import { resolveContext } from '../resolver.js';
@@ -85,7 +86,7 @@ export function sharedAgents(ctx: AgentContext): SharedView {
     const configFile = join(profile.configDir, 'config.toml');
     if (seen.has(configFile) || !existsSync(configFile)) continue;
     seen.add(configFile);
-    const other = loadConfig(configFile);
+    const other = loadLegacyView(ctx.home, configFile);
     const otherRegistry = resolveRegistryDir(
       { registryDir: profile.registryDir, sharedRegistryDir: ctx.paths.sharedRegistryDir },
       other,

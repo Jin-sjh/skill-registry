@@ -6,7 +6,7 @@
 import { lstatSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { allAdapters } from '../adapters/load.js';
-import { readHarnessLock } from '../lock.js';
+import { projectionBackups, readProjectionLock } from '../lock.js';
 import { buildContext } from '../sdk/context.js';
 import type { AgentContext } from '../sdk/context.js';
 import { scanBackups } from './scan.js';
@@ -35,15 +35,14 @@ export function removeTree(path: string): void {
 
 const norm = (p: string): string => resolve(p).toLowerCase();
 
-// 各 Agent 的 harness.lock 里记录的 MCP 与模型备份路径。
+// 各 Agent 的 harness.lock 里全部目标记录的备份路径。
 function lockedBackups(ctx: AgentContext): string[] {
   const out: string[] = [];
   for (const a of allAdapters(ctx.home)) {
     const c = a.name === ctx.adapter.name ? ctx : buildContext({ agent: a.name, home: ctx.home, env: ctx.env, platform: ctx.platform });
     try {
-      const lock = readHarnessLock(c.paths.harnessLockFile);
-      if (lock?.mcpBackup) out.push(lock.mcpBackup);
-      if (lock?.modelBackup) out.push(lock.modelBackup);
+      // 按目标文件的记录：任一目标记录的备份都不清理（scene-model backup-restore）
+      out.push(...projectionBackups(readProjectionLock(c.paths.harnessLockFile)));
     } catch {
       // 锁损坏：无法知道它引用了哪份备份，下面整体跳过投影备份的清理
       out.push('*');
