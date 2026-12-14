@@ -35,6 +35,13 @@ function client(root?: string): Client {
   return baseClient.withProjectRoot(root);
 }
 
+// 指定 Agent 的 client（首次引导要逐个检测到的 Agent 导入技能）；不给 agent 时用启动时确定的默认 Agent。
+function clientOf(agent: string | undefined, root?: string): Client {
+  if (!agent) return client(root);
+  const c = client(root).context;
+  return createClient({ agent, home: c.home, env: c.env, platform: c.platform, projectRoot: root });
+}
+
 function workbench(root?: string): Workbench {
   const c = client(root).context;
   return createWorkbench({ home: c.home, env: c.env, platform: c.platform, projectRoot: root });
@@ -151,14 +158,19 @@ function agentRows(root: string | undefined) {
 
 const handlers: Record<string, Handler> = {
   // ---- 工作台 ----
-  'workbench.state': (_p, root) => ({
-    agent: currentAgentName(),
-    migration: client(root).migrate.notice(),
-    migrated: workbench(root).migrated(),
-    overview: client(root).settings.overview(),
-    agents: agentRows(root),
-    projects: client(root).projects.list(),
-  }),
+  'workbench.state': (_p, root) => {
+    const agents = agentRows(root);
+    const migrated = workbench(root).migrated();
+    return {
+      agent: currentAgentName(),
+      migration: client(root).migrate.notice(),
+      migrated,
+      configured: migrated || agents.some((a) => a.configured), // 没有任何配置时界面显示首次使用引导
+      overview: client(root).settings.overview(),
+      agents,
+      projects: client(root).projects.list(),
+    };
+  },
   'workbench.use': (p, root) =>
     workbench(root).use(p.unpin ? undefined : p.scene, { dryRun: Boolean(p.dryRun), scope: p.scope === 'project' ? 'project' : 'global', unpin: Boolean(p.unpin), keep: Boolean(p.keep) }),
   'workbench.sync': (p, root) =>
@@ -189,7 +201,7 @@ const handlers: Record<string, Handler> = {
   'library.list': (_p, root) => client(root).registry.list(),
   'library.why': (p, root) => client(root).registry.why(p.name),
   'library.install': (p, root) => client(root).registry.install({ source: p.source, apply: Boolean(p.apply), skills: p.skills, all: Boolean(p.all) }),
-  'library.import': (p, root) => client(root).registry.import({ apply: Boolean(p.apply), projectOnly: Boolean(p.projectOnly) }),
+  'library.import': (p, root) => clientOf(p.agent, root).registry.import({ apply: Boolean(p.apply), projectOnly: Boolean(p.projectOnly) }),
   'library.update': (p, root) => client(root).registry.update({ name: p.name, apply: Boolean(p.apply) }),
   'library.uninstall': (p, root) => client(root).registry.uninstall({ target: p.target, apply: Boolean(p.apply), force: Boolean(p.force) }),
   'library.orphans': (_p, root) => client(root).registry.orphans(),

@@ -87,8 +87,8 @@ export function materialize(
     }
   }
 
-  // 2) 建立解析集的链接
-  mkdirSync(viewDir, { recursive: true });
+  // 2) 建立解析集的链接（dry-run 不创建视图目录）
+  if (!dryRun) mkdirSync(viewDir, { recursive: true });
   for (const s of skills) {
     const target = join(viewDir, s.name);
     const src = s.dir;

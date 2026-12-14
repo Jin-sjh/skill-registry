@@ -105,3 +105,13 @@ const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 export const click = (sel) => `(()=>{const e=${q(sel)};if(!e)return ${JSON.stringify('MISSING:' + sel)};e.click();return ''})()`;
 export const setv = (sel, v) => `(()=>{const e=${q(sel)};if(!e)return ${JSON.stringify('MISSING:' + sel)};e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('change',{bubbles:true}));return ''})()`;
 export const nav = (view) => click(`#nav [data-view="${view}"]`);
+
+// 用构建产物的命令行在沙箱里准备状态（只写沙箱主目录）。legacy=true 时写旧结构（内部测试开关）。
+import { spawnSync } from 'node:child_process';
+export function runCli(box, args, { agent = 'claude-code', legacy = false, cwd } = {}) {
+  const env = { ...process.env, USERPROFILE: box.sandbox, HOME: box.sandbox, APPDATA: box.appData, LOCALAPPDATA: box.localAppData, SKILLS_AGENT: agent };
+  for (const k of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CODEBUDDY_CONFIG_DIR']) delete env[k];
+  if (legacy) env.SKILLS_LEGACY_WRITES = '1';
+  const r = spawnSync(process.execPath, [join(repo, 'dist', 'index.js'), ...args], { cwd: cwd ?? box.proj, env, encoding: 'utf8' });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}

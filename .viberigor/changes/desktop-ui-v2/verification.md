@@ -14,6 +14,10 @@
 | 1.4 | `npx vitest run api-desktop-v2 api-agents` | 通过 | 见下“C0 旧测试的处理” |
 | 1.5 | `npx vitest run static-guards`；`node .viberigor/changes/desktop-ui-v2/evidence/walkthrough-ui-v2.mjs` | 静态守卫 13 通过；走查 7/7 | 走查在真实 Electron 里确认：ES 模块在 `file://` 下可加载，CSP 无报错，六个导航与标题一致，范围条存在，旧方法被拒绝，IPC 失败在错误条显示，沙箱无写入，无控制台错误 |
 | 1.6 | `npx tsc --noEmit`；`npm run build`；`npx vitest run` | tsc 与构建通过；86 个文件，1051 passed、0 failed、2 skipped | 文件数与用例数比阶段 5（88 个、1082）少，原因是删除了 3 个旧特征测试文件，见下 |
+| 2.1 | `npx vitest run api-workbench` | 8 通过 | 先写测试后实现：新增 `configured`（首次引导判据）与 `library.import` 的 `agent` 参数两处先红后绿。**发现并修复一个既有缺陷**：`materialize` 在 dry-run 时也创建不存在的视图目录（预览有副作用，违反“预览零写入”），改为 dry-run 不建目录，并有回归用例 |
+| 2.2 | 沙箱走查“C1 场景切换” | 6/6 | 真实 Electron：预览对话框列出逐 Agent 改动，预览与取消均不写文件，确认后当前场景与逐 Agent 结果显示，视图中出现技能链接 |
+| 2.3 | 沙箱走查“C1 首次使用引导”“C1 迁移提示” | 6/6 与 5/5 | 引导：创建配置后进入可选导入，预览导入不写文件；迁移：预览与取消不改文件，确认后出现备份文件、提示消失、出现切换器 |
+| 2.4 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；`walkthrough-ui-v2.mjs` | tsc 与构建通过；87 个文件，1059 passed、0 failed、2 skipped；走查 24/24 | 走查在沙箱主目录中运行，未触碰真实 Agent 目录 |
 
 ### C0 旧测试的处理
 
@@ -56,6 +60,7 @@
 | 检查点 | 内容 | 结果 |
 |---|---|---|
 | C0 | IPC 薄封装、界面骨架、范围条、错误条、`main.ts` 去重启 | 1.1–1.6 完成；见上 |
+| C1 | 工作台页：每 Agent 一行、场景预览与确认、首次引导、迁移提示 | 2.1–2.4 完成；见上 |
 
 ## 交付
 

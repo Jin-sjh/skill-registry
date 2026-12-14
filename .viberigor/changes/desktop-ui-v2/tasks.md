@@ -37,22 +37,22 @@
 
 ## 2. C1 工作台页
 
-- [ ] 2.1 `workbench.state` 与 `workbench.use` 的 IPC 测试与实现（逐 Agent 状态、预览、执行、迁移提示字段）
+- [x] 2.1 `workbench.state` 与 `workbench.use` 的 IPC 测试与实现（逐 Agent 状态、预览、执行、迁移提示字段）
   - Files: `src/electron/api.ts`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：三 Agent 夹具的状态行、`dryRun` 不写文件、确认后结果与预览一致、一个 Agent 失败不影响其余、未迁移时带 `migration`
   - Verify: `npx vitest run api-desktop-v2 -t workbench`
   - Depends on: 1.2
-- [ ] 2.2 工作台页渲染：当前场景、每 Agent 一行、场景切换器、预览与确认、逐 Agent 结果
+- [x] 2.2 工作台页渲染：当前场景、每 Agent 一行、场景切换器、预览与确认、逐 Agent 结果
   - Files: `public/pages/workbench.js`、`public/ui.css`
   - Steps: 渲染 `workbench.state` → 切换器调用 `dryRun` 展示预览 → 确认调用执行 → 失败显示原因
   - Verify: 沙箱走查片段（C1）：预览前后文件不变，确认后与预览一致
   - Depends on: 2.1、1.5
-- [ ] 2.3 首次使用引导与迁移提示
+- [x] 2.3 首次使用引导与迁移提示
   - Files: `public/pages/workbench.js`、`src/electron/api.ts`
   - Steps: 无配置时显示引导（检测、创建 `general`、可选导入并预览）→ 有旧配置时显示迁移提示（预览、确认、备份位置）
   - Verify: IPC 层测试；沙箱走查片段：未确认前配置文件不变
   - Depends on: 2.2
-- [ ] 2.4 C1 检查点
+- [x] 2.4 C1 检查点
   - Files: `.viberigor/changes/desktop-ui-v2/evidence/`（走查脚本骨架）、verification.md
   - Steps: 写 `walkthrough-ui-v2.mjs` 的骨架并跑工作台部分；构建与全量测试
   - Verify: 走查通过，真实 Agent 目录不变；`npx vitest run` 通过
