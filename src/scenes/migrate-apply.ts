@@ -108,7 +108,8 @@ export function applyMigration(opts: ApplyOptions): MigrationPlan {
       let committed = false;
       try {
         // 第 2 步：备份与日志（日志先写，使复原能找到已做的备份）
-        fs.writeFile(logPath, JSON.stringify(log, null, 2));
+        fs.writeFile(`${logPath}.tmp`, JSON.stringify(log, null, 2)); // 先写临时文件再改名：被杀时不会留下截断的日志
+        fs.rename(`${logPath}.tmp`, logPath);
         for (const f of log.files) if (f.backup) fs.copyFile(f.path, f.backup);
         // 第 3 步
         fs.writeFile(pendingPath(home), serializeWorkbench(plan.workbench));
@@ -155,6 +156,7 @@ function restoreFromLog(home: string, log: MigrationLog, fs: FsOps): void {
   for (const f of log.files) if (f.backup) tryDo(() => fs.rm(f.backup!));
   tryDo(() => fs.rm(pendingPath(home)));
   tryDo(() => fs.rm(migrationLogPath(home)));
+  tryDo(() => fs.rm(`${migrationLogPath(home)}.tmp`));
 }
 
 // 启动时的崩溃恢复：有 pending 说明提交前中断，按日志复原；没有 pending 而有日志说明已提交（或尚未改写任何文件），
@@ -169,7 +171,16 @@ export function recoverMigration(home: string, fs: FsOps = realFs): 'none' | 're
       fs.rm(pendingPath(home));
       return 'cleaned';
     }
-    const log = JSON.parse(fs.readFile(logPath).toString('utf8')) as MigrationLog;
+    let log: MigrationLog;
+    try {
+      log = JSON.parse(fs.readFile(logPath).toString('utf8')) as MigrationLog;
+    } catch {
+      // 日志不完整：日志总是在备份与改写之前写完，此时没有改动过任何文件，丢弃即可
+      fs.rm(logPath);
+      fs.rm(`${logPath}.tmp`);
+      fs.rm(pendingPath(home));
+      return 'cleaned';
+    }
     if (fs.exists(pendingPath(home))) {
       restoreFromLog(home, log, fs);
       return 'restored';

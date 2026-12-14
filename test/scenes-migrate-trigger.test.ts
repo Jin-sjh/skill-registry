@@ -217,6 +217,29 @@ describe('命令行：自动迁移打开（C6）', () => {
     expect(after.items.some((i: { id: string }) => i.id === 'migration.pending')).toBe(false);
   });
 
+  it('--json 与 --dry-run、scene list：尚未迁移时提示进入 warnings 或标准错误，data 不变', () => {
+    const { home, project } = fixture();
+    const run = cliIn(home, project, 'claude-code');
+    const before = tree(home);
+    for (const args of [['list'], ['scene', 'list'], ['use', 'general', '--dry-run']]) {
+      const o = JSON.parse(run(...args, '--json').out);
+      expect(o.warnings, args.join(' ')).toEqual([MIGRATION_NOTICE]);
+    }
+    expect(run('use', 'general', '--dry-run').err).toContain(MIGRATION_NOTICE);
+    expect(tree(home)).toEqual(before);
+    run('migrate', '--apply');
+    expect(JSON.parse(run('list', '--json').out).warnings).toBeUndefined();
+  });
+
+  it('迁移日志被截断（写到一半被杀）：命令不崩溃，丢弃日志后照常迁移', () => {
+    const { home, project } = fixture();
+    writeFileSync(migrationLogPath(home), '{"version": 1, "stamp": "2026');
+    const r = cliIn(home, project, 'claude-code')('use', 'general');
+    expect(r.code).toBe(0);
+    expect(existsSync(migrationLogPath(home))).toBe(false);
+    expect(existsSync(workbenchPath(home))).toBe(true);
+  });
+
   // design 风险表：旧版本（如旧版桌面端）改写后的配置丢掉 schema 键，doctor 检出并提示同时升级
   it('doctor：迁移后某个 Agent 的配置不是 schema 2（被旧版本改写）时报警告', () => {
     const { home, project } = fixture();

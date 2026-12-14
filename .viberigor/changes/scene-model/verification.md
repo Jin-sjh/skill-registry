@@ -99,6 +99,19 @@
 
 ## 规格一致性
 
+独立代理（`vr-spec-verify`，只读，未运行测试）的结论：任务 36/36 已勾选；CRITICAL 0；WARNING 7；SUGGESTION 4。逐条处理：
+
+| # | 级别 | 内容 | 处理 |
+|---|---|---|---|
+| W1 | WARNING | 读命令与预览命令的“尚未迁移”提示只覆盖部分命令，`--json` 下丢失 | **已修**：`dispatch` 统一处理，文字模式写标准错误，`--json` 写顶层 `warnings`；覆盖 `list/why/store`、`harness list`、`agent list`、`config get`、`scene list/show/export`、`use/sync/add/remove --dry-run`；新增用例 |
+| W3 | WARNING | 设置写入（`updateAgentSettings`）未持 `workbench.lock`，与设计 D1 不符 | **已修**：加锁（同进程嵌套持锁不重复加锁） |
+| W2 | WARNING | 设计 D12 的 SDK `scene.pin/unpin` 未实现，固定只能经 `createWorkbench().use` | **待用户决定**：补方法，或把 D12 改为“固定经多 Agent 入口” |
+| W4 | WARNING | 7.8 要求去掉旧分支，但保留了内部开关 `SKILLS_LEGACY_WRITES` 与 `autoMigrate` 选项，未写进设计 | **待用户决定**：在 design 的 Compatibility 记为“测试专用旧写入开关”并删除 `autoMigrate` 死选项，或接受 |
+| W5 | WARNING | 7.6 的“`legacy-output` 改为断言新输出”未做 | 已在 7.6 行记录为偏离；**待用户确认**接受，或补用例 |
+| W6 | WARNING | “已有旧配置时 `init` 先迁移”缺测试 | **待处理**（补一条未迁移夹具上的 `init` 用例） |
+| W7 | WARNING | 导出密钥参数形态（`--api-key=<redacted>`）与规格字面（`<redacted>`）不一致 | **待用户决定**：改规格措辞（建议，行为更便于补填） |
+| S1–S4 | SUGGESTION | 迁移日志提交后改名而非删除（设计未同步）；D13 的 `sceneSubscriptions` 与 `orphans.ts` 命名与设计不符；`use --scope project` 在逐 Agent 前就写 `.skills.toml`；过程性（部分任务测试晚于实现，已在对应行记录） | 不处理，S1、S2 建议同步回 design |
+
 ## 回归验证
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
@@ -106,8 +119,18 @@
 
 ## 审查
 
+独立审查（`vr-requesting-code-review`，范围 `8f4a285^..HEAD`，只读）共 14 条。已核实后处理的，和仍待决定的：
+
 | 意见 | 来源 | 处理 |
 |---|---|---|
+| 2 迁移日志非原子写入，被杀后留下截断 JSON，之后所有命令抛 `SyntaxError` | 审查，important | **已修并读码核实**：日志先写 `.tmp` 再改名；恢复时无法解析的日志视为“尚未改动任何文件”并丢弃；失败清理也删 `.tmp`。新增用例（截断日志下 `use` 成功）。修的过程中发现原有的“第 N 次文件操作抛错”测试会因多出的临时文件失败，已在清理里补上 |
+| 1 迁移写入用锁外采集的旧输入，并发进程可覆盖别人已迁移的结果 | 审查，important | **待用户决定**：拿锁后重新采集并重新计划（改动在 `migrate-apply.ts` 与调用方，涉及核对语义） |
+| 3 崩溃恢复可能用半截备份覆盖原文件、误判是否已提交、失败时仍删备份 | 审查，important | **待用户决定**：备份完成标记，只在标记存在时还原；失败保留备份 |
+| 4 Codex 区段编辑器会删掉用户加在受管 server 上的子表与键（`[mcp_servers.x.tools.y]`、`startup_timeout_sec` 等），两层校验都放行 | 审查，important（审查者用 dist 实测） | **待用户决定**：删除前检测非本工具生成的内容，警告或拒绝（`projection-unsafe`） |
+| 5 `scene export` 脱敏漏掉无前导 `-` 的 `KEY=value`、分开的 `--api-key <值>`、`Authorization: Bearer`、url 的 userinfo 与路径令牌、名字不含 key/token 的查询参数 | 审查，important（实测） | **待用户决定**：加启发式；这是验收 6“导出文件不含密钥”的缺口 |
+| 6 项目范围 `use` 多 Agent 时共用一份项目 `.skills.lock`，第二个 Agent 的按锁收窄失效，残留旧技能 | 审查，important（读码推出，未实测） | **待用户决定**：按 Agent 记录项目锁，或循环前读一次锁 |
+| 7–14 收窄只按名字判定；Codex 每次投影多一个空行；导出带出本机路径与凭据 URL；盘符大小写；`SKILLS_LEGACY_WRITES` 无测试环境守卫；`--rollback` 中途失败半回退；场景名 `__proto__` 等；capture 丢未建模字段 | 审查，nit | 未处理，等用户决定范围 |
+
 
 ## QA
 

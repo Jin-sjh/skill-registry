@@ -46,6 +46,7 @@ export interface RunOptions {
 interface Outcome {
   data: unknown;
   render: () => void;
+  warnings?: string[]; // --json 时放在顶层 warnings（scene-management：只读与预览命令的“尚未迁移”提示）
 }
 
 // 业务上的“用法错误”：文字模式打印到 stderr，JSON 模式作为 status=usage 的数据（退出码 0，与文字模式一致）。
@@ -485,11 +486,18 @@ function isReadCommand(command: string, flags: string[]): boolean {
   return command === 'config' && flags[0] === 'get';
 }
 
+// 预览命令（--dry-run）同样不写文件，使用内存中的迁移结果
+const isPreview = (command: string, flags: string[]): boolean => flags.includes('--dry-run') && ['use', 'sync', 'add', 'remove'].includes(command);
+// scene list/show/export 的文字提示由各自的渲染输出，这里只补 --json 的 warnings
+const isSceneRead = (command: string, flags: string[]): boolean => command === 'scene' && ['list', 'show', 'export'].includes(flags[0]);
+
 function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
-  if (!isReadCommand(command, flags) || s.workbench().legacy()) return dispatchCommand(s, command, flags, home);
+  const text = isReadCommand(command, flags) || isPreview(command, flags);
+  if (!(text || isSceneRead(command, flags)) || s.workbench().legacy()) return dispatchCommand(s, command, flags, home);
   const notice = s.client().migrate.notice();
   const o = dispatchCommand(s, command, flags, home) as Outcome;
-  return notice ? { ...o, render: () => (err(notice), o.render()) } : o;
+  if (!notice) return o;
+  return { ...o, warnings: [notice], render: text ? () => (err(notice), o.render()) : o.render };
 }
 
 function dispatchCommand(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
@@ -664,7 +672,7 @@ export function run(rawArgs: string[], opts: RunOptions = {}): number | Promise<
     };
     const finish = (outcome: Outcome): number => {
       if (json) {
-        console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data }, null, 2));
+        console.log(JSON.stringify({ ok: true, agent: session.agent, command: command || null, data: outcome.data, ...(outcome.warnings?.length ? { warnings: outcome.warnings } : {}) }, null, 2));
       } else {
         outcome.render();
       }
