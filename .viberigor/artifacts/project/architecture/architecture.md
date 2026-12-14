@@ -27,7 +27,7 @@
 | `src/registry/` | 来源取用与入库：树哈希（`hash.ts`）、来源索引与写锁（`sources.ts`）、安装事务与暂存清理（`txn.ts`）、本地、ZIP、GitHub 来源（`fetch/`） | `fflate`、`smol-toml` | `hashTree`、`readSources`、`updateSources`、`planInstall`、`commitInstall`、`removeStaging`（见 ADR-0009） |
 | `src/backups/` | 备份扫描与 ID（`scan.ts`）、恢复（`restore.ts`）、按目标保留 20 份（`retention.ts`） | `linking/`、`lock.ts` | `scanBackups`、`restoreFileBackup`、`restoreViewBackup`、`pruneBackups`（见 ADR-0010） |
 | `src/cli/` | 参数解析、`--json`、按命令渲染文字输出（`render/`） | `sdk/` | 命令行（见接口契约） |
-| `src/electron/main.ts`、`preload.ts`、`api.ts` | 桌面端进程、IPC 桥、方法分派；启动时在运行期确定 Agent | `sdk/`、`agents/resolve.ts` | IPC 通道 `api`，`dispatch(method, params)` |
+| `src/electron/main.ts`、`preload.cts`、`api.ts` | 桌面端进程、IPC 桥、方法分派；`api.ts` 是按页面分组的 IPC 薄封装（只取 SDK 对象、调用、把业务失败状态转成 `{ ok:false, error }`，不含业务流程；`dispatch` 是异步的），方法有 `workbench.*`、`projects.*`、`scene.*`、`library.*`、`mcp.*`、`agents.*`、`settings.*`、`health.*`、`backups.*`、`migrate.*`，保留 `getAgents`；`main.ts` 另提供只返回路径的 `pickDirectory` | `sdk/`、`agents/resolve.ts` | IPC 通道 `api` 与 `pickDirectory`，`dispatch(method, params)` |
 | `src/config.ts` | 旧结构 `config.toml`（schema 1）与项目 `.skills.toml`（含 `scene` 固定）的读写；项目根查找。schema 2 的 Agent 配置由 `scenes/` 读写 | `adapters/` | `loadConfig`、`saveConfig`、`loadProjectConfig`、`findProjectRoot` |
 | `src/registry.ts` | 扫描真源目录（跳过点开头的名字）；按 name 与版本范围取技能；迁移与并表 | `yaml.ts`、`version.ts` | `listSkills`、`getSkill`、`planMigrate`、`migrateLegacyRegistries` |
 | `src/resolver.ts` | 按订阅递归解析依赖；合并全局与项目订阅，项目同名优先 | `registry.ts`、`version.ts` | `resolveSubscriptions`、`resolveContext` |
@@ -35,7 +35,7 @@
 | `src/linking/` | 链接策略与 `auto` 顺序（`strategy.ts`）、临时名准备加换入的原子落地（`atomic-copy.ts`）、保留链接的备份与恢复（`backup.ts`）、链接状态（`status.ts`）、可注入的文件操作（`fs-ops.ts`） | — | `placeEntry`、`autoOrderFor`、`backupView`、`restoreView`、`linkStatus`（见 ADR-0008） |
 | `src/lock.ts` | `.skills.lock` 读写；`harness.lock` 读写，schema 2 按目标文件分条，读 schema 1 时转换（损坏时抛 `LOCK_CORRUPT`） | — | `writeLock`、`readLockedNames`、`readHarnessLock`、`writeHarnessLock` |
 | `src/harness.ts` | 旧投影路径（schema 1 配置、`SKILLS_NO_MIGRATE` 下使用）与共用的条目形状、摘要计算；合并 `harness.lock` 时按 ADR-0010 处理备份路径 | `lock.ts` | `projectMcp`、`projectModel`、`harnessRestore`、`toMcpServerEntry`、摘要函数 |
-| `public/` | 桌面端界面 | 经 preload 调用 `api` | — |
+| `public/` | 桌面端界面：ES 模块 `core.js`（IPC 调用、错误条、确认对话框）、`ui.js`（路由、范围条）、`pages/` 下六个页面；无内联脚本与内联样式（CSP `script-src 'self'`） | 经 preload 调用 `api` | — |
 | `src/yaml.ts`、`src/version.ts`、`src/crypto.ts`、`src/doctor.ts`、`src/types.ts` | frontmatter 解析、版本范围、条目哈希、依赖扫描、共享类型 | — | 各自的导出函数 |
 
 **已解决：CLI 与桌面端的重复。** 原来 `index.ts` 与 `electron/api.ts` 各自实现同步、场景切换、harness 等流程。agent-adapter-sdk 把流程收进 `service/`，两个入口都经 SDK client 调用（ADR-0006）。
@@ -141,7 +141,7 @@
 | 沙箱走查 | 构建产物在子进程里按真实用法跑生命周期全流程，同时监视真实 Agent 目录不变 | `node .viberigor/changes/archive/2026-12-12-registry-foundation/evidence/walkthrough.mjs` | registry-foundation 交付时通过 |
 | 构建 | 类型检查 | `npm run build` | 通过 |
 | CLI 端到端 | 各子命令的实际输出，与冻结基线逐字节比对 | `.viberigor/artifacts/project/context/baseline-cli/` 的 `capture-v2.sh`（`out-v2/`）与 `capture-agents-v2.sh`（`out-agents-v2/`），输出目录用绝对路径，重新采集后 `diff -r`。scene-model 之前的 `capture.sh`、`out/` 已退役（旧输出在 `legacy-output` 测试里以内部开关固定） | 改动命令行或服务层时运行；未在 `npm test` 里重放（记为后续） |
-| 桌面端 | 界面与 IPC 路径 | 手工（`npm run app:dev`） | 未覆盖 |
+| 桌面端 | IPC 方法（按页面分组的测试）、`public/` 静态守卫（无内联脚本与样式、技能库页无孤立版本删除动作）、沙箱里启动真实 Electron 逐页走查与对比度、溢出检查 | `npm test`；`node .viberigor/changes/desktop-ui-v2/evidence/walkthrough-ui-v2.mjs`；`check-ui-v2.mjs`（归档后在 `.viberigor/changes/archive/` 下同路径） | 通过 |
 
 **靠人工验证的行为：** 真实 `~/.claude/skills` 等目录上的 sync；各 Agent 能否读取投影后的 `.mcp.json`。这些行为依赖外部工具，测试无法模拟。
 

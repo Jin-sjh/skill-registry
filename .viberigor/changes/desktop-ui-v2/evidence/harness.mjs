@@ -75,7 +75,13 @@ export async function launch(box, port) {
     else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') consoleErrors.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
     else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') consoleErrors.push(d.params.entry.text);
   };
-  const send = (method, params = {}) => new Promise((ok) => { const i = ++id; pending.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })); });
+  // 每条 CDP 命令最多等 30 秒：超时就报错，不让走查脚本无限挂起（截图在窗口被遮挡时偶尔收不到回应）
+  const send = (method, params = {}) => new Promise((ok, bad) => {
+    const i = ++id;
+    const timer = setTimeout(() => { pending.delete(i); bad(new Error(`CDP 超时：${method}`)); }, 30000);
+    pending.set(i, (d) => { clearTimeout(timer); ok(d); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   const ev = async (expression) => {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

@@ -28,6 +28,10 @@
 | 5.1 | `npx vitest run api-health`（agents/settings 3 个）；沙箱走查“C4 Agent 与设置” | 通过；走查 5/5 | 先写测试：模式与同步方式修改生效、非法值与未知项被拒且设置不变、覆盖路径预检（相对路径、不存在的目录被拒，存在的被接受）。**与规格的差异**：规格场景写“显示 SDK 返回的原因”，但 SDK 的 `setAgentPath` 不检查路径是否存在，所以预检放在 IPC 层（`checkAgentPath`），技能目录要已存在、MCP 与模型文件所在目录要已存在；属于界面层校验，不改 SDK。`settings.*` 新增 `agent` 参数，设置按所选 Agent 作用。走查暴露一个页面缺陷并已修：失败后 `refresh()` 会清掉错误条，现在失败时保留页面与错误条 |
 | 5.2 | `npx vitest run api-health`（health/backups 3 个）；沙箱走查“C4 健康与备份” | 通过；走查 11/11 | 先写测试：悬空链接与过期副本被检出且标明修复方式；一键修复先备份，修复后复查为零错误；配置损坏被检出（错误级别），修复不改它、`fixed` 为空；备份恢复默认预览不写文件，确认后恢复，未知备份被拒。`health.*`、`backups.*` 新增 `agent` 参数（视图与投影文件按 Agent 不同）。配置损坏的页面走查未做，只在 IPC 层验证 |
 | 5.3 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；`walkthrough-ui-v2.mjs` | tsc 与构建通过；90 个文件，1077 passed、0 failed、2 skipped；走查 80/80（连跑 2 次） | 沙箱主目录，未触碰真实 Agent 目录 |
+| 6.1 | `node .viberigor/changes/desktop-ui-v2/evidence/walkthrough-ui-v2.mjs`；前后各生成真实 `~/.claude/skills`、`~/.codex/skills`、`~/.codebuddy/skills`、`~/.skills-registry` 及主要配置文件的内容哈希清单并 `cmp` | 80/80 步通过，退出码 0；真实目录清单（1044 个文件）前后逐字节相同 | 走查在沙箱主目录里启动真实 Electron（同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`，清空三个 Agent 配置目录变量），用 CDP `Browser.close` 关闭自己启动的进程，没有按进程名结束。覆盖：骨架、首次引导、迁移提示、场景切换、场景页、技能库、MCP、Agent 与设置、健康与备份。窗口内控制台错误为 0。六个页面均已接入，`public/` 里不再有“接入中”占位。截图 12 张在 `evidence/shots-v2/` |
+| 6.2 | `node .viberigor/changes/desktop-ui-v2/evidence/check-ui-v2.mjs` | 退出码 0：浅色与深色、六页加对话框与错误条，对比度低于 4.5:1 的项 0；880×600 下溢出 0；24 类样本全部取到 | **检查发现一个真实问题并已修**：880 宽下 Agent 页的 8 列表格右边缘超出视口 10 像素（操作列不换行），改为该列允许换行后溢出为 0。迁移提示条、提示卡、标签、行内代码、警告行在沙箱里到不了，用同样的类名放了合成样本只量对比度，量完即删，这一点在脚本里有注释。脚本首次运行曾因截图收不到回应而挂住，给 CDP 命令加了 30 秒超时并让截图重试 |
+| 6.3 | `grep ^import src/electron/api.ts`；`npx vitest run static-guards`；`grep` 旧方法名 | `api.ts` 只导入 `node:fs`、`node:path`、`../agents/resolve.js`、`../sdk/index.js`；守卫 13 通过；README 与架构文档里没有旧方法名 | README 第 13 与 16 节、`architecture.md` 的 electron 与 public 两行以及测试表的“桌面端”行已改为新页面与新方法。`node:fs`、`node:path` 是为覆盖路径预检引入的 |
+| 6.4 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；`capture-v2.sh`、`capture-agents-v2.sh` 与冻结目录 `diff -r` | tsc 与构建通过；90 个文件，1077 passed、0 failed、2 skipped；两份 v2 基线均无差异 | CLI 输出未变（`materialize.ts` 的 dry-run 不建视图目录只影响预览，基线不含这一路径） |
 
 ### C0 旧测试的处理
 
@@ -74,6 +78,7 @@
 | C2 | 场景页：四种创建、按面编辑、固定、导入导出 | 3.1–3.3 完成；见上 |
 | C3 | 技能库页与 MCP 页 | 4.1–4.4 完成；见上 |
 | C4 | Agent 与设置页、健康与备份页 | 5.1–5.3 完成；见上 |
+| C5 | 真实 Electron 走查、对比度与溢出检查、文档更新、汇总验证 | 6.1–6.4 完成；见上 |
 
 ## 交付
 

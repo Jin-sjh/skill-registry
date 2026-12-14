@@ -123,23 +123,23 @@
 
 ## 6. C5 真实 Electron 走查与交付前自检
 
-- [ ] 6.1 完整沙箱走查 `walkthrough-ui-v2.mjs`：六页逐页点击，窗口内无控制台错误，截图归档
+- [x] 6.1 完整沙箱走查 `walkthrough-ui-v2.mjs`：六页逐页点击，窗口内无控制台错误，截图归档
   - Files: `.viberigor/changes/desktop-ui-v2/evidence/walkthrough-ui-v2.mjs`、截图
   - Steps: 同时覆盖 `USERPROFILE`、`HOME`、`APPDATA`、`LOCALAPPDATA`，清空三个 Agent 配置目录变量 → CDP 驱动 → 记录每步反馈 → 不按进程名结束 Electron
   - Verify: 脚本退出码 0；前后核对真实 `~/.claude`、`~/.codex`、`~/.codebuddy` 不变
   - Depends on: 5.3
-- [ ] 6.2 主题、对比度与溢出检查
+- [x] 6.2 主题、对比度与溢出检查
   - Files: `.viberigor/changes/desktop-ui-v2/evidence/check-ui-v2.mjs`（沿用旧脚本）
   - Steps: 浅色与深色、880×600 下六页的对比度（不低于 4.5:1）与溢出检查
   - Verify: 无低于 4.5:1 的项，溢出为 0
   - Depends on: 6.1
-- [ ] 6.3 `api.ts` 无业务逻辑的核对与文档更新
+- [x] 6.3 `api.ts` 无业务逻辑的核对与文档更新
   - Files: `README.md`（桌面端一节）、`.viberigor/artifacts/project/architecture/architecture.md`（桌面端 IPC 一节）
   - Steps: `grep` 核对 `api.ts` 不再直接导入底层模块 → README 与架构文档改为新页面与新方法
   - Verify: `npx vitest run static-guards`；文档里没有旧方法名
   - No test needed: 文档
   - Depends on: 5.3
-- [ ] 6.4 汇总验证并填写 verification.md 的任务与验收证据草稿
+- [x] 6.4 汇总验证并填写 verification.md 的任务与验收证据草稿
   - Files: `.viberigor/changes/desktop-ui-v2/verification.md`
   - Steps: 全量 `npm run build`、`npx vitest run`、两份 v2 基线 `diff -r`（CLI 应无差异）
   - Verify: 全部通过，差异为 0
