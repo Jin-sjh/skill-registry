@@ -6,7 +6,8 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { allAdapters, toLegacyProfile } from '../adapters/load.js';
 import { loadProjectConfig, projectConfigPath, projectViewDir, resolveRegistryDir } from '../config.js';
-import { loadLegacyView } from '../scenes/agent-config.js';
+import { loadLegacyView, readAgentConfig } from '../scenes/agent-config.js';
+import { workbenchPath } from '../scenes/workbench.js';
 import type { SkillsConfig } from '../config.js';
 import { listSkills } from '../registry.js';
 import { resolveContext } from '../resolver.js';
@@ -16,8 +17,10 @@ import { hasProjectConfig, readConfig, registryDirOf } from './context.js';
 
 export interface SharedScene {
   scene: string;
-  subscriptions: string[]; // 配置里写的订阅列表（为空且宽松模式时选中全部技能）
+  subscriptions: string[]; // 配置里写的订阅列表（旧结构：为空且宽松模式时选中全部技能）
   skills: ResolvedSkill[]; // 该场景会选中的版本
+  configFile?: string; // scene-model：订阅所在的文件（共享场景文件，或覆盖所在的 Agent 配置）；缺省为所属 Agent 或项目的配置
+  implicit: boolean; // 空订阅按“全部技能”选中（只在旧结构的宽松模式下）
 }
 
 export interface SharedAgent {
@@ -68,11 +71,25 @@ export function sharedAgents(ctx: AgentContext): SharedView {
     viewDir,
     marker,
     projectViewDir: root ? projectViewDir(root, viewName) : undefined,
-    scenes: Object.entries(config.scenes).map(([scene, s]) => ({
-      scene,
-      subscriptions: s.global,
-      skills: resolveContext(s.global, [], config.mode, skills).globalSkills,
-    })),
+    scenes: Object.entries(config.scenes).map(([scene, s]) => {
+      // scene-model（任务 7.1）：新结构里空订阅就是什么都不选；订阅来自覆盖时来源是该 Agent 的配置，否则是共享场景文件
+      const v2 = readAgentConfig(configFile);
+      if (v2.kind === 'v2') {
+        return {
+          scene,
+          subscriptions: s.global,
+          skills: s.global.length ? resolveContext(s.global, [], config.mode, skills).globalSkills : [],
+          configFile: v2.config.overrides[scene]?.skills ? configFile : workbenchPath(ctx.home),
+          implicit: false,
+        };
+      }
+      return {
+        scene,
+        subscriptions: s.global,
+        skills: resolveContext(s.global, [], config.mode, skills).globalSkills,
+        implicit: s.global.length === 0 && config.mode === 'lenient',
+      };
+    }),
   });
 
   // 当前 Agent 总是计入（没有配置时按默认配置）；ctx.adapter.name 已是规范名
@@ -95,6 +112,7 @@ export function sharedAgents(ctx: AgentContext): SharedView {
     agents.push(agent(adapter.name, false, configFile, other, profile.viewDir, profile.projectViewName, profile.skillMarker));
   }
 
+  const currentV2 = readAgentConfig(ctx.paths.configFile).kind === 'v2';
   let project: SharedProject | undefined;
   if (hasProjectConfig(root)) {
     const projectCfg = loadProjectConfig(root);
@@ -104,7 +122,8 @@ export function sharedAgents(ctx: AgentContext): SharedView {
       scenes: Object.entries(projectCfg.scenes).map(([scene, s]) => ({
         scene,
         subscriptions: s.project,
-        skills: resolveContext([], s.project, cfg.mode, skills).projectSkills,
+        skills: s.project.length || !currentV2 ? resolveContext([], s.project, cfg.mode, skills).projectSkills : [],
+        implicit: s.project.length === 0 && cfg.mode === 'lenient' && !currentV2,
       })),
     };
   }

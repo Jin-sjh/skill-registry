@@ -151,12 +151,20 @@ function toHarnessApiStep(step: ClientHarnessStep, name: string): ApiHarnessStep
         ...step.result,
         actions: step.result.actions.map((a) => a.message),
       };
+    case 'projection':
+      return {
+        label: 'MCP 与模型投影',
+        actions: step.results.flatMap((r) => r.actions.map((a) => a.message)),
+        warnings: [...step.results.flatMap((r) => r.warnings), ...step.warnings],
+        errors: step.results.flatMap((r) => r.errors),
+      };
   }
 }
 
 function harnessUseApi(name: string, dryRun: boolean, root?: string) {
   const result = client(root).harness.use(name, { dryRun });
   if (result.status === 'missing') return { error: `harness ${name} 不存在。` };
+  if (result.status === 'migration-required') return { error: '配置尚未迁移到场景模型（SKILLS_NO_MIGRATE=1），不能切换 harness。' };
   return { steps: result.steps.map((s) => toHarnessApiStep(s, name)) };
 }
 
@@ -173,6 +181,7 @@ function mcpAddApi(def: any) {
   };
   const result = client().mcp.add(out);
   if (result.status === 'duplicate') return { error: `MCP 定义 ${def.name} 已存在。` };
+  if (result.status === 'migration-required') return { error: '配置尚未迁移到场景模型（SKILLS_NO_MIGRATE=1），不能修改 MCP 定义库。' };
   return { ok: true, def: result.def };
 }
 
@@ -211,6 +220,8 @@ function setAgentApi(name: unknown): ApiResult {
 // 业务结果里“不存在”的统一报错
 const missingHarness = (name: unknown): ApiResult => ({ ok: false, error: `harness ${name} 不存在。` });
 
+// scene-model（任务 7.4）：IPC 名称与结构不变。写入调用需要时自动迁移（任务 7.8），但结果里不加迁移报告字段：
+// api-characterization 对整个结果做相等断言、须不改即通过（验收 11），迁移提示留给 desktop-ui-v2。
 export function dispatch(method: string, params: Record<string, any> = {}): ApiResult {
   try {
     const root = params.projectRoot as string | undefined;

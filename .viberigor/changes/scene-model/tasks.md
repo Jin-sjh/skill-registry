@@ -184,42 +184,42 @@
 
 ## 7. C6 已有命令、设置与 Agent 命令、SDK 与桌面端、文档
 
-- [ ] 7.1 已有命令改读新模型
+- [x] 7.1 已有命令改读新模型
   - Files: `src/service/shared-agents.ts`（`sceneSubscriptions`）、`src/service/inventory.ts`、`src/service/orphans.ts`、`src/service/lifecycle.ts`、`test/inventory-why.test.ts`、`test/inventory-orphans.test.ts`、`test/lifecycle-uninstall.test.ts`、`test/lifecycle-import.test.ts`、`test/lifecycle-install.test.ts`
   - Steps: 先写测试：`why` 的订阅场景与来源配置（共享文件或覆盖所在的 Agent 配置）；孤立版本与卸载检查按共享定义套覆盖、空订阅不算；`import --apply` 加入 `general`；`install --apply` 不订阅并提示；`init` 在旧配置上先迁移；用 C0 夹具对比迁移前后结论（1.2 的快照） → 实现
   - Verify: `npm test -- inventory lifecycle scene-legacy-snapshot`；`walkthrough.mjs` 退出码 0
   - Depends on: 3.4, 4.4
-- [ ] 7.2 `config` 与 `agent` 命令
+- [x] 7.2 `config` 与 `agent` 命令
   - Files: `src/service/settings.ts`、`src/service/agents.ts`、`src/cli/entry.ts`、`src/cli/render/`、`test/config-agent-commands.test.ts`
   - Steps: 先写测试：`config get/set` 的各键（按 Agent 的键不触发迁移，`tiers.*` 写共享存储）、未知键报错；`agent list` 的各列；`agent set-path` 写 `agents.toml`（其他条目不变、证据为未验证并注明用户声明、不支持的面报错） → 实现
   - Verify: `npm test -- config-agent-commands sdk-client`
   - Depends on: 5.5
-- [ ] 7.3 `harness` 别名与 SDK `harness` 分组
+- [x] 7.3 `harness` 别名与 SDK `harness` 分组
   - Files: `src/service/harness.ts`、`src/service/harness-admin.ts`、`src/sdk/client.ts`、`src/cli/entry.ts`、`src/cli/render/`、`test/harness.test.ts`、`test/harness-text-branches.test.ts`
   - Steps: 先写测试：过期提示；`list` 把场景列为 harness；`use` 单 Agent、不收窄、旧投影目标规则、只在有 MCP 或模型时投影；`restore` 与 `use` 经 `harness_aliases` 查找；`add --scene` 被忽略并提示；`setScene` 返回 `deprecated` → 实现
   - Verify: `npm test -- harness harness-text-branches`
   - Depends on: 5.1
-- [ ] 7.4 桌面端 IPC 适配
+- [x] 7.4 桌面端 IPC 适配
   - Files: `src/electron/api.ts`、`test/api-harness-characterization.test.ts`、`.viberigor/changes/scene-model/verification.md`
   - Steps: IPC 名称与结构不变，只增加可选字段 `migration`；`setScene`、`addSkill` 等保留隐式建场景；按 1.4 的清单逐条修改 `api-harness-characterization` 的断言并在测试注释与 verification.md 写明原因；`api-characterization` 不改
   - Verify: `npm test -- api-characterization api-harness-characterization api-agents static-guards`；`git diff --stat test/api-characterization.test.ts` 为空
   - Depends on: 7.3, 7.1
-- [ ] 7.5 SDK 分级标注与导出
+- [x] 7.5 SDK 分级标注与导出
   - Files: `src/sdk/client.ts`、`src/sdk/index.ts`、`test/sdk-exports-smoke.test.ts`、`test/sdk-result-shape.test.ts`
   - Steps: 先写测试：`scene`、`projects`、`config` 与多 Agent 入口带实验性标注；`harness` 带过期标注；稳定分组签名不变；`settings.set` 不触发迁移 → 实现
   - Verify: `npm test -- sdk-exports-smoke sdk-result-shape sdk-client`
   - Depends on: 7.2, 7.3
-- [ ] 7.6 新基线 `capture-v2.sh` 冻结与旧基线比对
+- [x] 7.6 新基线 `capture-v2.sh` 冻结与旧基线比对
   - Files: `.viberigor/artifacts/project/context/baseline-cli/capture-v2.sh`、`baseline-cli/out-v2/`、`test/legacy-output.test.ts`、`.viberigor/changes/scene-model/verification.md`
   - Steps: 在旧命令序列中加入 `scene add work`，`mcp remove` 前先移除引用；运行并冻结；与旧基线逐条对照，每条差异对应到 Regression Scope 的 BREAKING 项并写进 verification.md；`legacy-output` 中被改变的条目改为断言新输出并注明原因；`capture-agents.sh` 同样比对
   - Verify: `bash capture-v2.sh <临时目录>` 与 `out-v2/` 的 `diff -r` 为空；verification.md 的差异表覆盖全部不同条目
   - Depends on: 7.1, 7.2, 7.3, 7.4, 7.5
-- [ ] 7.8 打开自动迁移
+- [x] 7.8 打开自动迁移
   - Files: `src/service/migration.ts`、`src/cli/entry.ts`、`test/scenes-migrate-trigger.test.ts`、`test/legacy-output.test.ts`
   - Steps: 先写测试：没有共享场景文件时，改场景模型的命令按触发表先在内存校验再迁移；读命令输出“尚未迁移”提示；`doctor` 对未迁移的旧配置报警告（health-check“迁移状态检查”，C4 推迟到这里：此前未迁移是正常状态且旧基线的 doctor 输出须不变）；旧命令不再走旧路径 → 去掉 C3 起的“只在已迁移时生效”的分支
   - Verify: `npm test -- scenes-migrate-trigger legacy-output health-check`
   - Depends on: 7.3, 7.4, 5.2
-- [ ] 7.7 文档
+- [x] 7.7 文档
   - Files: `README.md`（第 6 至 15 节改写，含迁移、回退、降级步骤与“桌面端与命令行需同时升级”）、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（工作台、配置面、范围、覆盖、投影键；harness 改为“已并入场景”）、`decisions/ADR-0011-shared-scene-store-and-migration.md`、`decisions/ADR-0012-projection-record-per-target.md`、ADR-0003 标为被取代
   - Steps: 按 design.md 写；README 的命令示例在沙箱里实际运行核对
   - Verify: README 中每个命令示例在沙箱中运行的输出与文中一致；`npm run build`

@@ -1,0 +1,6 @@
+扫描来源: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.claude\skills
+注册表目标: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.skills-registry
+发现 1 个全局技能可迁入注册表：
+  (待复制) legacy-one@1.0.0
+预览模式（未改动）。确认无误后执行 --apply。
+exit=0

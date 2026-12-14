@@ -10,7 +10,8 @@ import type { AgentContext } from '../src/sdk/context.js';
 import { readAgentConfig } from '../src/scenes/agent-config.js';
 import { migrationLogPath, pendingPath } from '../src/scenes/migrate-apply.js';
 import { workbenchPath } from '../src/scenes/workbench.js';
-import { migrationGate, migrationKind } from '../src/service/migration.js';
+import { MIGRATION_NOTICE, migrationGate, migrationKind } from '../src/service/migration.js';
+import { cli } from './_cli.js';
 import { buildFixture, sandboxEnv } from './fixtures/scene-legacy/build.js';
 import type { FixtureName } from './fixtures/scene-legacy/build.js';
 
@@ -126,14 +127,15 @@ describe('入口', () => {
     expect(migrationGate(ctx, 'use', {}, () => {}).migration).toBeUndefined(); // 已迁移
   });
 
-  it('C3–C5：没有共享场景文件时，校验后返回 migration-required，不写文件；已有共享文件时增量纳入新 Agent', () => {
+  // scene-model 任务 7.8：C6 起缺省自动迁移（C3–C5 时返回 migration-required）；autoMigrate: false 仍可关闭
+  it('没有共享场景文件时缺省自动迁移（autoMigrate: false 时返回 migration-required、不写）；已有共享文件时增量纳入新 Agent', () => {
     const { home, ctx } = setup('basic');
     const before = tree(home);
     let validated = false;
-    expect(migrationGate(ctx, 'add', {}, () => void (validated = true))).toMatchObject({ status: 'migration-required' });
+    expect(migrationGate(ctx, 'add', { autoMigrate: false }, () => void (validated = true))).toMatchObject({ status: 'migration-required' });
     expect(validated).toBe(true);
     expect(tree(home)).toEqual(before);
-    migrationGate(ctx, 'add', { autoMigrate: true }, () => {});
+    expect(migrationGate(ctx, 'add', {}, () => {}).migration).toBeDefined();
     mkdirSync(join(home, '.codex'), { recursive: true });
     const g = migrationGate(ctx, 'add', {}, () => {});
     expect(g.migration?.agents.map((a) => a.agent)).toEqual(['codex']);
@@ -176,5 +178,83 @@ describe('入口', () => {
     migrationGate(ctx, 'doctor', { fix: true });
     expect(existsSync(pendingPath(home))).toBe(false);
     expect(existsSync(migrationLogPath(home))).toBe(false);
+  });
+});
+
+// scene-model 任务 7.8：打开自动迁移后的命令行入口
+describe('命令行：自动迁移打开（C6）', () => {
+  const cliIn = (home: string, project: string, agent: string, extra: Record<string, string> = {}) => (...args: string[]) =>
+    cli(args, { home, cwd: project, env: { ...sandboxEnv(home, agent), ...extra } });
+  function fixture(name: FixtureName = 'multi-diff') {
+    const home = mkdtempSync(join(tmpdir(), 'mt-cli-'));
+    dirs.push(home);
+    const fx = buildFixture(name, home);
+    return { home, project: fx.project };
+  }
+
+  it('读命令：尚未迁移时在标准错误输出提示，零写入；迁移后不再提示', () => {
+    const { home, project } = fixture();
+    const run = cliIn(home, project, 'claude-code');
+    const before = tree(home);
+    for (const args of [['list'], ['why', 'demo-alpha'], ['harness', 'list'], ['agent', 'list'], ['config', 'get'], ['store', 'orphans']]) {
+      const r = run(...args);
+      expect(r.err, args.join(' ')).toContain(MIGRATION_NOTICE);
+    }
+    expect(tree(home)).toEqual(before);
+    expect(run('migrate', '--apply').code).toBe(0);
+    expect(run('list').err).not.toContain(MIGRATION_NOTICE);
+  });
+
+  it('doctor：未迁移的旧配置报警告（不写文件）；迁移后不再报', () => {
+    const { home, project } = fixture();
+    const run = cliIn(home, project, 'claude-code');
+    const before = tree(home);
+    const r = JSON.parse(run('doctor', '--json').out).data;
+    expect(r.items.find((i: { id: string }) => i.id === 'migration.pending')).toMatchObject({ level: 'warn', message: MIGRATION_NOTICE });
+    expect(tree(home)).toEqual(before);
+    run('migrate', '--apply');
+    const after = JSON.parse(run('doctor', '--json').out).data;
+    expect(after.items.some((i: { id: string }) => i.id === 'migration.pending')).toBe(false);
+  });
+
+  // design 风险表：旧版本（如旧版桌面端）改写后的配置丢掉 schema 键，doctor 检出并提示同时升级
+  it('doctor：迁移后某个 Agent 的配置不是 schema 2（被旧版本改写）时报警告', () => {
+    const { home, project } = fixture();
+    const run = cliIn(home, project, 'claude-code');
+    run('migrate', '--apply');
+    const cfg = buildContext({ agent: 'claude-code', home, env: sandboxEnv(home) }).paths.configFile;
+    writeFileSync(cfg, 'active_scene = "general"\nmode = "lenient"\nlink = "symlink"\n');
+    const r = JSON.parse(run('doctor', '--json').out).data;
+    const item = r.items.find((i: { id: string }) => i.id === 'migration.legacy-config');
+    expect(item).toMatchObject({ level: 'warn' });
+    expect(item.message).toContain('claude-code');
+    expect(item.message).toContain('同时升级');
+  });
+
+  it('旧命令不再走旧路径：add、use、sync、harness add、mcp add 先迁移再按新模型写', () => {
+    for (const args of [
+      ['add', 'demo-alpha', '--scene', 'work'],
+      ['use', 'general'],
+      ['sync'],
+      ['harness', 'add', 'h'],
+      ['mcp', 'add', 'm', '--command', 'npx'],
+    ]) {
+      const { home, project } = fixture();
+      const r = cliIn(home, project, 'claude-code')(...args);
+      expect(r.code, args.join(' ')).toBe(0);
+      expect(existsSync(workbenchPath(home)), args.join(' ')).toBe(true);
+      expect(readAgentConfig(buildContext({ agent: 'claude-code', home, env: sandboxEnv(home) }).paths.configFile).kind, args.join(' ')).toBe('v2');
+    }
+  });
+
+  it('SKILLS_NO_MIGRATE=1：上述写入命令返回 migration-required，零写入', () => {
+    const { home, project } = fixture();
+    const run = cliIn(home, project, 'claude-code', { SKILLS_NO_MIGRATE: '1' });
+    const before = tree(home);
+    for (const args of [['add', 'demo-alpha', '--scene', 'work'], ['use', 'general'], ['sync'], ['harness', 'add', 'h'], ['harness', 'use', 'dev'], ['mcp', 'add', 'm', '--command', 'npx']]) {
+      const r = run(...args, '--json');
+      expect(JSON.parse(r.out).data.status, args.join(' ')).toBe('migration-required');
+    }
+    expect(tree(home)).toEqual(before);
   });
 });

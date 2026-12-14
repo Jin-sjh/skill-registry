@@ -66,7 +66,8 @@ export function cliAs(home: string, cwd: string, agent: string, args: string[]):
   const logSpy = vi.spyOn(console, 'log').mockImplementation(push);
   const errSpy = vi.spyOn(console, 'error').mockImplementation(push);
   try {
-    const code = runCli(args, { home, cwd, env: sandboxEnv(home, agent) });
+    // 夹具是迁移前的旧配置：用内部的旧写入模式构造（任务 7.8 打开自动迁移之后）
+    const code = runCli(args, { home, cwd, env: { ...sandboxEnv(home, agent), SKILLS_LEGACY_WRITES: '1' } });
     if (code !== 0) throw new Error(`夹具命令失败（${agent}）: skills ${args.join(' ')}\n${lines.join('\n')}`);
   } finally {
     logSpy.mockRestore();

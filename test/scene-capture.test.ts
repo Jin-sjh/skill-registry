@@ -129,14 +129,15 @@ describe('scene capture', () => {
     expect(f.config.overrides.cur.model).toEqual({ name: 'my-custom-model' });
   });
 
-  it('校验：同名场景已存在、档位不合法、未迁移', () => {
+  // scene-model 任务 7.8：未迁移时自动迁移；这里验证应急开关 SKILLS_NO_MIGRATE=1 时返回 migration-required
+  it('校验：同名场景已存在、档位不合法、未迁移且停用迁移', () => {
     const t = setup();
     expect(t.json('claude-code', 'scene', 'capture', 'work', '--from-agent', 'claude-code').status).toBe('scene-exists');
     expect(t.json('claude-code', 'scene', 'capture', 'cur', '--from-agent', 'claude-code', '--model-tier', 'huge').status).toBe('invalid-tier');
     const h2 = mkdtempSync(join(tmpdir(), 'cap-'));
     dirs.push(h2);
     buildFixture('multi-diff', h2);
-    const r = cli(['scene', 'capture', 'cur', '--from-agent', 'claude-code', '--apply', '--json'], { home: h2, cwd: h2, env: sandboxEnv(h2, 'claude-code') });
+    const r = cli(['scene', 'capture', 'cur', '--from-agent', 'claude-code', '--apply', '--json'], { home: h2, cwd: h2, env: { ...sandboxEnv(h2, 'claude-code'), SKILLS_NO_MIGRATE: '1' } });
     expect(JSON.parse(r.out).data.status).toBe('migration-required');
   });
 });

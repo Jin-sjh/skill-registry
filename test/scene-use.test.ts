@@ -205,18 +205,20 @@ describe('sync', () => {
   });
 });
 
-describe('尚未迁移：旧路径不变', () => {
-  it('use 与 sync 不带新选项时照旧（单 Agent、不迁移）', () => {
+// scene-model 任务 7.8：C3–C5 的“尚未迁移时旧路径不变”改为自动迁移后走新模型；应急开关 SKILLS_NO_MIGRATE 时不迁移
+describe('尚未迁移：自动迁移', () => {
+  it('use 先迁移再按新模型激活（多 Agent）', () => {
     const { home, run } = setup(false);
     const r = run('workbuddy', 'use', 'general');
-    expect(r.out).toContain('已切换到统一场景 general');
-    expect(existsSync(workbenchPath(home))).toBe(false);
+    expect(r.code).toBe(0);
+    expect(existsSync(workbenchPath(home))).toBe(true);
+    expect(r.out).not.toContain('已切换到统一场景');
   });
 
-  it('use 带新选项时返回 migration-required，不写', () => {
-    const { home, run } = setup(false);
+  it('SKILLS_NO_MIGRATE=1：use 返回 migration-required，不写', () => {
+    const { home } = setup(false);
     const before = tree(home);
-    const r = run('workbuddy', 'use', 'general', '--keep');
+    const r = cli(['use', 'general', '--keep'], { home, cwd: home, env: { ...sandboxEnv(home, 'workbuddy'), SKILLS_NO_MIGRATE: '1' } });
     expect(r.err).toContain('skills migrate --apply');
     expect(tree(home)).toEqual(before);
   });

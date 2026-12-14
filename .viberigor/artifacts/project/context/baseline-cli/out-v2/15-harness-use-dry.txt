@@ -1,0 +1,6 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+[dry-run] 将切换到场景 dev（harness dev）
+[dry-run] 将 symlink C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-alpha\1.2.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-alpha
+[dry-run] 将 symlink C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.skills-registry\demo-beta\0.1.0 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-beta
+[dry-run] 将写入 server demo-search -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json
+exit=0

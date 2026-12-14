@@ -179,9 +179,13 @@ describe('卸载前检查全部 Agent 的订阅', () => {
     expect(r.err).toContain('work');
     expect(r.err).toContain('--force');
     expect(snapshot(registry)).toEqual(before);
+    // scene-model 任务 7.8：codex 的写入触发迁移，场景 work 成为共享定义，检测到的 claude-code 同样订阅
     expect(runJson('uninstall', 'demo@1.0.0', '--apply')).toMatchObject({
       status: 'subscribed',
-      subscribers: [{ agent: 'codex', scope: 'global', scene: 'work' }],
+      subscribers: [
+        { agent: 'claude-code', scope: 'global', scene: 'work' },
+        { agent: 'codex', scope: 'global', scene: 'work' },
+      ],
     });
 
     expect(run('uninstall', 'demo@1.0.0', '--apply', '--force').out).toContain('已卸载 demo@1.0.0');

@@ -104,7 +104,9 @@ describe('desktop API 特征：harness 配置', () => {
     expect(dispatch('harnessSetModel', { name: 'dev', model: 'demo-model' }).ok).toBe(true);
     expect(dispatch('harnessSetScene', { name: 'dev', scene: 'work' }).ok).toBe(true);
     const h = dispatch('harnessList').data.harnesses.find((x: any) => x.name === 'dev');
-    expect(h).toEqual({ name: 'dev', scene: 'work', mcp: ['demo-search'], model: 'demo-model' });
+    // scene-model（1.4 清单第 103–107 行，任务 7.4）：harness 并入场景后没有“绑定的场景”，setScene 为 deprecated（IPC 仍 ok），
+    // list 的 scene 为场景自身（D12）
+    expect(h).toEqual({ name: 'dev', scene: 'dev', mcp: ['demo-search'], model: 'demo-model' });
   });
 
   it('harnessSetModel 对不存在的 harness 返回 ok:false', () => {
@@ -121,8 +123,9 @@ describe('desktop API 特征：harnessUse', () => {
     const before = dispatch('getState').data.activeScene;
     const r = dispatch('harnessUse', { name: 'dev', dryRun: true });
     expect(r.ok).toBe(true);
-    expect(r.data.steps[0]).toEqual({ label: '切换场景', actions: ['[dry-run] 将切换到场景 work'] });
-    expect(r.data.steps.map((s: any) => s.label)).toEqual(['切换场景', '技能视图同步', 'MCP 投影', '模型投影']);
+    // scene-model（1.4 清单第 124 行）：harness use dev 激活的是场景 dev；MCP 与模型按目标文件投影，合为一步
+    expect(r.data.steps[0]).toEqual({ label: '切换场景', actions: ['[dry-run] 将切换到场景 dev'] });
+    expect(r.data.steps.map((s: any) => s.label)).toEqual(['切换场景', '技能视图同步', 'MCP 与模型投影']);
     expect(dispatch('getState').data.activeHarness).toBeNull();
     expect(dispatch('getState').data.activeScene).toBe(before);
     expect(existsSync(join(sandbox, '.workbuddy', '.mcp.json'))).toBe(false);
@@ -131,7 +134,7 @@ describe('desktop API 特征：harnessUse', () => {
   it('实际运行设置 active_harness，并把 MCP 写入用户级 .mcp.json', () => {
     const r = dispatch('harnessUse', { name: 'dev' });
     expect(r.ok).toBe(true);
-    expect(r.data.steps[0].actions).toEqual(['已切换到场景 work（harness dev）']);
+    expect(r.data.steps[0].actions).toEqual(['已切换到场景 dev（harness dev）']); // scene-model（1.4 清单第 134 行）：同上
     expect(dispatch('getState').data.activeHarness).toBe('dev');
     const mcp = JSON.parse(readFileSync(join(sandbox, '.workbuddy', '.mcp.json'), 'utf8'));
     expect(Object.keys(mcp.mcpServers)).toEqual(['demo-search']);
@@ -150,20 +153,27 @@ describe('desktop API 特征：harnessUse', () => {
     const r = dispatch('harnessRestore', { name: 'dev' });
     expect(r.ok).toBe(true);
     expect(r.data.logs.length).toBe(2);
-    expect(r.data.logs[0]).toMatch(/^已恢复 .*\.mcp\.json <- .*\.mcp\.json\.bak\./);
-    expect(r.data.logs[1]).toMatch(/^已恢复 .*models\.json <- .*models\.json\.bak\./);
+    // scene-model（任务 7.4，1.4 清单外）：投影记录按目标文件排序（schema 2），恢复顺序随之变化，内容不变
+    expect(r.data.logs).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^已恢复 .*\.mcp\.json <- .*\.mcp\.json\.bak\./),
+        expect.stringMatching(/^已恢复 .*models\.json <- .*models\.json\.bak\./),
+      ]),
+    );
   });
 
-  it('harness 引用的场景不存在时仍切换 active_harness，且没有警告', () => {
+  // scene-model（1.4 清单第 157–165 行）：harnessAdd orphan 新建场景 orphan（scene 参数忽略），harnessUse orphan 激活它：
+  // 当前场景变为 orphan；activeHarness 由当前场景导出，orphan 没有 MCP 与模型，为 null（D12）
+  it('harness 的 scene 参数被忽略：新建同名场景，harnessUse 切换到它，且没有警告', () => {
     dispatch('harnessAdd', { name: 'orphan', scene: 'no-such-scene' });
-    const before = dispatch('getState').data.activeScene;
     const r = dispatch('harnessUse', { name: 'orphan' });
     expect(r.ok).toBe(true);
     expect(JSON.stringify(r.data)).not.toContain('⚠️');
-    expect(r.data.steps[0].actions).toEqual(['已切换到场景 no-such-scene（harness orphan）']);
-    expect(dispatch('getState').data.activeHarness).toBe('orphan');
-    expect(dispatch('getState').data.activeScene).toBe(before);
+    expect(r.data.steps[0].actions).toEqual(['已切换到场景 orphan（harness orphan）']);
+    expect(dispatch('getState').data.activeHarness).toBeNull();
+    expect(dispatch('getState').data.activeScene).toBe('orphan');
     dispatch('harnessUse', { name: 'dev' });
+    expect(dispatch('getState').data.activeHarness).toBe('dev');
   });
 
   it('恢复前没有投影记录时返回 ok:false', () => {
@@ -195,6 +205,9 @@ describe('desktop API 特征：sync 的 summary 与恢复分支', () => {
 
 describe('desktop API 特征：项目订阅', () => {
   it('addSkill（项目）写入 .skills.toml 并同步项目视图', () => {
+    // scene-model（任务 7.4，1.4 清单外）：上面的 harnessUse dev 现在切换了当前场景（原来留在 work），项目视图同步当前场景，
+    // 先切回 work 以保持本用例原意
+    dispatch('setScene', { scene: 'work' });
     const r = dispatch('addSkill', { name: 'demo-alpha', project: true, scene: 'work', projectRoot: project });
     expect(r.ok).toBe(true);
     expect(r.data.logs).toEqual(['已添加 demo-alpha 到项目场景 work']);

@@ -1,6 +1,7 @@
 // harness 子命令的文字输出（与改造前 index.ts 逐字相同）。
 import type { Client, ClientHarnessStep, ProjectionResult } from '../../sdk/index.js';
 import { err, log } from './io.js';
+import { renderSceneWrite } from './scene.js';
 import { renderSync } from './sync.js';
 
 type HarnessList = ReturnType<Client['harness']['list']>;
@@ -37,6 +38,10 @@ function renderStep(step: ClientHarnessStep): void {
     case 'model':
       outputResult(step.result);
       return;
+    case 'projection':
+      step.results.forEach(outputResult);
+      step.warnings.forEach((w) => log('⚠️', w));
+      return;
   }
 }
 
@@ -46,6 +51,7 @@ export function renderHarnessUse(name: string, result: HarnessUse, dryRun: boole
     err(`harness ${name} 不存在。可用 skills harness list 查看，skills harness add <name> 创建。`);
     return;
   }
+  if (result.status === 'migration-required') return renderSceneWrite(result, '');
   result.steps.forEach(renderStep);
   // 生效提示
   if (!dryRun) {
@@ -75,7 +81,13 @@ export function renderHarnessAdd(name: string, result: HarnessAdd): void {
     err(`harness ${name} 已存在。`);
     return;
   }
-  log(`已创建 harness ${name}（scene=${result.scene}，MCP/模型待配置）`);
+  if (result.status !== 'ok') return renderSceneWrite(result, '');
+  if ('ignoredScene' in result && result.ignoredScene !== undefined) {
+    err(`--scene ${String(result.ignoredScene)} 已被忽略：harness 已并入场景，新建的场景 ${name} 就是它本身`);
+    log(`已新建场景 ${name}（即 harness ${name}，MCP/模型待配置）`);
+    return;
+  }
+  log(`已创建 harness ${name}（scene=${String(result.scene)}，MCP/模型待配置）`);
 }
 
 // 删除、设模型、设场景、移除 MCP：不存在时同一句报错，成功时各自一句。
@@ -84,15 +96,25 @@ export function renderHarnessEdit(name: string, result: HarnessEdit, success: st
     err(`harness ${name} 不存在。`);
     return;
   }
+  if (result.status === 'deprecated') {
+    err('harness 已并入场景，不能再绑定其他场景（harness set --scene 已过期）。改用 skills scene …');
+    return;
+  }
+  if (result.status !== 'ok') return renderSceneWrite(result, '');
   log(success);
 }
 
 export function renderHarnessAddMcp(name: string, mcpName: string, result: HarnessAddMcp): void {
-  if (result.status !== 'ok') {
+  if (result.status === 'undefined-mcp') {
+    err(`MCP 定义库中没有 ${mcpName}，未加入。先添加：skills mcp add ${mcpName} ...`);
+    return;
+  }
+  if (result.status === 'missing') {
     err(`harness ${name} 不存在。`);
     return;
   }
-  if (result.unregistered) log(`⚠️  MCP 定义 ${mcpName} 未注册，请先 skills mcp add ${mcpName}`);
+  if (result.status !== 'ok') return renderSceneWrite(result, '');
+  if ('unregistered' in result && result.unregistered) log(`⚠️  MCP 定义 ${mcpName} 未注册，请先 skills mcp add ${mcpName}`);
   log(`harness ${name} 已加入 MCP server ${mcpName}（下次 harness use 生效）`);
 }
 

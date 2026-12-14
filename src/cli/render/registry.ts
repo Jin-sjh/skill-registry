@@ -40,6 +40,7 @@ export function renderImport(result: ImportResult, apply: boolean): void {
   applied.migrated.forEach((line) => log(line));
   applied.legacy.forEach((line) => log(line));
   if (applied.createdProjectConfig) log('已创建项目 .skills.toml');
+  if (applied.addedToGeneral?.length) log(`已加入 general 场景: ${applied.addedToGeneral.join(', ')}`);
   log(`✓ 已吸入注册表 ${reg}`);
 }
 

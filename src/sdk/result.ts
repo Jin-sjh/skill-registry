@@ -30,6 +30,7 @@ export type ActionCode =
   | 'mcp.remove.dry-run'
   | 'mcp.write.dry-run'
   | 'mcp.written'
+  | 'mcp.removed'
   | 'mcp.write.skipped'
   | 'model.ui-hint'
   | 'model.write.dry-run'
@@ -56,6 +57,12 @@ export interface Action {
 // 句式归类表：按顺序匹配，第一个命中的生效（更具体的句式在前）。
 const RULES: Array<[RegExp, ActionCode]> = [
   [/^\[dry-run\] 将移除 harness 管理的 server /, 'mcp.remove.dry-run'],
+  // scene-model 按目标文件投影（projection/target.ts）
+  [/^\[dry-run\] 将移除受管的 server /, 'mcp.remove.dry-run'],
+  [/^已移除受管的 server /, 'mcp.removed'],
+  [/^已写入 server /, 'mcp.written'],
+  [/^\[dry-run\] 将设置模型 /, 'model.write.dry-run'],
+  [/^已设置模型 /, 'model.written'],
   [/^\[dry-run\] 将写入 server /, 'mcp.write.dry-run'],
   [/^\[dry-run\] 将写入模型 /, 'model.write.dry-run'],
   [/^\[dry-run\] 将设置 /, 'model.field.dry-run'],

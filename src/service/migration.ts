@@ -25,19 +25,22 @@ export interface MigrationCommandOptions {
   dryRun?: boolean;
   fix?: boolean; // doctor --fix
   key?: string; // config set 的键
-  // 没有共享场景文件时，改场景模型的命令是否自动迁移。C3–C5 缺省为否（返回 migration-required），C6 打开（任务 7.8）。
+  // 没有共享场景文件时，改场景模型的命令是否自动迁移。C3–C5 缺省为否（返回 migration-required），C6 起缺省为是（任务 7.8）。
   // 共享场景文件已存在时总是自动纳入新检测到的 Agent。
   autoMigrate?: boolean;
 }
 
-export const AUTO_MIGRATE_WITHOUT_WORKBENCH = false;
+export const AUTO_MIGRATE_WITHOUT_WORKBENCH = true;
 
 // 每个 Agent 自己的设置项：config set 这些键只改该 Agent 的配置，不碰场景模型。
 const AGENT_SETTING_KEYS = new Set(['mode', 'link', 'share-registry', 'share_registry', 'tier-preset', 'tier_preset']);
 
-const READ = new Set(['list', 'why', 'scene list', 'scene show', 'scene export', 'store orphans', 'doctor', 'agent list', 'config get']);
+const READ = new Set(['list', 'why', 'scene list', 'scene show', 'scene export', 'harness list', 'store orphans', 'doctor', 'agent list', 'config get']);
 const PREVIEW_UNLESS_APPLY = new Set(['install', 'update', 'uninstall', 'import', 'restore', 'migrate', 'capture', 'scene capture', 'scene import']);
-const WRITE = new Set(['use', 'sync', 'add', 'remove', 'mcp add', 'mcp edit', 'mcp remove', 'init', 'config set']);
+const WRITE = new Set([
+  'use', 'sync', 'add', 'remove', 'mcp add', 'mcp edit', 'mcp remove', 'init', 'config set',
+  'harness use', 'harness add', 'harness remove', 'harness set-model', 'harness add-mcp', 'harness remove-mcp',
+]);
 const NONE_WITH_APPLY = new Set(['restore', 'install', 'update', 'uninstall']);
 
 export function migrationKind(command: string, opts: MigrationCommandOptions = {}): MigrationKind {
@@ -106,7 +109,7 @@ export function migrationGate(
     validate?.(viewFor(ctx, undefined), disk);
     return { model: disk };
   }
-  if (ctx.env.SKILLS_NO_MIGRATE === '1') return { status: 'migration-required' };
+  if (ctx.env.SKILLS_NO_MIGRATE === '1' || (ctx.env.SKILLS_LEGACY_WRITES === '1' && !input.existing)) return { status: 'migration-required' };
   const plan = prepareMigration(input);
   if ('blocked' in plan) throw new SdkError('MIGRATION_BLOCKED', `迁移无法进行，未写任何文件：\n${blockedText(plan)}`);
   validate?.(viewFor(ctx, plan), modelWithPlan(loadSceneModel(env), plan));

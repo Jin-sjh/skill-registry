@@ -4,6 +4,19 @@
 // 后续变更（scene-model、registry-foundation）会重写。links 分组（稳定）在 C5 加入。
 // 本层不在加载时读取进程全局（守卫见 test/static-guards.test.ts）。
 
+import {
+  addHarnessScene,
+  addHarnessSceneMcp,
+  listHarnessScenes,
+  removeHarnessScene,
+  removeHarnessSceneMcp,
+  restoreHarnessScene,
+  setHarnessSceneModel,
+  useHarnessScene,
+} from '../service/harness-scene.js';
+import type { HarnessSceneAddResult, HarnessSceneEditResult, HarnessSceneStep } from '../service/harness-scene.js';
+import { agentList, setAgentPath } from '../service/agent-admin.js';
+import type { AgentListResult, SetAgentPathResult } from '../service/agent-admin.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { detectAdapters } from '../adapters/detect.js';
@@ -57,6 +70,7 @@ import { listBackups, restoreBackup } from '../service/backups.js';
 import type { BackupListEntry, RestoreResult } from '../service/backups.js';
 import { checkHealth, fixHealth } from '../service/health.js';
 import { migrateRollback, migrateRun } from '../service/migrate.js';
+import { migrationGate } from '../service/migration.js';
 import { listProjects, registerProject, unregisterProject } from '../service/projects.js';
 import type { ProjectEditResult, ProjectListResult } from '../service/projects.js';
 import { sceneAdd, sceneAddMcp, sceneCapture, sceneExport, sceneImport, sceneList, sceneRemove, sceneRemoveMcp, sceneRename, sceneSetModel, sceneShow } from '../service/scenes.js';
@@ -67,8 +81,8 @@ import type { HealthFixResult, HealthReport } from '../service/health.js';
 import { listInventory, whyInventory } from '../service/inventory.js';
 import type { InventoryOptions, InventoryResult, WhyResult } from '../service/inventory.js';
 import type { Orphan } from '../service/orphans.js';
-import { getSettings, setSettings, stateOverview } from '../service/settings.js';
-import type { Settings, StateOverview } from '../service/settings.js';
+import { configGet, configSet, getSettings, setSettings, stateOverview } from '../service/settings.js';
+import type { ConfigGetResult, ConfigSetResult, Settings, StateOverview } from '../service/settings.js';
 import {
   addGlobal,
   addProject,
@@ -76,8 +90,11 @@ import {
   removeGlobal,
   removeProject,
   removeScene,
+  legacyWrites,
+  sceneModelExists,
   setActiveScene,
 } from '../service/subscriptions.js';
+import type { FileResult } from '../projection/target.js';
 import type { AddSceneResult } from '../service/subscriptions.js';
 import { linksStatus } from '../service/links.js';
 import type { LinksStatusResult } from '../service/links.js';
@@ -169,16 +186,19 @@ export type ProjectionResult = Omit<ProjectResult, 'actions'> & { actions: Actio
 export type ClientHarnessStep =
   | Extract<HarnessStep, { kind: 'scene' } | { kind: 'mcp-skipped' }>
   | { kind: 'sync'; dryRun: boolean; result: SyncRunResult }
-  | { kind: 'mcp' | 'model'; result: ProjectionResult };
+  | { kind: 'mcp' | 'model'; result: ProjectionResult }
+  | { kind: 'projection'; results: Array<Omit<FileResult, 'actions'> & { actions: Action[] }>; warnings: string[] }; // scene-model：按目标文件的投影
 
-export type HarnessUseResult = { status: 'missing' } | { status: 'ok'; steps: ClientHarnessStep[] };
+export type HarnessUseResult = { status: 'missing' } | { status: 'migration-required' } | { status: 'ok'; steps: ClientHarnessStep[] };
 
 export function projection(r: ProjectResult): ProjectionResult {
   return { ...r, actions: toActions(r.actions) };
 }
 
-function clientStep(step: HarnessStep): ClientHarnessStep {
+function clientStep(step: HarnessSceneStep): ClientHarnessStep {
   switch (step.kind) {
+    case 'projection':
+      return { kind: 'projection', warnings: step.warnings, results: step.results.map((r) => ({ ...r, actions: toActions(r.actions) })) };
     case 'sync':
       return { kind: 'sync', dryRun: step.dryRun, result: withActions(step.result) };
     case 'mcp':
@@ -214,6 +234,14 @@ export interface Client {
   agent: {
     info(): AgentInfo;
     detect(): AgentDetection[];
+  };
+
+  /** @experimental scene-model：config get/set、agent list、agent set-path。 */
+  config: {
+    get(key?: string): ConfigGetResult;
+    set(key: string, value: string): ConfigSetResult;
+    agents(): AgentListResult;
+    setAgentPath(agent: string, facet: string, path: string): SetAgentPathResult;
   };
 
   /** 稳定 */
@@ -283,17 +311,22 @@ export interface Client {
     update(opts: UpdateOptions): Promise<UpdateResult>;
   };
 
-  /** @experimental harness 将并入场景。 */
+  /**
+   * @experimental
+   * @deprecated harness 已并入场景（scene-model）：方法名保留，已迁移时内部改为对场景的封装；改用 scene 分组与 createWorkbench().use。
+   */
   harness: {
     list(): HarnessListResult;
     use(name: string, opts?: { dryRun?: boolean }): HarnessUseResult;
     restore(name: string): RestoreHarnessResult;
-    add(name: string, opts?: { scene?: string }): AddHarnessResult;
-    remove(name: string): HarnessEditResult;
-    setScene(name: string, scene: string): HarnessEditResult;
-    setModel(name: string, model: string): HarnessEditResult;
-    addMcp(name: string, mcp: string, opts?: { requireDefined?: boolean }): AddHarnessMcpResult;
-    removeMcp(name: string, mcp: string): HarnessEditResult;
+    /** 已迁移时新建场景；scene 参数被忽略（结果的 ignoredScene）。 */
+    add(name: string, opts?: { scene?: string }): AddHarnessResult | HarnessSceneAddResult;
+    remove(name: string): HarnessEditResult | HarnessSceneEditResult;
+    /** 已迁移时返回 deprecated：harness 已并入场景，不再绑定其他场景。 */
+    setScene(name: string, scene: string): HarnessEditResult | HarnessSceneEditResult;
+    setModel(name: string, model: string): HarnessEditResult | HarnessSceneEditResult;
+    addMcp(name: string, mcp: string, opts?: { requireDefined?: boolean }): AddHarnessMcpResult | HarnessSceneEditResult;
+    removeMcp(name: string, mcp: string): HarnessEditResult | HarnessSceneEditResult;
   };
 
   /** @experimental */
@@ -328,6 +361,8 @@ export interface Client {
   migrate: {
     run(opts?: MigrateOptions): MigrateResult;
     rollback(opts?: { apply?: boolean }): RollbackResult;
+    /** 尚未迁移（或迁移无法进行）时给读命令的提示；已迁移或没有可迁移的内容时为 undefined。不写任何文件（崩溃恢复除外）。 */
+    notice(): string | undefined;
   };
 
   /** @experimental scene-model：项目登记表（只记路径；路径不存在的条目标出，不自动删除）。 */
@@ -346,6 +381,7 @@ export function createClient(opts: CreateClientOptions): Client {
 export function clientFor(ctx: AgentContext): Client {
   const root = ctx.projectRoot;
   const globalCtx = atRoot(ctx, undefined);
+  const legacy = () => legacyWrites(ctx);
 
   function subscription(
     action: 'add' | 'remove',
@@ -381,6 +417,12 @@ export function clientFor(ctx: AgentContext): Client {
     },
     links: {
       status: (scope) => linksStatus(ctx, scope),
+    },
+    config: {
+      get: (key) => configGet(ctx, key),
+      set: (key, value) => configSet(ctx, key, value),
+      agents: () => agentList(ctx),
+      setAgentPath: (agent, facet, path) => setAgentPath(ctx, agent, facet, path),
     },
     sync: {
       run: (o) => withActions(syncScene(ctx, o)),
@@ -438,20 +480,25 @@ export function clientFor(ctx: AgentContext): Client {
       uninstall: (o) => uninstallSkill(ctx, o),
       update: (o) => updateSkills(ctx, o),
     },
+    // scene-model：harness 是对场景的封装（过期别名，任务 7.3）；尚未迁移时由各写入先过触发表（任务 7.8）。
+    // 只有内部的旧写入模式（SKILLS_LEGACY_WRITES，测试构造迁移前配置用）沿用旧实现。
     harness: {
-      list: () => listHarnesses(ctx),
+      list: () => (legacy() ? listHarnesses(ctx) : listHarnessScenes(ctx)),
       use: (name, o = {}) => {
         const steps: ClientHarnessStep[] = [];
-        const r = useHarness(ctx, name, { dryRun: Boolean(o.dryRun), onStep: (s) => steps.push(clientStep(s)) });
-        return r.status === 'missing' ? r : { status: 'ok', steps };
+        const onStep = (s: HarnessSceneStep) => steps.push(clientStep(s));
+        const r = legacy()
+          ? useHarness(ctx, name, { dryRun: Boolean(o.dryRun), onStep })
+          : useHarnessScene(ctx, name, { dryRun: Boolean(o.dryRun), onStep });
+        return r.status === 'ok' ? { status: 'ok', steps } : r;
       },
-      restore: (name) => restoreHarness(ctx, name),
-      add: (name, o = {}) => addHarness(ctx, name, o.scene),
-      remove: (name) => removeHarness(ctx, name),
-      setScene: (name, scene) => setHarnessScene(ctx, name, scene),
-      setModel: (name, model) => setHarnessModel(ctx, name, model),
-      addMcp: (name, mcp, o) => addHarnessMcp(ctx, name, mcp, o),
-      removeMcp: (name, mcp) => removeHarnessMcp(ctx, name, mcp),
+      restore: (name) => (sceneModelExists(ctx.home) ? restoreHarnessScene(ctx, name) : restoreHarness(ctx, name)),
+      add: (name, o = {}) => (legacy() ? addHarness(ctx, name, o.scene) : addHarnessScene(ctx, name, o.scene)),
+      remove: (name) => (legacy() ? removeHarness(ctx, name) : removeHarnessScene(ctx, name)),
+      setScene: (name, scene) => (legacy() ? setHarnessScene(ctx, name, scene) : { status: 'deprecated' as const }),
+      setModel: (name, model) => (legacy() ? setHarnessModel(ctx, name, model) : setHarnessSceneModel(ctx, name, model)),
+      addMcp: (name, mcp, o) => (legacy() ? addHarnessMcp(ctx, name, mcp, o) : addHarnessSceneMcp(ctx, name, mcp)),
+      removeMcp: (name, mcp) => (legacy() ? removeHarnessMcp(ctx, name, mcp) : removeHarnessSceneMcp(ctx, name, mcp)),
     },
     mcp: {
       list: () => listDefinitions(ctx),
@@ -471,6 +518,7 @@ export function clientFor(ctx: AgentContext): Client {
     migrate: {
       run: (o = {}) => migrateRun(ctx, o),
       rollback: (o = {}) => migrateRollback(ctx, o),
+      notice: () => migrationGate(ctx, 'list').notice,
     },
     projects: {
       list: () => listProjects(ctx),

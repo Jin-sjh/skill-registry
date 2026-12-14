@@ -39,7 +39,7 @@ describe('自定义 Agent 只写描述', () => {
     expect(r.code).toBe(0);
     const body = JSON.parse(r.out);
     expect(body.agent).toEqual({ name: 'MyAgent', source: 'explicit' });
-    expect(body.data.summary.globalCount).toBe(2);
+    expect(body.data.agents[0].sync.summary.globalCount).toBe(2); // scene-model 任务 7.8：sync 走多 Agent 入口
     for (const n of ['alpha', 'beta']) expect(existsSync(join(view, n, 'SKILL.md'))).toBe(true);
     // 出现在 Agent 列表里
     expect(createClient({ agent: 'MyAgent', home, env: {} }).agent.detect().map((d) => d.name)).toContain('MyAgent');
@@ -67,9 +67,10 @@ describe('移除未订阅的技能', () => {
     expect(c.scene.remove('ghost', { project: true }).status).toBe('no-project-root');
   });
 
-  it('命令行文字与改动前相同（仍打印“已从…移除”），--json 带 not-subscribed', () => {
+  // scene-model 任务 7.8：命令行改走新模型，按 scene-activation“remove 对未订阅项明确提示”输出
+  it('命令行提示“不在场景的订阅里”，--json 带 not-subscribed', () => {
     const text = cli(['--agent', 'codex', 'remove', 'ghost'], { home, cwd });
-    expect(text.out.split('\n')[0]).toBe('已从全局场景 general 移除 ghost');
+    expect(text.err.split('\n')[0]).toBe('ghost 不在场景 general 的订阅里');
     const json = JSON.parse(cli(['--agent', 'codex', '--json', 'remove', 'ghost'], { home, cwd }).out);
     expect(json.data.status).toBe('not-subscribed');
   });

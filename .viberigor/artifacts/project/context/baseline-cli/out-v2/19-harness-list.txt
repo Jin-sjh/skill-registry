@@ -1,0 +1,6 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+active_harness: dev
+  general: scene=general  mcp=[-]  model=-
+  work: scene=work  mcp=[-]  model=-
+* dev: scene=dev  mcp=[demo-search]  model=-
+exit=0

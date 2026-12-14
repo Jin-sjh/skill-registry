@@ -218,7 +218,8 @@ describe('检出投影被外部改动', () => {
     writeFileSync(lockFile(), kept.join('\n'));
     const r = c.doctor.check();
     expect(item(r, 'harness.mcp')).toMatchObject({ level: 'warn' });
-    expect(item(r, 'harness.mcp')!.message).toContain('无法判断，重新执行 harness use 后可检查');
+    // scene-model 任务 7.8：harness use 触发迁移，提示改为新命令
+    expect(item(r, 'harness.mcp')!.message).toContain('无法判断，重新执行 skills use 后可检查');
     expect(item(r, 'harness.model')!.message).toContain('无法判断');
   });
 });

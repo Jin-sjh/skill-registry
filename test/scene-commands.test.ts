@@ -44,16 +44,21 @@ function setup(migrated = true) {
 }
 
 describe('尚未迁移', () => {
-  it('scene list 用内存迁移结果，提示写到标准错误，零写入；写入命令返回 migration-required 且零写入', () => {
+  // scene-model 任务 7.8：写入命令自动迁移（C3–C5 时返回 migration-required）；应急开关下仍返回 migration-required
+  it('scene list 用内存迁移结果，提示写到标准错误，零写入；写入命令先迁移再写', () => {
     const { home, run } = setup(false);
     const before = tree(home);
     const r = run('workbuddy', 'scene', 'list');
     expect(r.out).toContain('work');
     expect(r.err).toContain('skills migrate');
+    expect(tree(home)).toEqual(before);
+    const off = cli(['scene', 'add', 'review'], { home, cwd: home, env: { ...sandboxEnv(home, 'workbuddy'), SKILLS_NO_MIGRATE: '1' } });
+    expect(off.err).toContain('skills migrate --apply');
+    expect(tree(home)).toEqual(before);
     const w = run('workbuddy', 'scene', 'add', 'review');
     expect(w.code).toBe(0);
-    expect(w.err).toContain('skills migrate --apply');
-    expect(tree(home)).toEqual(before);
+    expect(w.out).toContain('已新建场景 review');
+    expect(existsSync(workbenchPath(home))).toBe(true);
   });
 
   it('写入命令的校验先于迁移：名字不合法时报名字问题', () => {

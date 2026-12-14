@@ -1,0 +1,2 @@
+已注册 MCP 定义 demo-search（type=stdio）
+exit=0

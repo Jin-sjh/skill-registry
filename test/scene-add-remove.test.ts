@@ -71,12 +71,14 @@ describe('add 先校验：失败时配置逐字节不变', () => {
     expect(tree(home)).toEqual(before);
   });
 
-  it('未迁移时（带 --override 走新模型）：先校验，失败时不迁移、不写', () => {
+  // scene-model 任务 7.8：校验通过后自动迁移（C3–C5 时返回 migration-required）
+  it('未迁移时：先在内存迁移结果上校验，失败时不迁移、不写；通过后迁移并写入', () => {
     const { home, data } = setup(false);
     const before = tree(home);
     expect(data('claude-code', 'add', 'nope', '--scene', 'work', '--override')).toMatchObject({ status: 'skill-missing' });
-    expect(data('claude-code', 'add', 'demo-gamma', '--scene', 'work', '--override')).toMatchObject({ status: 'migration-required' });
     expect(tree(home)).toEqual(before);
+    expect(data('claude-code', 'add', 'demo-gamma', '--scene', 'work', '--override')).toMatchObject({ status: 'ok' });
+    expect(existsSync(workbenchPath(home))).toBe(true);
   });
 });
 

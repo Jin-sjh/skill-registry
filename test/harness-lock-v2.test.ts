@@ -26,7 +26,8 @@ const temp = (): string => {
 
 function client() {
   const home = temp();
-  const env = { USERPROFILE: home, HOME: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local') };
+  // scene-model 任务 7.8：本文件固定旧 harness 投影引擎（src/harness.ts）的行为；打开自动迁移后它只在内部旧写入模式下可达
+  const env = { USERPROFILE: home, HOME: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'), SKILLS_LEGACY_WRITES: '1' };
   const c = createClient({ agent: 'workbuddy', home, env });
   c.mcp.add({ name: 'demo-search', type: 'stdio', command: 'npx' });
   for (const h of ['dev', 'other']) {

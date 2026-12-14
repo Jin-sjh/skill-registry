@@ -1,6 +1,6 @@
 // 命令行的默认 Agent（agent-adapter-sdk 任务 5.2，验收 7）：显式 > 第一个已检测到 > workbuddy，来源可查询；
 // 命令行没有“记住的选择”。另含两条输出回归：别名原样显示、无参帮助的默认 Agent 说明。
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -64,10 +64,11 @@ describe('命令行默认 Agent', () => {
     const r = cli(['--json', 'harness', 'add', 'dev'], { home, cwd });
     expect(JSON.parse(r.out).data.status).toBe('ok');
     const list = JSON.parse(cli(['--agent', 'claude-code', '--json', 'harness', 'list'], { home, cwd }).out);
-    expect(list.data.harnesses.map((h: { name: string }) => h.name)).toEqual(['dev']);
-    // workbuddy 的配置没有被写
-    const wb = JSON.parse(cli(['--agent', 'workbuddy', '--json', 'harness', 'list'], { home, cwd }).out);
-    expect(wb.data.harnesses).toEqual([]);
+    // scene-model 任务 7.8：harness 即共享场景，列表含 general；写入的是检测到的 claude-code 的配置
+    expect(list.data.harnesses.map((h: { name: string }) => h.name)).toEqual(['general', 'dev']);
+    expect(existsSync(join(home, '.config', 'skills-claude-code', 'config.toml'))).toBe(true);
+    // workbuddy 未检测到，不参与迁移：它的配置没有被写
+    expect(existsSync(join(home, '.config', 'skills', 'config.toml'))).toBe(false);
   });
 });
 

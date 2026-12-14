@@ -100,7 +100,7 @@ describe('--json：每个命令', () => {
       'mcp add search --command npx': 'duplicate',
       'mcp add web --type remote': 'invalid',
       'harness use nope': 'missing',
-      'harness remove dev': 'missing',
+      'harness remove dev': 'in-use', // scene-model 任务 7.8：harness 即场景，刚 harness use 过的 dev 是当前场景，不能删
       'mcp remove search': 'missing',
     });
   });
@@ -132,13 +132,14 @@ describe('--json：每个命令', () => {
   it('sync --dry-run：动作列表每项有 code 与 message', () => {
     json(['add', 'alpha']);
     const { body } = json(['sync', '--dry-run', '--prune']);
-    expect(body.data.actions.length).toBeGreaterThan(0);
-    for (const a of body.data.actions) {
+    const actions = body.data.agents[0].sync.actions; // scene-model 任务 7.8：sync 走多 Agent 入口，动作在每个 Agent 的结果里
+    expect(actions.length).toBeGreaterThan(0);
+    for (const a of actions) {
       expect(typeof a.code).toBe('string');
       expect(a.code).not.toBe('other');
       expect(typeof a.message).toBe('string');
     }
-    expect(body.data.actions.map((a: { code: string }) => a.code)).toContain('link.dry-run');
+    expect(actions.map((a: { code: string }) => a.code)).toContain('link.dry-run');
   });
 });
 

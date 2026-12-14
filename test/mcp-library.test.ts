@@ -26,11 +26,11 @@ function tree(root: string): Record<string, string> {
   return out;
 }
 
-function setup(migrated = true) {
+function setup(migrated = true, extraEnv: Record<string, string> = {}) {
   const home = mkdtempSync(join(tmpdir(), 'ml-'));
   dirs.push(home);
   const fx = buildFixture('multi-diff', home);
-  const run = (agent: string | undefined, ...args: string[]) => cli(args, { home, cwd: fx.project, env: sandboxEnv(home, agent) });
+  const run = (agent: string | undefined, ...args: string[]) => cli(args, { home, cwd: fx.project, env: { ...sandboxEnv(home, agent), ...extraEnv } });
   if (migrated) expect(run('workbuddy', 'migrate', '--apply').code).toBe(0);
   const wb = () => readWorkbench(workbenchPath(home))!;
   const data = (agent: string, ...args: string[]) => JSON.parse(run(agent, ...args, '--json').out).data;
@@ -73,8 +73,9 @@ describe('--env', () => {
     expect(r.out + r.err).toContain('请重复 --env');
   });
 
+  // scene-model 任务 7.8：旧路径只在内部旧写入模式下可达
   it('未迁移时（旧路径）同样按新规则解析', () => {
-    const { home, run } = setup(false);
+    const { home, run } = setup(false, { SKILLS_LEGACY_WRITES: '1' });
     run('workbuddy', 'mcp', 'add', 'a', '--command', 'x', '--env', 'K=V,K2=V2');
     const f = readAgentConfig(buildContext({ agent: 'workbuddy', home, env: sandboxEnv(home) }).paths.configFile);
     expect(f.kind === 'v1' && f.config.mcp?.a.env).toEqual({ K: 'V,K2=V2' });
@@ -91,13 +92,14 @@ describe('mcp edit', () => {
     expect(wb().mcp.search).toMatchObject({ server_name: 'srch', args: ['-y', 'mcp-search@2'] });
   });
 
-  it('不存在时报错不写；未迁移时返回 migration-required', () => {
+  // scene-model 任务 7.8：未迁移时自动迁移；SKILLS_NO_MIGRATE=1 时返回 migration-required
+  it('不存在时报错不写；SKILLS_NO_MIGRATE=1 且未迁移时返回 migration-required', () => {
     const { home, run } = setup();
     const before = tree(home);
     expect(run('workbuddy', 'mcp', 'edit', 'nope', '--command', 'x').err).toContain('不存在');
     expect(tree(home)).toEqual(before);
-    const u = setup(false);
-    u.run('workbuddy', 'mcp', 'add', 'a', '--command', 'x');
+    const u = setup(false, { SKILLS_NO_MIGRATE: '1' });
+    expect(u.data('workbuddy', 'mcp', 'add', 'a', '--command', 'x')).toMatchObject({ status: 'migration-required' });
     expect(u.data('workbuddy', 'mcp', 'edit', 'a', '--command', 'y')).toMatchObject({ status: 'migration-required' });
   });
 });

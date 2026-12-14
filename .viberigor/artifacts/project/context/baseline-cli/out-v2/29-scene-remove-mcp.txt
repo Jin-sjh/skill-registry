@@ -1,0 +1,2 @@
+场景 dev 已停用 MCP demo-search（下次 skills use 生效）
+exit=0

@@ -11,13 +11,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { explicitAgent, resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
-import { createClient, createWorkbench, findProjectRoot, knownAgents, toSdkError } from '../sdk/index.js';
+import { createClient, createWorkbench, findProjectRoot, HARNESS_DEPRECATED, knownAgents, toSdkError } from '../sdk/index.js';
 import type { Client, Workbench } from '../sdk/index.js';
 import type { MCPDefinition } from '../types.js';
 import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarnessHelp, renderHarnessList, renderHarnessRestore, renderHarnessUse } from './render/harness.js';
 import { err, log } from './render/io.js';
 import { renderBackupList, renderRestore } from './render/backups.js';
 import { renderMigrate, renderRollback } from './render/migrate.js';
+import { renderAgentList, renderConfigGet, renderConfigSet, renderSetAgentPath } from './render/config.js';
 import { renderSceneCapture, renderSceneExport, renderSceneImport, renderSceneList, renderSceneShow, renderSceneWrite } from './render/scene.js';
 import { renderHealth, renderHealthFix } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
@@ -31,7 +32,7 @@ import {
   renderOrphans,
   renderWhy,
 } from './render/registry.js';
-import { renderSceneEdit, renderSceneSync, renderSceneUse, renderSubscription, renderSync, renderUse } from './render/sync.js';
+import { renderMigrationRequired, renderSceneEdit, renderSceneSync, renderSceneUse, renderSubscription, renderSync, renderUse } from './render/sync.js';
 
 export interface RunOptions {
   env?: Record<string, string | undefined>;
@@ -90,41 +91,41 @@ interface Session {
   net: { fetch?: typeof fetch; githubApi?: string };
 }
 
-// --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
-const USE_NEW_FLAGS = ['--keep', '--dry-run', '--scope', '--unpin', '--adopt'];
 const USE_USAGE = [
   '用法: skills use <scene> [--scope global|project] [--keep] [--adopt] [--dry-run]',
   '       skills use --scope project --unpin',
 ];
 
-function sceneArg(flags: string[], c: Client): string {
-  const i = flags.indexOf('--scene');
-  return i >= 0 ? String(flags[i + 1]) : c.scene.list().active;
-}
-
 function subscription(s: Session, action: 'add' | 'remove', name: string | undefined, flags: string[]): Outcome {
   if (!name) {
     return usage(`用法: skills ${action} <name> [--project] [--scene <scene>] [--override]`);
   }
-  // scene-model：已迁移或带 --override 时走新模型（C3–C5）；否则旧路径不变
+  // scene-model（任务 7.8）：走新模型；尚未迁移时由触发表先校验再自动迁移。
+  // 只有内部的旧写入模式（SKILLS_LEGACY_WRITES，测试构造迁移前配置用）沿用旧实现。
   const w = s.workbench();
-  if (flags.includes('--override') || w.migrated()) {
-    const opts = {
-      ...(flags.includes('--scene') ? { scene: String(flagVal(flags, '--scene')) } : {}),
-      project: flags.includes('--project'),
-      override: flags.includes('--override'),
-    };
-    const r = action === 'add' ? w.add(name, opts) : w.remove(name, opts);
-    return { data: r, render: () => renderSceneEdit(r, s.explicit) };
+  if (w.legacy()) {
+    const c = s.client();
+    const project = flags.includes('--project');
+    const scene = flags.includes('--scene') ? String(flagVal(flags, '--scene')) : c.scene.list().active;
+    const result = action === 'add' ? c.scene.add(name, { project, scene }) : c.scene.remove(name, { project, scene });
+    return { data: result, render: () => renderSubscription(action, name, result) };
   }
-  const c = s.client();
-  const project = flags.includes('--project');
-  const scene = sceneArg(flags, c);
-  const result = action === 'add' ? c.scene.add(name, { project, scene }) : c.scene.remove(name, { project, scene });
-  return { data: result, render: () => renderSubscription(action, name, result) };
+  const opts = {
+    ...(flags.includes('--scene') ? { scene: String(flagVal(flags, '--scene')) } : {}),
+    project: flags.includes('--project'),
+    override: flags.includes('--override'),
+  };
+  const r = action === 'add' ? w.add(name, opts) : w.remove(name, opts);
+  return { data: r, render: () => renderSceneEdit(r, s.explicit) };
 }
 
+// scene-model（任务 7.3）：harness 命令族多输出一行过期提示（标准错误），其余输出不变
 function harnessCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
+  const o = harnessCommandInner(s, sub, args);
+  return { ...o, render: () => (err(HARNESS_DEPRECATED), o.render()) };
+}
+
+function harnessCommandInner(s: Session, sub: string | undefined, args: string[]): Outcome {
   const name = args[0];
   const rest = args.slice(1);
   switch (sub) {
@@ -192,7 +193,7 @@ function harnessCommand(s: Session, sub: string | undefined, args: string[]): Ou
 function mcpAdd(s: Session, name: string | undefined, args: string[]): Outcome {
   if (!name) {
     return usage(
-      '用法: skills mcp add <name> --type stdio --command npx --args a,b [--env K=V,K2=V2] [--description <desc>]',
+      '用法: skills mcp add <name> --type stdio --command npx --args a,b [--env K=V]... [--server-name <名>] [--description <desc>]',
       '       skills mcp add <name> --type remote --url <url>',
     );
   }
@@ -222,6 +223,7 @@ function mcpAdd(s: Session, name: string | undefined, args: string[]): Outcome {
   const serverName = flagVal(args, '--server-name');
   const result = c.mcp.add(serverName ? { ...def, server_name: serverName } : def);
   if (result.status === 'duplicate') return duplicate();
+  if (result.status === 'migration-required') return { data: result, render: renderMigrationRequired };
   return {
     data: result,
     render: () => {
@@ -381,7 +383,7 @@ function sceneCommand(s: Session, sub: string | undefined, args: string[]): Outc
           if (r.status !== 'ok') return;
           if (r.agents.length) log(`  已改写这些 Agent 的当前场景与覆盖：${r.agents.join(', ')}`);
           for (const p of r.projects) log(`  已改写已登记项目：${p}`);
-          log('  未登记的项目无法检查：其中 .skills.toml 引用旧名的需要手工修改（登记：skills projects add <路径>）');
+          log('  未登记的项目无法检查：其中 .skills.toml 引用旧名的需要手工修改（在项目里运行 skills use <场景> --scope project 即登记）');
         },
       };
     }
@@ -428,6 +430,38 @@ function sceneCommand(s: Session, sub: string | undefined, args: string[]): Outc
   }
 }
 
+const CONFIG_USAGE = ['用法: skills config get [<键>] [--agent <名>]', '       skills config set <键> <值> [--agent <名>]', '键: mode、link、share-registry、tier-preset（按 Agent）；tiers.<预设>.<档位>（共享）'];
+
+function configCommand(s: Session, flags: string[]): Outcome {
+  const pos = flags.filter((a, i) => !a.startsWith('--') && flags[i - 1] !== '--agent');
+  const [sub, key, value] = pos;
+  if (sub === 'get') {
+    const r = s.client().config.get(key);
+    return { data: r, render: () => renderConfigGet(r) };
+  }
+  if (sub === 'set' && key !== undefined && value !== undefined) {
+    const r = s.client().config.set(key, value);
+    return { data: r, render: () => renderConfigSet(r) };
+  }
+  return usage(...CONFIG_USAGE);
+}
+
+const AGENT_USAGE = ['用法: skills agent list', '       skills agent set-path <agent> <skills|mcp|model> <路径>'];
+
+function agentCommand(s: Session, flags: string[]): Outcome {
+  const pos = flags.filter((a, i) => !a.startsWith('--') && flags[i - 1] !== '--agent');
+  const [sub, agent, facet, path] = pos;
+  if (sub === 'list') {
+    const r = s.client().config.agents();
+    return { data: r, render: () => renderAgentList(r) };
+  }
+  if (sub === 'set-path' && agent && facet && path) {
+    const r = s.client().config.setAgentPath(agent, facet, path);
+    return { data: r, render: () => renderSetAgentPath(r) };
+  }
+  return usage(...AGENT_USAGE);
+}
+
 function migrateCommand(s: Session, flags: string[]): Outcome {
   const apply = flags.includes('--apply');
   if (flags.includes('--rollback')) {
@@ -444,7 +478,21 @@ function migrateCommand(s: Session, flags: string[]): Outcome {
   return { data: r, render: () => renderMigrate(r) };
 }
 
+// scene-model（任务 7.8）：读命令在尚未迁移时先在标准错误输出一行提示（scene list/show/export 由各自的渲染输出）
+function isReadCommand(command: string, flags: string[]): boolean {
+  if (command === 'list' || command === 'why' || command === 'store') return true;
+  if (command === 'harness' || command === 'agent') return flags[0] === 'list';
+  return command === 'config' && flags[0] === 'get';
+}
+
 function dispatch(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
+  if (!isReadCommand(command, flags) || s.workbench().legacy()) return dispatchCommand(s, command, flags, home);
+  const notice = s.client().migrate.notice();
+  const o = dispatchCommand(s, command, flags, home) as Outcome;
+  return notice ? { ...o, render: () => (err(notice), o.render()) } : o;
+}
+
+function dispatchCommand(s: Session, command: string, flags: string[], home: string | undefined): Outcome | Promise<Outcome> {
   const name = firstPositional(flags);
   switch (command) {
     case 'init': {
@@ -475,31 +523,28 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       return { data: r, render: () => renderUninstall(r) };
     }
     case 'use': {
-      // scene-model：已迁移（共享场景文件存在）或带新选项时走新模型；否则旧路径不变（C3–C5，自动迁移在 C6 打开）
-      const newFlags = USE_NEW_FLAGS.some((f) => flags.includes(f));
+      // scene-model（任务 7.8）：总是走新模型；尚未迁移时由触发表先校验再自动迁移
       const scene = flags.find((f, i) => !f.startsWith('--') && flags[i - 1] !== '--scope');
       const scope = flagVal(flags, '--scope');
       const unpin = flags.includes('--unpin');
       if (flags.includes('--scope') && scope !== 'global' && scope !== 'project') return usage(...USE_USAGE, '--scope 只接受 global 或 project');
       if (unpin && scope !== 'project') return usage(...USE_USAGE, '--unpin 只能与 --scope project 一起使用');
       if (!scene && !unpin) return usage(...USE_USAGE);
-      const w = s.workbench();
-      if (newFlags || w.migrated()) {
-        const r = w.use(unpin ? undefined : scene, {
-          keep: flags.includes('--keep'),
-          dryRun: flags.includes('--dry-run'),
-          adopt: flags.includes('--adopt'),
-          ...(scope ? { scope: scope as 'global' | 'project' } : {}),
-          unpin,
-        });
-        return { data: r, render: () => renderSceneUse(scene, r, s.explicit) };
+      if (s.workbench().legacy()) {
+        const r = s.client().scene.use(scene!);
+        return { data: r, render: () => renderUse(scene!, r) };
       }
-      const name = scene!;
-      const r = s.client().scene.use(name);
-      return { data: r, render: () => renderUse(name, r) };
+      const r = s.workbench().use(unpin ? undefined : scene, {
+        keep: flags.includes('--keep'),
+        dryRun: flags.includes('--dry-run'),
+        adopt: flags.includes('--adopt'),
+        ...(scope ? { scope: scope as 'global' | 'project' } : {}),
+        unpin,
+      });
+      return { data: r, render: () => renderSceneUse(scene, r, s.explicit) };
     }
     case 'sync': {
-      if (!flags.includes('--restore') && s.workbench().migrated()) {
+      if (!flags.includes('--restore') && !s.workbench().legacy()) {
         const r = s.workbench().sync({
           prune: flags.includes('--prune'),
           dryRun: flags.includes('--dry-run'),
@@ -561,6 +606,10 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
       if (flags[0] !== 'orphans' && flags[0] !== 'prune') return usage('用法: skills store orphans');
       return orphansOutcome(s, flags[0] === 'prune');
     }
+    case 'config':
+      return configCommand(s, flags);
+    case 'agent':
+      return agentCommand(s, flags);
     case 'migrate':
       return migrateCommand(s, flags);
     case 'scene':

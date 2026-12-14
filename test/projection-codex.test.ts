@@ -122,7 +122,8 @@ describe('适配描述', () => {
     mkdirSync(join(home, '.codex'), { recursive: true });
     const file = join(home, '.codex', 'config.toml');
     writeFileSync(file, USER_TOML);
-    const run = (...args: string[]) => cli(args, { home, cwd: home, env: sandboxEnv(home, 'codex') });
+    // scene-model 任务 7.8：旧 harness 投影引擎只在内部旧写入模式下可达；新模型下的 codex 投影见上面的用例
+    const run = (...args: string[]) => cli(args, { home, cwd: home, env: { ...sandboxEnv(home, 'codex'), SKILLS_LEGACY_WRITES: '1' } });
     run('mcp', 'add', 'search', '--command', 'npx');
     run('harness', 'add', 'dev');
     run('harness', 'add-mcp', 'dev', '--mcp', 'search');

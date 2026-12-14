@@ -231,13 +231,14 @@ describe('scene import', () => {
     expect(wb2.scenes.work2.model).toEqual({ tier: 'pro' });
   });
 
-  it('未迁移时 --apply 返回 migration-required，不写', () => {
+  // scene-model 任务 7.8：未迁移时自动迁移；应急开关 SKILLS_NO_MIGRATE=1 时返回 migration-required
+  it('未迁移且 SKILLS_NO_MIGRATE=1 时 --apply 返回 migration-required，不写', () => {
     const t = setup();
     const file = exported(t);
     const h2 = mkdtempSync(join(tmpdir(), 'port-'));
     dirs.push(h2);
     buildFixture('multi-diff', h2);
-    const r = cli(['scene', 'import', file, '--as', 'fresh', '--apply', '--json'], { home: h2, cwd: h2, env: sandboxEnv(h2, 'claude-code') });
+    const r = cli(['scene', 'import', file, '--as', 'fresh', '--apply', '--json'], { home: h2, cwd: h2, env: { ...sandboxEnv(h2, 'claude-code'), SKILLS_NO_MIGRATE: '1' } });
     expect(JSON.parse(r.out).data.status).toBe('migration-required');
     expect(existsSync(workbenchPath(h2))).toBe(false);
   });

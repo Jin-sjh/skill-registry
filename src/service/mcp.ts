@@ -8,8 +8,17 @@ import { readWorkbench, workbenchPath } from '../scenes/workbench.js';
 import type { McpLibraryDef } from '../scenes/workbench.js';
 import type { MCPDefinition } from '../types.js';
 import { readConfig, writeConfig } from './context.js';
+import { migrationGate } from './migration.js';
+import { legacyWrites } from './subscriptions.js';
 
 const shared = (ctx: AgentContext) => existsSync(workbenchPath(ctx.home));
+// scene-model（任务 7.8）：写入先过触发表，需要时自动迁移，之后定义库在共享场景文件里
+// SKILLS_LEGACY_WRITES（测试用）沿用旧配置；SKILLS_NO_MIGRATE 时写入返回 migration-required
+function sharedFor(ctx: AgentContext, command: string): boolean | 'migration-required' {
+  if (legacyWrites(ctx)) return false;
+  if (migrationGate(ctx, command).status === 'migration-required') return 'migration-required';
+  return shared(ctx);
+}
 const env = (ctx: AgentContext) => ({ home: ctx.home, env: ctx.env, platform: ctx.platform });
 
 function library(ctx: AgentContext): Record<string, McpLibraryDef> {
@@ -39,10 +48,12 @@ export function listDefinitions(ctx: AgentContext): McpListEntry[] {
   }));
 }
 
-export type AddDefinitionResult = { status: 'duplicate' } | { status: 'ok'; def: MCPDefinition };
+export type AddDefinitionResult = { status: 'duplicate' } | { status: 'ok'; def: MCPDefinition } | { status: 'migration-required' };
 
 export function addDefinition(ctx: AgentContext, def: McpLibraryDef): AddDefinitionResult {
-  if (shared(ctx)) {
+  const where = sharedFor(ctx, 'mcp add');
+  if (where === 'migration-required') return { status: where };
+  if (where) {
     return mutateSceneModel(env(ctx), (m) => {
       if (m.workbench.mcp[def.name]) return { status: 'duplicate' as const };
       m.workbench.mcp[def.name] = def;
@@ -66,10 +77,13 @@ export interface McpReference {
 export type RemoveDefinitionResult =
   | { status: 'missing' }
   | { status: 'referenced'; references: McpReference[] }
-  | { status: 'ok'; removedReferences?: McpReference[] };
+  | { status: 'ok'; removedReferences?: McpReference[] }
+  | { status: 'migration-required' };
 
 export function removeDefinition(ctx: AgentContext, name: string, opts: { force?: boolean } = {}): RemoveDefinitionResult {
-  if (shared(ctx)) {
+  const where = sharedFor(ctx, 'mcp remove');
+  if (where === 'migration-required') return { status: where };
+  if (where) {
     return mutateSceneModel(env(ctx), (m) => {
       if (!m.workbench.mcp[name]) return { status: 'missing' as const };
       const refs: McpReference[] = [];
@@ -98,7 +112,7 @@ export type EditPatch = Partial<Omit<McpLibraryDef, 'name'>>;
 export type EditDefinitionResult = { status: 'migration-required' } | { status: 'missing' } | { status: 'ok'; def: McpLibraryDef };
 
 export function editDefinition(ctx: AgentContext, name: string, patch: EditPatch): EditDefinitionResult {
-  if (!shared(ctx)) return { status: 'migration-required' };
+  if (sharedFor(ctx, 'mcp edit') !== true) return { status: 'migration-required' };
   return mutateSceneModel(env(ctx), (m) => {
     const cur = m.workbench.mcp[name];
     if (!cur) return { status: 'missing' as const };

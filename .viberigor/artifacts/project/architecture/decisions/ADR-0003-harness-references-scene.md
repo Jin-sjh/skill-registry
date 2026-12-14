@@ -1,7 +1,7 @@
 # ADR-0003: harness 引用 scene，不内嵌技能列表
 
 ## Status
-Accepted
+Superseded by [ADR-0011](ADR-0011-shared-scene-store-and-migration.md)（2026-12-14，scene-model：harness 并入场景，场景本身包含技能、MCP 与模型；旧 `[harness.x]` 迁移为同名场景，`harness` 命令保留为过期别名）
 
 ## Date
 2026-08-17（依据 `docs/RFC-harness-switching.md` 第 2.2 节决策 A 与第 7 节第 1 条）

@@ -7,7 +7,7 @@ import { pruneBackups } from '../backups/retention.js';
 import { loadProjectConfig, saveProjectConfig } from '../config.js';
 import { planTargets, projectFiles } from '../projection/target.js';
 import type { FileResult } from '../projection/target.js';
-import { legacyViewFrom } from '../scenes/agent-config.js';
+import { legacyViewFrom, readAgentConfig } from '../scenes/agent-config.js';
 import { parseDep, satisfies } from '../version.js';
 import type { AgentContext } from '../sdk/context.js';
 import { agentEffective } from '../scenes/model.js';
@@ -29,7 +29,39 @@ export interface RemoveOptions {
 }
 
 // 只写配置：切换活动场景，场景不存在时先创建。返回新的活动场景名。
+// scene-model（任务 7.4）：本 Agent 已在场景模型里时，下面这些旧接口（桌面端与 SDK 的 scene 分组在用）改写新模型，
+// 语义保持：场景不存在时隐式新建（空场景），订阅改动落在本 Agent 的覆盖（有技能覆盖时）或共享定义上。
+function inSceneModel(ctx: AgentContext, command: string): boolean {
+  return ensureSceneModel(ctx, command);
+}
+
+// scene-model（任务 7.8）：改场景模型的旧接口先过触发表（需要时自动迁移），之后本 Agent 在新模型里就走新模型；
+// 仍未迁移的情形（SKILLS_NO_MIGRATE=1、旧写入模式）沿用旧实现——只有桌面端 IPC 与 SDK 的旧 scene 方法用到。
+export function ensureSceneModel(ctx: AgentContext, command: string): boolean {
+  if (legacyWrites(ctx) || migrationGate(ctx, command).status === 'migration-required') return false;
+  return sceneModelExists(ctx.home) && readAgentConfig(ctx.paths.configFile).kind === 'v2';
+}
+
+function modelEnv(ctx: AgentContext) {
+  return { home: ctx.home, env: ctx.env, platform: ctx.platform };
+}
+
+function skillList(m: SceneModelState, agent: string, scene: string): { get: () => string[]; set: (l: string[]) => void } {
+  if (!m.workbench.scenes[scene]) m.workbench.scenes[scene] = { skills: [], mcp: [], extra: {} };
+  const o = m.agents[agent]?.config.overrides[scene];
+  if (o?.skills) return { get: () => o.skills!, set: (l) => void (o.skills = l) };
+  const def = m.workbench.scenes[scene];
+  return { get: () => def.skills, set: (l) => void (def.skills = l) };
+}
+
 export function setActiveScene(ctx: AgentContext, scene: string): string {
+  if (inSceneModel(ctx, 'use')) {
+    mutateSceneModel(modelEnv(ctx), (m) => {
+      if (!m.workbench.scenes[scene]) m.workbench.scenes[scene] = { skills: [], mcp: [], extra: {} };
+      m.agents[ctx.adapter.name].config.active_scene = scene;
+    });
+    return scene;
+  }
   const cfg = readConfig(ctx);
   if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
   cfg.active_scene = scene;
@@ -49,6 +81,13 @@ export function useScene(
 }
 
 export function addGlobal(ctx: AgentContext, name: string, scene: string): void {
+  if (inSceneModel(ctx, 'add')) {
+    mutateSceneModel(modelEnv(ctx), (m) => {
+      const l = skillList(m, ctx.adapter.name, scene);
+      if (!l.get().includes(name)) l.set([...l.get(), name]);
+    });
+    return;
+  }
   const cfg = readConfig(ctx);
   if (!cfg.scenes[scene]) cfg.scenes[scene] = { global: [] };
   if (!cfg.scenes[scene].global.includes(name)) cfg.scenes[scene].global.push(name);
@@ -57,6 +96,15 @@ export function addGlobal(ctx: AgentContext, name: string, scene: string): void 
 
 // 返回该技能原先是否在订阅里（不在时仍照旧保存与同步，只把结果标为 not-subscribed）
 export function removeGlobal(ctx: AgentContext, name: string, scene: string, opts: RemoveOptions = {}): boolean {
+  if (inSceneModel(ctx, 'remove')) {
+    return mutateSceneModel(modelEnv(ctx), (m) => {
+      if (!m.workbench.scenes[scene]) return false;
+      const l = skillList(m, ctx.adapter.name, scene);
+      const had = l.get().includes(name);
+      if (had) l.set(l.get().filter((x) => x !== name));
+      return had;
+    });
+  }
   const cfg = readConfig(ctx);
   let had = false;
   if (cfg.scenes[scene]) {
@@ -89,6 +137,13 @@ export function removeProject(root: string, name: string, scene: string, opts: R
 export type AddSceneResult = { status: 'duplicate' } | { status: 'ok' };
 
 export function addScene(ctx: AgentContext, name: string): AddSceneResult {
+  if (inSceneModel(ctx, 'scene add')) {
+    return mutateSceneModel(modelEnv(ctx), (m): AddSceneResult => {
+      if (m.workbench.scenes[name]) return { status: 'duplicate' };
+      m.workbench.scenes[name] = { skills: [], mcp: [], extra: {} };
+      return { status: 'ok' };
+    });
+  }
   const cfg = readConfig(ctx);
   if (cfg.scenes[name]) return { status: 'duplicate' };
   cfg.scenes[name] = { global: [] };
@@ -98,6 +153,15 @@ export function addScene(ctx: AgentContext, name: string): AddSceneResult {
 
 // 与现状一致：不检查是否存在，总是写回（空名称等校验属于 scene-model 变更）。
 export function removeScene(ctx: AgentContext, name: string): void {
+  if (inSceneModel(ctx, 'scene remove')) {
+    // 与旧接口一致不报错；general 始终保留（scene-management）
+    if (name === 'general') return;
+    mutateSceneModel(modelEnv(ctx), (m) => {
+      delete m.workbench.scenes[name];
+      for (const a of Object.values(m.agents)) delete a.config.overrides[name];
+    });
+    return;
+  }
   const cfg = readConfig(ctx);
   delete cfg.scenes[name];
   writeConfig(ctx, cfg);
@@ -141,6 +205,12 @@ export type SceneUseResult =
 
 export type SceneSyncResult = { status: 'migration-required' } | ({ status: 'ok' } & GroupResult<{ status: 'ok'; sync: SyncResult }>);
 
+// 内部开关（不对用户公开）：SKILLS_LEGACY_WRITES=1 且没有共享场景文件时，命令按迁移前的旧实现写旧配置、不迁移。
+// 只用于测试构造“迁移前”的配置（C0 夹具、旧基线）；用户的应急开关是 SKILLS_NO_MIGRATE。
+export function legacyWrites(ctx: { home: string; env: Record<string, string | undefined> }): boolean {
+  return ctx.env.SKILLS_LEGACY_WRITES === '1' && !sceneModelExists(ctx.home);
+}
+
 export function sceneModelExists(home: string): boolean {
   return existsSync(workbenchPath(home));
 }
@@ -170,7 +240,7 @@ function mcpDefinitions(m: SceneModelState): Record<string, MCPDefinition> {
 }
 
 // root：项目范围时投影到项目级文件，否则用户级。MCP 与模型按目标文件一次读改写（projection/target.ts）。
-function projectScene(
+export function projectScene(
   ctx: AgentContext,
   m: SceneModelState,
   scene: string,
@@ -353,10 +423,8 @@ export function editSceneModel(t: TargetOptions, action: 'add' | 'remove', skill
       if (pinned) return pinned;
     }
     const actives: Record<string, string> = {};
-    for (const a of targets.agents) {
-      const c = m.agents[a]?.config;
-      if (c) actives[a] = c.active_scene;
-    }
+    // 还没有配置的 Agent（例如显式指定、未检测到）当前场景为 general，与新建配置相同
+    for (const a of targets.agents) actives[a] = m.agents[a]?.config.active_scene ?? 'general';
     const distinct = [...new Set(Object.values(actives))];
     if (distinct.length !== 1) throw new EditAbort({ status: 'scene-ambiguous', scenes: actives });
     return distinct[0];

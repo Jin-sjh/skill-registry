@@ -1,0 +1,3 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+harness dev 已加入 MCP server demo-search（下次 harness use 生效）
+exit=0

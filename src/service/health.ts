@@ -14,13 +14,16 @@ import { realFs } from '../linking/fs-ops.js';
 import type { FsOps } from '../linking/fs-ops.js';
 import { autoOrderFor, placeEntry } from '../linking/strategy.js';
 import { readProjectionLock } from '../lock.js';
-import { migrationLogPath, pendingPath } from '../scenes/migrate-apply.js';
+import { migrationLogPath, needsMigration, pendingPath } from '../scenes/migrate-apply.js';
+import { collectMigrationInput } from '../scenes/migrate.js';
 import { readWorkbench, workbenchPath } from '../scenes/workbench.js';
 import { readSources } from '../registry/sources.js';
 import type { AgentContext } from '../sdk/context.js';
 import { parseFrontmatter } from '../yaml.js';
 import { hasProjectConfig, projectViewOf, readConfig, registryDirOf } from './context.js';
 import { linksStatus } from './links.js';
+import { MIGRATION_NOTICE } from './migration.js';
+import { legacyWrites } from './subscriptions.js';
 import type { LinksStatusResult } from './links.js';
 
 export type HealthLevel = 'ok' | 'warn' | 'error';
@@ -205,7 +208,17 @@ function migrationItems(ctx: AgentContext): HealthItem[] {
       message: `上次迁移没有完成，留下了 ${residue.map((p) => basename(p)).join('、')}；运行下一条 skills 命令时会自动复原`,
     });
   }
-  if (!existsSync(wbPath)) return items;
+  if (!existsSync(wbPath)) {
+    // scene-model（任务 7.8）：自动迁移打开后，未迁移的旧配置是待处理状态（不做崩溃恢复、不写任何文件）
+    try {
+      if (!legacyWrites(ctx) && needsMigration(collectMigrationInput({ home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot }))) {
+        items.push({ id: 'migration.pending', level: 'warn', path: wbPath, message: MIGRATION_NOTICE });
+      }
+    } catch {
+      // 无法收集（例如配置无法解析）时由其他检查项报告
+    }
+    return items;
+  }
   try {
     const wb = readWorkbench(wbPath);
     items.push({ id: 'workbench', level: 'ok', path: wbPath, message: '共享场景文件可解析' });
@@ -216,6 +229,23 @@ function migrationItems(ctx: AgentContext): HealthItem[] {
         path: wbPath,
         message: `这些 Agent 在迁移时被排除，不在场景模型里：${wb.skippedAgents.join(', ')}（要纳入，运行 skills migrate --apply）`,
       });
+    }
+    // 已有共享场景文件，但某个 Agent 的配置存在且不是 schema 2：多半被旧版本（如旧版桌面端）改写，丢了 schema 键
+    try {
+      const skipped = new Set(wb?.skippedAgents ?? []);
+      const legacy = collectMigrationInput({ home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot })
+        .agents.filter((a) => a.config && !skipped.has(a.agent) && (wb?.migratedFrom ?? []).includes(a.agent))
+        .map((a) => a.agent);
+      if (legacy.length) {
+        items.push({
+          id: 'migration.legacy-config',
+          level: 'warn',
+          path: wbPath,
+          message: `这些 Agent 的配置不是 schema 2，可能被旧版本改写：${legacy.join(', ')}；下一条改动场景的命令会重新迁移它们。桌面端与命令行需同时升级`,
+        });
+      }
+    } catch {
+      // 无法收集时由其他检查项报告
     }
   } catch (e) {
     items.push({ id: 'workbench', level: 'error', path: wbPath, message: `共享场景文件无法解析（${reasonOf(e)}）` });

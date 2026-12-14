@@ -54,14 +54,18 @@ describe('why 说明技能的来源与去向', () => {
     if (r.status !== 'ok') return;
     expect(r.versions.map((v) => v.version)).toEqual(['0.9.0', '1.0.0']);
     expect(r.versions[1]).toMatchObject({ dir: join(registry, 'demo', '1.0.0'), source: null, dependsOn: [] });
+    // scene-model 任务 7.8：第一次写入即迁移，场景是共享定义（来源配置为共享场景文件）：
+    // codex 建的 work 对 claude-code 同样可见；codex 的 general 为严格模式下的空覆盖，不订阅 demo
+    const wb = join(home, '.config', 'skills', 'workbench.toml');
     expect(r.subscriptions).toEqual([
-      { owner: 'claude-code', kind: 'global', scene: 'general', version: '1.0.0', configFile: configFile('claude-code'), implicit: false },
-      { owner: 'codex', kind: 'global', scene: 'work', version: '0.9.0', configFile: configFile('codex'), implicit: false },
+      { owner: 'claude-code', kind: 'global', scene: 'general', version: '1.0.0', configFile: wb, implicit: false },
+      { owner: 'claude-code', kind: 'global', scene: 'work', version: '0.9.0', configFile: wb, implicit: false },
+      { owner: 'codex', kind: 'global', scene: 'work', version: '0.9.0', configFile: wb, implicit: false },
     ]);
     expect(r.agents).toMatchObject([{ agent: 'claude-code', version: '1.0.0', scope: 'global', state: 'copy' }]);
 
     const out = run('why', 'demo').out;
-    expect(out).toContain(`来源配置: ${configFile('claude-code')}`);
+    expect(out).toContain(`来源配置: ${wb}`);
     expect(out).not.toContain('(未知)');
     expect(out).toContain('demo@1.0.0  来源: 未知');
     expect(out).toContain('codex 的全局场景 work → demo@0.9.0');
@@ -118,9 +122,11 @@ describe('why 区分找不到的原因', () => {
   });
 
   it('只被别的 Agent 或非激活场景订阅：说明不在当前 Agent 的激活场景里', () => {
+    // scene-model 任务 7.8：场景共享后，“别的 Agent 的激活场景”即共享定义，这里用 codex 的非激活场景
     const codex = client('codex');
     codex.settings.set({ mode: 'strict', link: 'copy' });
-    codex.scene.add('lonely');
+    codex.scene.create('other');
+    codex.scene.add('lonely', { scene: 'other' });
     expect(client('claude-code').registry.why('lonely')).toMatchObject({ effective: false, reason: 'not-active' });
     expect(run('why', 'lonely').out).toContain('未生效: 已有场景订阅，但不在当前 Agent 的激活场景里');
   });

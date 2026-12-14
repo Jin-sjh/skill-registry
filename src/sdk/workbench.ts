@@ -4,7 +4,7 @@ import { projection, withActions } from './client.js';
 import type { ProjectionResult, SyncRunResult } from './client.js';
 import type { FileResult } from '../projection/target.js';
 import type { SyncResult } from '../service/sync.js';
-import { editSceneModel, sceneModelExists, syncSceneModel, useSceneModel } from '../service/subscriptions.js';
+import { editSceneModel, legacyWrites, sceneModelExists, syncSceneModel, useSceneModel } from '../service/subscriptions.js';
 import type { SceneEditOptions, SceneEditResult, SceneSyncResult, SceneUseOptions, SceneUseResult } from '../service/subscriptions.js';
 import { resolveTargets, runForAgents } from '../service/workbench.js';
 import type { GroupResult, TargetOptions, Targets } from '../service/workbench.js';
@@ -45,6 +45,8 @@ export interface WorkbenchOptions {
 
 export interface Workbench {
   migrated(): boolean;
+  /** 内部：旧写入模式（SKILLS_LEGACY_WRITES=1 且未迁移，测试构造迁移前配置用）。 */
+  legacy(): boolean;
   /** scene 为 undefined 仅用于 --scope project --unpin。 */
   use(scene: string | undefined, opts?: SceneUseOptions): WorkbenchUseResult;
   sync(opts: { prune: boolean; dryRun: boolean; globalOnly?: boolean; projectOnly?: boolean }): WorkbenchSyncResult;
@@ -54,10 +56,12 @@ export interface Workbench {
   forEach<T extends { status: string }>(fn: (ctx: AgentContext) => T): GroupResult<T>;
 }
 
+/** @experimental scene-model 的多 Agent 入口：use、sync、add、remove 作用于全部检测到的 Agent（或给出的一个）。 */
 export function createWorkbench(o: WorkbenchOptions): Workbench {
   const t: TargetOptions = { home: o.home, env: o.env, platform: o.platform ?? process.platform, projectRoot: o.projectRoot, explicit: o.agent };
   return {
     migrated: () => sceneModelExists(o.home),
+    legacy: () => legacyWrites({ home: o.home, env: o.env }),
     use: (scene, uo = {}) => withGroupActions(useSceneModel(t, scene, uo)),
     sync: (so) => withGroupActions(syncSceneModel(t, so)),
     add: (skill, eo = {}) => withGroupActions(editSceneModel(t, 'add', skill, eo)),
