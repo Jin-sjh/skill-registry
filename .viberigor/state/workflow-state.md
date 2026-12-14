@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 4（开发），C0 完成，`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：scene-model 阶段 6 完成（S6-48），PR #4 已合并（58bd15c）；下一步阶段 7（knowledge.md 与归档），issues.md 待提交条目待用户逐条决定。
+- 当前阶段与步骤：scene-model 已归档（S6-49）至 `.viberigor/changes/archive/2026-12-14-scene-model/`；执行段已关闭，下一个任务回到阶段 1。issues.md 的 I-010、I-011 仍暂缓。
 - 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
 - 本任务起点提交与最近一次提交：scene-model 任务起点 `8f4a285`（verification.md 开头）；最近一次提交见 `git log`。
 - 阻塞与所需输入：(1) 用户确认 scene-model 的 C0 检查点；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
@@ -353,3 +353,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-14` S6-46（scene-model 阶段 5）：规格一致性 W3、W6 已修，W2/W4/W5/W7 记为已知偏离；审查 important 1–6 全部修复并有测试；全量 88 个文件 1082 passed；两份 v2 基线无差异；走查 10/10。verification.md 的回归、QA、验收条件（12 条）、未覆盖范围已填。提交 baf3369、dfd1870、8f46f19，均未推送。
 - `2026-12-14` S6-47（scene-model 阶段 6）：10 个能力的增量规格合并进 `.viberigor/specs/`（新增 4 个能力、合并 6 个），自检通过；W7 措辞写入规格，W2、W4 记入 design 实现备注；变更说明写入 verification.md“交付”。推送、PR、合并、发布未做，等用户同意。issues.md 另有待提交条目，在推送与 PR 之后逐条询问。
 - `2026-12-14` S6-48（scene-model 阶段 6）：PR https://github.com/Jin-sjh/skill-registry/pull/4 已由用户合并（58bd15c）。verification.md“交付”已回写。本地 main 已快进到 origin/main。
+- `2026-12-14` S6-49（scene-model 阶段 7）：写入 knowledge.md；归档前核对 41 个任务全部完成、10 个增量规格已全部在正式规格中；需求目录归档到 `.viberigor/changes/archive/2026-12-14-scene-model/`。knowledge.md 里‘预防’一节的项目级规则建议待用户审核，未写入规则。
