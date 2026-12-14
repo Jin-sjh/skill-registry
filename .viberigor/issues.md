@@ -18,7 +18,7 @@
 
 ## I-002 写入 config.toml 与 .skills.toml 时字符串没有转义
 
-- 状态：待提交
+- 状态：已修复（scene-model，PR #4 合并提交 `58bd15c`，见验收条件 9 的 `scenes-toml` 用例；2026-12-14 用户决定不再提交到问题跟踪）
 - 严重程度：低
 - 发现于：2026-12-08，前置阶段 3（测试基线），阶段 3；提交 516dc6b
 - 位置：`src/config.ts`（`saveConfig` 对 `active_scene`、`mode`、`link`、`active_harness`、场景名、harness 的 `scene` 直接拼接；`saveProjectConfig` 对 `name` 与项目订阅直接拼接）
@@ -44,7 +44,7 @@
 
 ## I-004 桌面端 preload 以 ESM 编译，沙箱中加载失败，界面的 IPC 调用全部不可用
 
-- 状态：已修复，待提交（修复与抽取共享服务层分开提交）
+- 状态：已修复（修复与抽取共享服务层分开提交；2026-12-14 用户决定不再提交到问题跟踪）
 - 严重程度：高（桌面端功能全部不可用，但 CLI 与 IPC 层不受影响）
 - 发现于：2026-12-08，任务“抽取共享服务层”的阶段 4 检查点 C5，桌面端走查（任务 5.2）
 - 位置：`src/electron/preload.ts`（编译产物 `dist/electron/preload.js` 含 `import` 语句）；`src/electron/main.ts` 的 `webPreferences.preload` 指向 `preload.js`；`package.json` 中 `"type": "module"`
@@ -104,7 +104,7 @@
 
 ## I-009 `getSkill` 按字符串比较版本，`1.10.0` 被排在 `1.9.0` 之前
 
-- 状态：待处理（建议由 `scene-model` 在重写解析时处理）
+- 状态：已修复（scene-model，PR #4 合并提交 `58bd15c`，见验收条件 9 的 `resolver` 用例；2026-12-14 用户决定不再提交到问题跟踪）
 - 严重程度：中
 - 发现于：2026-12-11，registry-foundation 的阶段 2（方案）
 - 位置：`src/registry.ts` 的 `getSkill`，`sat.sort((a, b) => (a.version < b.version ? 1 : -1))`
@@ -117,7 +117,7 @@
 
 ## I-010 依赖 `smol-toml` 有一个中等级别的安全公告（解析时间为二次方）
 
-- 状态：待提交（2026-12-12 用户决定暂缓，下一个任务的阶段 6 再问）
+- 状态：待提交（2026-12-12 用户决定暂缓；2026-12-14 scene-model 阶段 6 再次暂缓，下一个任务的阶段 6 再问）
 - 严重程度：低
 - 发现于：2026-12-11，registry-foundation 阶段 5（`npm audit --omit=dev`）；提交 1e9fa22
 - 位置：`package.json` 的 `"smol-toml": "^1.3.0"`，当前安装版本不高于 1.8.0
@@ -130,7 +130,7 @@
 
 ## I-011 注册表根目录里有悬空链接时，读取注册表的命令都以 INTERNAL 失败
 
-- 状态：待提交（2026-12-12 用户决定暂缓，下一个任务的阶段 6 再问）
+- 状态：待提交（2026-12-12 用户决定暂缓；2026-12-14 scene-model 阶段 6 再次暂缓，下一个任务的阶段 6 再问）
 - 严重程度：中
 - 发现于：2026-12-11，registry-foundation 阶段 5（代码审查）；提交 18116be
 - 位置：`src/registry.ts` 的 `listSkills`（`statSync(nameDir)`，改动前的 81b3a6f 里已经如此）；`src/service/health.ts` 的 `versionMismatches` 照搬了同样的写法
