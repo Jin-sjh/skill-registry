@@ -223,3 +223,20 @@ describe('尚未迁移：自动迁移', () => {
     expect(tree(home)).toEqual(before);
   });
 });
+
+// 审查意见 6：项目锁只有一份，多 Agent 逐个收窄时后面的 Agent 不能看到前面已改写的锁
+describe('use --scope project：多 Agent 按同一份锁收窄', () => {
+  it('从场景 a 换到场景 b 后，所有 Agent 的项目视图都不再含 a 的技能', () => {
+    const { run, project } = setup();
+    expect(run(undefined, 'scene', 'add', 'sa').code).toBe(0);
+    expect(run(undefined, 'scene', 'add', 'sb').code).toBe(0);
+    expect(run('workbuddy', 'add', 'demo-alpha', '--scene', 'sa').code).toBe(0);
+    expect(run('workbuddy', 'add', 'demo-beta', '--scene', 'sb').code).toBe(0);
+    const views = ['.workbuddy', '.claude', '.codex'].map((d) => join(project, d, 'skills'));
+    const names = (v: string) => (existsSync(v) ? readdirSync(v).filter((n) => !n.startsWith('.')).sort() : []);
+    expect(run(undefined, 'use', 'sa', '--scope', 'project').code).toBe(0);
+    expect(views.map(names)).toEqual([['demo-alpha'], ['demo-alpha'], ['demo-alpha']]);
+    expect(run(undefined, 'use', 'sb', '--scope', 'project').code).toBe(0);
+    expect(views.map(names)).toEqual([['demo-beta'], ['demo-beta'], ['demo-beta']]);
+  });
+});

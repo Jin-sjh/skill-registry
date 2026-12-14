@@ -2,10 +2,10 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { AgentContext } from '../sdk/context.js';
-import { applyMigration, needsMigration, recoverMigration, stampOf } from '../scenes/migrate-apply.js';
+import { applyMigration, needsMigration, recoverMigration, stampOf, StaleMigrationInput } from '../scenes/migrate-apply.js';
 import type { MigrationLog } from '../scenes/migrate-apply.js';
 import { collectMigrationInput, prepareMigration } from '../scenes/migrate.js';
-import type { LockRewrite, MigrationBlocker, MigrationPlan, MigrationReport } from '../scenes/migrate.js';
+import type { LockRewrite, MigrationInput, MigrationBlocker, MigrationPlan, MigrationReport } from '../scenes/migrate.js';
 import { withWorkbenchLock } from '../scenes/store.js';
 import { workbenchPath } from '../scenes/workbench.js';
 
@@ -47,7 +47,14 @@ export function migrateRun(ctx: AgentContext, opts: MigrateOptions = {}): Migrat
   const plan = prepareMigration(input, { skipAgents: opts.skipAgents, renames: opts.renames });
   if ('blocked' in plan) return { status: 'blocked', reasons: plan.reasons };
   if (!opts.apply) return summary(plan, 'preview');
-  applyMigration({ home: ctx.home, input, plan, now: opts.now });
+  const collect = (): MigrationInput => collectMigrationInput({ home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot });
+  try {
+    applyMigration({ home: ctx.home, input, plan, now: opts.now, recollect: collect });
+  } catch (e) {
+    if (!(e instanceof StaleMigrationInput)) throw e;
+    // 别的进程在计算之后改了配置：整体重来一次（含已被别人迁移的情形）
+    return migrateRun(ctx, opts);
+  }
   return summary(plan, 'migrated');
 }
 

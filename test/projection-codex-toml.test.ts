@@ -132,3 +132,21 @@ describe('codexServerNames', () => {
     expect(codexServerNames('')).toEqual([]);
   });
 });
+
+describe('受管表里有用户加的内容（审查意见 4）', () => {
+  it('子表 [mcp_servers.x.tools.y] 与额外键：拒绝改写，文本不变', () => {
+    for (const extra of ['\n[mcp_servers.search.tools.x]\napproval = "always"\n', 'startup_timeout_sec = 30\n']) {
+      const old = `[mcp_servers.search]\ncommand = "npx"\n${extra}`;
+      const r = editCodexToml(old, { remove: ['search'], add: [search] });
+      expect(r.ok).toBe(false);
+      expect((r as { reason: string }).reason).toContain('不管理');
+      const r2 = editCodexToml(old, { remove: ['search'], add: [] });
+      expect(r2.ok).toBe(false);
+    }
+  });
+
+  it('只有本工具生成的键（command、args、env、url、http_headers）时照常改写', () => {
+    const old = '[mcp_servers.search]\ncommand = "npx"\nargs = ["a"]\n[mcp_servers.search.env]\nK = "v"\n';
+    ok(editCodexToml(old, { remove: ['search'], add: [search] }));
+  });
+});

@@ -4,7 +4,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pruneBackups } from '../backups/retention.js';
-import { loadProjectConfig, saveProjectConfig } from '../config.js';
+import { readLockedNames } from '../lock.js';
+import { loadProjectConfig, projectLockPath, saveProjectConfig } from '../config.js';
 import { planTargets, projectFiles } from '../projection/target.js';
 import type { FileResult } from '../projection/target.js';
 import { legacyViewFrom, readAgentConfig } from '../scenes/agent-config.js';
@@ -320,6 +321,8 @@ export function useSceneModel(t: TargetOptions, scene: string | undefined, opts:
     }
   }
 
+  // 项目锁各 Agent 共用：循环前读一次（见 SyncOptions.projectLockedNames）
+  const projectLockedNames = scope === 'project' && root && !opts.keep ? readLockedNames(projectLockPath(root)) ?? new Set<string>() : undefined;
   const groups = runForAgents<SceneUseAgent | { status: 'agent-not-migrated' }>(
     t,
     (ctx) => {
@@ -332,7 +335,7 @@ export function useSceneModel(t: TargetOptions, scene: string | undefined, opts:
       }
       const sync =
         scope === 'project'
-          ? syncScene(ctx, { prune: false, dryRun, narrow: !opts.keep, projectOnly: true, pin: unpin ? null : scene })
+          ? syncScene(ctx, { prune: false, dryRun, narrow: !opts.keep, projectOnly: true, pin: unpin ? null : scene, projectLockedNames })
           : syncScene(ctx, { prune: false, dryRun, narrow: !opts.keep, scene });
       // 取消固定只重新同步项目视图，不投影
       const projection =

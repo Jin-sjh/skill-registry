@@ -63,6 +63,9 @@ export function needsMigration(input: MigrationInput): boolean {
   return input.agents.some((a) => !skipped.has(a.agent)) || !input.existing;
 }
 
+// 拿锁后重新采集到的输入与调用方计算计划时的不同：别的进程在这期间改了配置（例如已完成迁移），调用方应重新采集、重新计划。
+export class StaleMigrationInput extends Error {}
+
 export interface ApplyOptions {
   home: string;
   input: MigrationInput;
@@ -71,6 +74,7 @@ export interface ApplyOptions {
   now?: Date;
   lock?: FileLockOptions;
   beforeCommit?: () => void; // 测试钩子：提交之前调用
+  recollect?: () => MigrationInput; // 给出时，拿锁后重新采集并与 input 比较，不同则抛 StaleMigrationInput
 }
 
 export function applyMigration(opts: ApplyOptions): MigrationPlan {
@@ -80,6 +84,7 @@ export function applyMigration(opts: ApplyOptions): MigrationPlan {
   return withWorkbenchLock(
     wbPath,
     () => {
+      if (opts.recollect && JSON.stringify(opts.recollect()) !== JSON.stringify(input)) throw new StaleMigrationInput('迁移输入在计算之后发生了变化');
       const checked = checkPlan(input, plan);
       if ('blocked' in checked) {
         throw new SdkError('MIGRATION_BLOCKED', `迁移核对不通过，未写任何文件：\n${checked.reasons.map((r) => `  ${r.file}：${r.reason}`).join('\n')}`);
@@ -110,7 +115,12 @@ export function applyMigration(opts: ApplyOptions): MigrationPlan {
         // 第 2 步：备份与日志（日志先写，使复原能找到已做的备份）
         fs.writeFile(`${logPath}.tmp`, JSON.stringify(log, null, 2)); // 先写临时文件再改名：被杀时不会留下截断的日志
         fs.rename(`${logPath}.tmp`, logPath);
-        for (const f of log.files) if (f.backup) fs.copyFile(f.path, f.backup);
+        // 备份先拷到 .part 再改名：备份文件一旦存在就是完整的，恢复时才能放心用它覆盖原文件
+        for (const f of log.files) {
+          if (!f.backup) continue;
+          fs.copyFile(f.path, `${f.backup}.part`);
+          fs.rename(`${f.backup}.part`, f.backup);
+        }
         // 第 3 步
         fs.writeFile(pendingPath(home), serializeWorkbench(plan.workbench));
         // 第 4 步
@@ -148,13 +158,20 @@ function restoreFromLog(home: string, log: MigrationLog, fs: FsOps): void {
       /* 继续复原其余文件 */
     }
   };
+  let failed = false; // 有文件没能复原时保留备份与日志，下次启动再试，不把唯一的完好副本删掉
   for (const f of log.files) {
     if (f.path === log.workbench) continue; // workbench.toml 只在提交时被替换，提交前未改动
-    if (f.backup && fs.exists(f.backup)) tryDo(() => fs.writeFile(f.path, fs.readFile(f.backup!)));
-    else if (f.created) tryDo(() => fs.rm(f.path));
+    try {
+      if (f.backup && fs.exists(f.backup)) fs.writeFile(f.path, fs.readFile(f.backup));
+      else if (f.created) fs.rm(f.path);
+    } catch {
+      failed = true;
+    }
   }
-  for (const f of log.files) if (f.backup) tryDo(() => fs.rm(f.backup!));
   tryDo(() => fs.rm(pendingPath(home)));
+  if (failed) return;
+  for (const f of log.files) if (f.backup) tryDo(() => fs.rm(f.backup!));
+  for (const f of log.files) if (f.backup) tryDo(() => fs.rm(`${f.backup}.part`));
   tryDo(() => fs.rm(migrationLogPath(home)));
   tryDo(() => fs.rm(`${migrationLogPath(home)}.tmp`));
 }
@@ -188,7 +205,8 @@ export function recoverMigration(home: string, fs: FsOps = realFs): 'none' | 're
     // 没有 pending：要么已提交，要么还没写到 pending（此时只做了备份，配置未改）。
     // 增量迁移时共享文件原本就存在，用它的备份区分：内容仍与备份相同说明未提交。
     const wbEntry = log.files.find((f) => f.path === log.workbench && f.backup);
-    const unchanged = wbEntry && fs.exists(wbEntry.backup!) && fs.readFile(wbEntry.backup!).equals(fs.readFile(log.workbench));
+    // 备份阶段被中断（共享文件的备份是最后一个，还不存在）同样说明未提交
+    const unchanged = wbEntry && (!fs.exists(wbEntry.backup!) || fs.readFile(wbEntry.backup!).equals(fs.readFile(log.workbench)));
     if (fs.exists(log.workbench) && !unchanged) {
       fs.rename(logPath, migrationRecordPath(home, log.stamp));
       return 'cleaned';

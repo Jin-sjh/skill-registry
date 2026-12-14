@@ -21,6 +21,8 @@ export interface SyncOptions {
   restore?: string;
   // scene-model（任务 4.4）：按锁收窄——只移除视图 .skills.lock 记录过、且不在解析结果里的条目（use 的缺省）
   narrow?: boolean;
+  // 项目锁只有一份（各 Agent 共用）：多 Agent 逐个同步时，由调用方在循环前读一次，避免后面的 Agent 看到前面已改写的锁而收窄失效
+  projectLockedNames?: Set<string>;
   // 按这个场景计算（use --dry-run 时配置里的当前场景尚未改写）
   scene?: string;
   // 按这个项目固定计算（见 computeContext）；设置时即使 .skills.toml 尚不存在也同步项目视图
@@ -119,7 +121,7 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
   }
 
   if (shouldProject && root) {
-    result.logs.push(...viewLogs(ctx, context.projectSkills, projectViewOf(ctx, root), cfg.link, opts.prune, opts.dryRun, '项目', narrowOf(projectLockPath(root))));
+    result.logs.push(...viewLogs(ctx, context.projectSkills, projectViewOf(ctx, root), cfg.link, opts.prune, opts.dryRun, '项目', (opts.projectLockedNames && opts.narrow ? opts.projectLockedNames : narrowOf(projectLockPath(root)))));
     if (!opts.dryRun) {
       writeLock(
         lockEntries(context.projectSkills, cfg.active_scene),

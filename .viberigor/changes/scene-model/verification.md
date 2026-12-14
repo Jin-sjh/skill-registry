@@ -61,6 +61,8 @@
 
 | C7 检查点 | `npx tsc --noEmit`；`npx vitest run`；`walkthrough-scene.mjs` | tsc 通过；全量 88 个文件 1069 passed、0 failed、2 skipped（C6 时的 3 条负载超时未再出现）；场景模型走查 10/10 | 8.1 之后没有再改源码 |
 
+| 阶段 5 修复后 | `npx tsc --noEmit`；`npx vitest run`；两份 v2 基线 `diff -r`；`walkthrough-scene.mjs` | tsc 通过；全量 88 个文件 1082 passed、0 failed、2 skipped；两份基线无差异；走查 10/10 | 修复审查 1、3、4、5、6 与此前的 2、W1、W3 |
+
 ### 7.6 基线差异
 
 新旧基线按条目名对照（编号随新增条目整体后移）。`out` → `out-v2`：相同 7 条（list-empty、store-prune-preview、list、sync-dry-run、mcp-add、mcp-list、mcp-remove），新增 2 条，不同 23 条，缺少 0 条。`out-agents` → `out-agents-v2`：相同 12 条（各 Agent 的 init-preview、sync、list、init），新增 3 条，不同 12 条，缺少 0 条。
@@ -119,16 +121,16 @@
 
 ## 审查
 
-独立审查（`vr-requesting-code-review`，范围 `8f4a285^..HEAD`，只读）共 14 条。已核实后处理的，和仍待决定的：
+独立审查（`vr-requesting-code-review`，范围 `8f4a285^..HEAD`，只读）共 14 条。用户确认修复 important 1–6（审查编号）；其余 nit 未处理：
 
 | 意见 | 来源 | 处理 |
 |---|---|---|
 | 2 迁移日志非原子写入，被杀后留下截断 JSON，之后所有命令抛 `SyntaxError` | 审查，important | **已修并读码核实**：日志先写 `.tmp` 再改名；恢复时无法解析的日志视为“尚未改动任何文件”并丢弃；失败清理也删 `.tmp`。新增用例（截断日志下 `use` 成功）。修的过程中发现原有的“第 N 次文件操作抛错”测试会因多出的临时文件失败，已在清理里补上 |
-| 1 迁移写入用锁外采集的旧输入，并发进程可覆盖别人已迁移的结果 | 审查，important | **待用户决定**：拿锁后重新采集并重新计划（改动在 `migrate-apply.ts` 与调用方，涉及核对语义） |
-| 3 崩溃恢复可能用半截备份覆盖原文件、误判是否已提交、失败时仍删备份 | 审查，important | **待用户决定**：备份完成标记，只在标记存在时还原；失败保留备份 |
-| 4 Codex 区段编辑器会删掉用户加在受管 server 上的子表与键（`[mcp_servers.x.tools.y]`、`startup_timeout_sec` 等），两层校验都放行 | 审查，important（审查者用 dist 实测） | **待用户决定**：删除前检测非本工具生成的内容，警告或拒绝（`projection-unsafe`） |
-| 5 `scene export` 脱敏漏掉无前导 `-` 的 `KEY=value`、分开的 `--api-key <值>`、`Authorization: Bearer`、url 的 userinfo 与路径令牌、名字不含 key/token 的查询参数 | 审查，important（实测） | **待用户决定**：加启发式；这是验收 6“导出文件不含密钥”的缺口 |
-| 6 项目范围 `use` 多 Agent 时共用一份项目 `.skills.lock`，第二个 Agent 的按锁收窄失效，残留旧技能 | 审查，important（读码推出，未实测） | **待用户决定**：按 Agent 记录项目锁，或循环前读一次锁 |
+| 1 迁移写入用锁外采集的旧输入，并发进程可覆盖别人已迁移的结果 | 审查，important | **已修（用户确认）**：`applyMigration` 拿锁后重新采集并与计算计划时的输入比较，不同则抛 `StaleMigrationInput`、零写入；`migrationGate` 与 `migrate` 重新采集、重新计划后重试（别人已迁移完则不再写）。新增用例（锁外采集之后配置被改） |
+| 3 崩溃恢复可能用半截备份覆盖原文件、误判是否已提交、失败时仍删备份 | 审查，important | **已修**：备份先拷到 `.part` 再改名，备份文件一旦存在即完整；共享文件的备份不存在时判为未提交（不再收成假的迁移记录）；复原写入失败时保留备份与日志，下次再试。新增 3 个用例（半截 `.part` 不覆盖原文件、完整备份复原、复原失败保留备份） |
+| 4 Codex 区段编辑器会删掉用户加在受管 server 上的子表与键（`[mcp_servers.x.tools.y]`、`startup_timeout_sec` 等），两层校验都放行 | 审查，important（审查者用 dist 实测） | **已修**：受管 server 里有 `command/args/env/url/http_headers` 以外的键或子表时拒绝改写（`projection-unsafe`，提示先移走这些设置）；取舍：宁可拒绝也不静默丢内容。新增 2 个用例 |
+| 5 `scene export` 脱敏漏掉无前导 `-` 的 `KEY=value`、分开的 `--api-key <值>`、`Authorization: Bearer`、url 的 userinfo 与路径令牌、名字不含 key/token 的查询参数 | 审查，important（实测） | **已修**：args 补无前导 `-` 的 `NAME=值`、分开写的敏感开关、Bearer/Basic 头、常见令牌前缀；url 补 userinfo、20 位以上字母数字混合的路径片段、更宽的参数名（auth、sig、pwd、cookie 等）。启发式，宁可多遮；`--allow-secrets` 保持原样。新增 4 个用例。未覆盖：本机路径与带凭据 URL 的技能来源（审查 9，nit） |
+| 6 项目范围 `use` 多 Agent 时共用一份项目 `.skills.lock`，第二个 Agent 的按锁收窄失效，残留旧技能 | 审查，important（读码推出，复现用例证实） | **已修**：循环前读一次项目锁并传给各 Agent（`SyncOptions.projectLockedNames`）。新增用例，变异确认：关掉修复后该用例失败 |
 | 7–14 收窄只按名字判定；Codex 每次投影多一个空行；导出带出本机路径与凭据 URL；盘符大小写；`SKILLS_LEGACY_WRITES` 无测试环境守卫；`--rollback` 中途失败半回退；场景名 `__proto__` 等；capture 丢未建模字段 | 审查，nit | 未处理，等用户决定范围 |
 
 

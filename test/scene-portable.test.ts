@@ -2,6 +2,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { portableDef } from '../src/scenes/portable.js';
 import { parse } from 'smol-toml';
 import { afterAll, describe, expect, it } from 'vitest';
 import { updateSources } from '../src/registry/sources.js';
@@ -241,5 +242,28 @@ describe('scene import', () => {
     const r = cli(['scene', 'import', file, '--as', 'fresh', '--apply', '--json'], { home: h2, cwd: h2, env: { ...sandboxEnv(h2, 'claude-code'), SKILLS_NO_MIGRATE: '1' } });
     expect(JSON.parse(r.out).data.status).toBe('migration-required');
     expect(existsSync(workbenchPath(h2))).toBe(false);
+  });
+});
+
+describe('脱敏的写法覆盖（审查意见 5）', () => {
+  const def = (args: string[], url?: string) => ({ name: 'm', type: url ? 'remote' : 'stdio', command: 'docker', args, url }) as any;
+  it('args：无前导 - 的 KEY=值、分开的 --api-key 值、Bearer 头、令牌前缀', () => {
+    const d = portableDef(
+      def(['run', '-e', 'GITHUB_TOKEN=ghp_abc12345', '-e', 'API_KEY=zzz', '--api-key', 'sk-1', '--header=Authorization: Bearer xyz', 'ghp_abcdefghijkl', '--verbose', 'image']),
+      false,
+    );
+    expect(d.args).toEqual(['run', '-e', 'GITHUB_TOKEN=<redacted>', '-e', 'API_KEY=<redacted>', '--api-key', '<redacted>', '--header=Authorization: Bearer <redacted>', '<redacted>', '--verbose', 'image']);
+  });
+  it('args：不含敏感词的普通参数不动', () => {
+    expect(portableDef(def(['-y', 'pkg', '--port=8080', 'NAME=demo', '--lang', 'en']), false).args).toEqual(['-y', 'pkg', '--port=8080', 'NAME=demo', '--lang', 'en']);
+  });
+  it('url：userinfo、路径令牌、名字里没有 key/token 的查询参数', () => {
+    const d = portableDef(def([], 'https://u:pw@h.example.com/mcp/AbC123dEf456GhI789jKl012?sig=abc&auth=Z&lang=en&code=1'), false);
+    expect(d.url).toBe('https://<redacted>@h.example.com/mcp/<redacted>?sig=<redacted>&auth=<redacted>&lang=en&code=1');
+  });
+  it('--allow-secrets：全部原样', () => {
+    const a = ['-e', 'API_KEY=zzz', '--api-key', 'sk-1'];
+    expect(portableDef(def(a, 'https://u:pw@h/x?sig=abc'), true).args).toEqual(a);
+    expect(portableDef(def(a, 'https://u:pw@h/x?sig=abc'), true).url).toBe('https://u:pw@h/x?sig=abc');
   });
 });

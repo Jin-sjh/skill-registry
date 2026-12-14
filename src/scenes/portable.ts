@@ -24,8 +24,14 @@ export interface Redaction {
   item: string; // 参数前缀（如 --api-key=）或查询参数名
 }
 
-const SECRET_WORD = /(key|token|secret|password)/i;
-const SECRET_ARG = /^(--?[^=\s]*(?:key|token|secret|password)[^=\s]*=)(.+)$/i;
+const SECRET_WORD = /(key|token|secret|passw(or)?d|pwd|auth|credential|bearer|signature|sig|cookie)/i;
+// --api-key=值、-tTOKEN=值，以及不带前导 - 的 NAME=值（docker -e GITHUB_TOKEN=…）
+const SECRET_ASSIGN = /^(-{0,2}[^=\s]*=)(.+)$/;
+// 分开写的敏感开关：--api-key 值
+const SECRET_FLAG = /^--?[^=\s]*(?:key|token|secret|passw(?:or)?d|pwd|auth|credential|bearer)[^=\s]*$/i;
+// 值本身像凭据：常见令牌前缀、Bearer/Basic 头
+const TOKEN_LIKE = /^(ghp_|gho_|ghs_|github_pat_|sk-|xox[abprs]-|AKIA|glpat-|npm_)[A-Za-z0-9_\-]{8,}$/;
+const AUTH_HEADER = /\b(Bearer|Basic)\s+\S+/i;
 
 // 定义的可移植形式：env、headers 的值清空；allowSecrets 为假时 args 与 url 中的疑似密钥替换为 <redacted>。
 export function portableDef(def: McpLibraryDef, allowSecrets: boolean, found: Redaction[] = []): McpLibraryDef {
@@ -34,19 +40,48 @@ export function portableDef(def: McpLibraryDef, allowSecrets: boolean, found: Re
   if (out.env) out.env = clear(out.env);
   if (out.headers) out.headers = clear(out.headers);
   if (out.args) {
-    out.args = out.args.map((a) => {
-      const m = SECRET_ARG.exec(a);
-      if (!m || m[2] === REDACTED) return a;
-      found.push({ mcp: def.name, field: 'args', item: m[1] });
-      return allowSecrets ? a : m[1] + REDACTED;
-    });
+    const src = out.args;
+    const res: string[] = [];
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i];
+      const hit = (item: string, redacted: string): void => {
+        found.push({ mcp: def.name, field: 'args', item });
+        res.push(allowSecrets ? a : redacted);
+      };
+      const m = SECRET_ASSIGN.exec(a);
+      if (m && m[2] !== REDACTED && SECRET_WORD.test(m[1])) hit(m[1], m[1] + REDACTED);
+      else if (AUTH_HEADER.test(a) && !a.includes(REDACTED)) hit('Authorization', a.replace(AUTH_HEADER, (_x, scheme: string) => `${scheme} ${REDACTED}`));
+      else if (TOKEN_LIKE.test(a)) hit(a.slice(0, 4), REDACTED);
+      else if (SECRET_FLAG.test(a) && !a.includes('=') && src[i + 1] !== undefined && !src[i + 1].startsWith('-') && src[i + 1] !== REDACTED) {
+        // 分开写的 --api-key 值：值是下一个参数
+        res.push(a);
+        found.push({ mcp: def.name, field: 'args', item: `${a} ` });
+        res.push(allowSecrets ? src[i + 1] : REDACTED);
+        i++;
+      } else res.push(a);
+    }
+    out.args = res;
   }
   if (out.url) {
-    out.url = out.url.replace(/([?&])([^=&#]+)=([^&#]*)/g, (all, sep: string, k: string, v: string) => {
+    let url = out.url;
+    // user:pass@host
+    url = url.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]+)@/i, (all, scheme: string, userinfo: string) => {
+      if (userinfo === REDACTED) return all;
+      found.push({ mcp: def.name, field: 'url', item: 'userinfo' });
+      return allowSecrets ? all : `${scheme}${REDACTED}@`;
+    });
+    // 路径里的令牌：20 位以上、字母数字混合的片段
+    url = url.replace(/(\/)([A-Za-z0-9_-]{20,})(?=[/?#]|$)/g, (all, sep: string, seg: string) => {
+      if (!/[0-9]/.test(seg) || !/[A-Za-z]/.test(seg)) return all;
+      found.push({ mcp: def.name, field: 'url', item: 'path' });
+      return allowSecrets ? all : `${sep}${REDACTED}`;
+    });
+    url = url.replace(/([?&])([^=&#]+)=([^&#]*)/g, (all, sep: string, k: string, v: string) => {
       if (!SECRET_WORD.test(k) || !v || v === REDACTED) return all;
       found.push({ mcp: def.name, field: 'url', item: k });
       return allowSecrets ? all : `${sep}${k}=${REDACTED}`;
     });
+    out.url = url;
   }
   return out;
 }

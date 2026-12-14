@@ -358,6 +358,16 @@ export function editCodexToml(text: string, edit: CodexEdit): CodexEditResult {
     }
   }
 
+  // 受管表整张会被替换或删除：用户在里面加了本工具不生成的键或子表（startup_timeout_sec、cwd、[mcp_servers.x.tools.y] 等）时拒绝，避免静默丢失
+  const GENERATED = new Set(['command', 'args', 'env', 'url', 'http_headers']);
+  for (const name of names) {
+    const entry = doc.mcp_servers?.[name];
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const extra = Object.keys(entry).filter((k) => !GENERATED.has(k));
+      if (extra.length) return unsafe(`server ${name} 里有本工具不管理的设置（${extra.join('、')}），改写会丢掉它们；先把这些设置移走，或让该 server 不再受管`);
+    }
+  }
+
   // 1) 删除受管区段
   let base = removeRanges(
     body,

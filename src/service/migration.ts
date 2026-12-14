@@ -12,7 +12,7 @@ import type { SkillsConfig } from '../config.js';
 import type { AgentContext } from '../sdk/context.js';
 import { SdkError } from '../sdk/errors.js';
 import { legacyViewFrom, loadLegacyView } from '../scenes/agent-config.js';
-import { applyMigration, needsMigration, recoverMigration } from '../scenes/migrate-apply.js';
+import { applyMigration, needsMigration, recoverMigration, StaleMigrationInput } from '../scenes/migrate-apply.js';
 import { collectMigrationInput, prepareMigration } from '../scenes/migrate.js';
 import type { MigrationInput, MigrationPlan, MigrationResult } from '../scenes/migrate.js';
 import { loadSceneModel, modelWithPlan } from '../scenes/model.js';
@@ -114,6 +114,22 @@ export function migrationGate(
   if ('blocked' in plan) throw new SdkError('MIGRATION_BLOCKED', `迁移无法进行，未写任何文件：\n${blockedText(plan)}`);
   validate?.(viewFor(ctx, plan), modelWithPlan(loadSceneModel(env), plan));
   if (!input.existing && !(opts.autoMigrate ?? AUTO_MIGRATE_WITHOUT_WORKBENCH)) return { status: 'migration-required' };
-  applyMigration({ home: ctx.home, input, plan });
-  return { migration: plan, model: loadSceneModel(env) };
+  const collect = (): MigrationInput => collectMigrationInput({ home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot });
+  let cur = { input, plan };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      applyMigration({ home: ctx.home, input: cur.input, plan: cur.plan, recollect: collect });
+      break;
+    } catch (e) {
+      if (!(e instanceof StaleMigrationInput) || attempt >= 2) throw e;
+      // 别的进程在计算之后改了配置：重新采集；已经迁移完成就不再写
+      const fresh = collect();
+      if (!needsMigration(fresh) && !fresh.blockers.length) return { model: loadSceneModel(env) };
+      const again = prepareMigration(fresh);
+      if ('blocked' in again) throw new SdkError('MIGRATION_BLOCKED', `迁移无法进行，未写任何文件：\n${blockedText(again)}`);
+      validate?.(viewFor(ctx, again), modelWithPlan(loadSceneModel(env), again));
+      cur = { input: fresh, plan: again };
+    }
+  }
+  return { migration: cur.plan, model: loadSceneModel(env) };
 }

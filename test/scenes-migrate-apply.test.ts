@@ -1,13 +1,13 @@
 // scene-model 任务 3.3：迁移写入、提交点与崩溃恢复（design D3“写入”）。
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readProjectionLock } from '../src/lock.js';
 import { buildContext } from '../src/sdk/context.js';
 import { readAgentConfig } from '../src/scenes/agent-config.js';
-import { applyMigration, needsMigration, realFs, recoverMigration } from '../src/scenes/migrate-apply.js';
+import { applyMigration, needsMigration, realFs, recoverMigration, StaleMigrationInput } from '../src/scenes/migrate-apply.js';
 import type { FsOps } from '../src/scenes/migrate-apply.js';
 import { collectMigrationInput, prepareMigration } from '../src/scenes/migrate.js';
 import type { MigrationInput, MigrationPlan } from '../src/scenes/migrate.js';
@@ -52,6 +52,66 @@ const cfgFile = (home: string, agent: string) => buildContext({ agent, home, env
 const lockFile = (home: string, agent: string) => buildContext({ agent, home, env: sandboxEnv(home) }).paths.harnessLockFile;
 const NOW = new Date('2026-12-13T08:09:10.123Z');
 const STAMP = '2026-12-13T08-09-10-123Z';
+
+describe('迁移写入：拿锁后输入已变化', () => {
+  it('锁外采集之后别的进程改了配置：抛 StaleMigrationInput，零写入；输入未变时照常写', () => {
+    const { home, input, plan } = setup('multi-diff');
+    const before = tree(home);
+    // 模拟别的进程在计算之后改了配置
+    const cfg = cfgFile(home, 'claude-code');
+    const orig = readFileSync(cfg, 'utf8');
+    writeFileSync(cfg, `${orig}\n[scenes.added-later]\nglobal = []\n`);
+    const changed = tree(home);
+    const recollect = () => collectMigrationInput({ home, env: sandboxEnv(home), platform: process.platform });
+    expect(() => applyMigration({ home, input, plan, recollect })).toThrow(StaleMigrationInput);
+    expect(tree(home)).toEqual(changed);
+    expect(changed).not.toEqual(before);
+    // 重新采集、重新计划后可以写
+    const again = prepare(home);
+    applyMigration({ home, input: again.input, plan: again.plan, recollect });
+    expect(existsSync(workbenchPath(home))).toBe(true);
+  });
+});
+
+describe('崩溃恢复：备份完整性（审查意见 3）', () => {
+  const setupLog = (withBackup: boolean) => {
+    const home = mkdtempSync(join(tmpdir(), 'mr-'));
+    dirs.push(home);
+    const dir = join(home, '.config', 'skills');
+    mkdirSync(dir, { recursive: true });
+    const cfg = join(dir, 'config.toml');
+    const backup = `${cfg}.pre-scene-model.X`;
+    writeFileSync(cfg, 'ORIGINAL-OR-MIGRATED');
+    if (withBackup) writeFileSync(backup, 'BACKUP');
+    else writeFileSync(`${backup}.part`, 'TRUN');
+    const wb = workbenchPath(home);
+    writeFileSync(join(dir, 'workbench.migration.json'), JSON.stringify({ version: 1, stamp: 'X', workbench: wb, files: [{ path: cfg, backup }] }));
+    writeFileSync(`${wb}.pending`, 'x');
+    return { home, cfg, backup };
+  };
+
+  it('只有半截的 .part 备份：不用它覆盖原文件', () => {
+    const { home, cfg } = setupLog(false);
+    expect(recoverMigration(home)).toBe('restored');
+    expect(readFileSync(cfg, 'utf8')).toBe('ORIGINAL-OR-MIGRATED');
+  });
+
+  it('完整备份：用它复原', () => {
+    const { home, cfg } = setupLog(true);
+    expect(recoverMigration(home)).toBe('restored');
+    expect(readFileSync(cfg, 'utf8')).toBe('BACKUP');
+  });
+
+  it('复原写入失败：保留备份与日志，下次再试', () => {
+    const { home, cfg, backup } = setupLog(true);
+    const failing: FsOps = { ...realFs, writeFile: (p, d) => { if (p === cfg) throw new Error('EBUSY'); realFs.writeFile(p, d); } };
+    recoverMigration(home, failing);
+    expect(existsSync(backup)).toBe(true);
+    expect(existsSync(join(home, '.config', 'skills', 'workbench.migration.json'))).toBe(true);
+    expect(recoverMigration(home)).toBe('restored');
+    expect(readFileSync(cfg, 'utf8')).toBe('BACKUP');
+  });
+});
 
 describe('迁移写入', () => {
   it('写出共享文件与 schema 2 配置；改写前的文件备份为 *.pre-scene-model.<时间戳>；不留 pending 与日志', () => {
