@@ -47,7 +47,6 @@ let renderSeq = 0; // 渲染序号：较早开始、较晚返回的渲染结果�
 
 async function render() {
   const panel = document.getElementById('panel');
-  clearError();
   const seq = ++renderSeq;
   const [title, page] = PAGES[state.view];
   try {
@@ -78,6 +77,7 @@ function renderNav() {
     const b = e.target.closest('[data-view]');
     if (!b) return;
     state.view = b.dataset.view;
+    clearError();
     markNav();
     render();
   });
@@ -108,13 +108,17 @@ function init() {
   document.getElementById('scopebar').addEventListener('change', (e) => {
     if (e.target.id !== 'scopeSelect') return;
     state.scope = e.target.value ? { kind: 'project', path: e.target.value } : { kind: 'global' };
+    clearError();
     refresh();
   });
   document.getElementById('errorbar').addEventListener('click', (e) => {
     if (e.target.closest('[data-dismiss-error]')) clearError();
   });
   document.getElementById('panel').addEventListener('click', (e) => {
-    if (e.target.closest('[data-retry]')) refresh();
+    if (e.target.closest('[data-retry]')) {
+      clearError();
+      refresh();
+    }
   });
   refresh();
 }

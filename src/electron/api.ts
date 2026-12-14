@@ -38,10 +38,11 @@ function client(root?: string): Client {
 }
 
 // 指定 Agent 的 client（首次引导要逐个检测到的 Agent 导入技能）；不给 agent 时用启动时确定的默认 Agent。
-function clientOf(agent: string | undefined, root?: string): Client {
-  if (!agent) return client(root);
+function clientOf(agent: unknown, root?: string): Client {
+  if (agent === undefined || agent === null || agent === '') return client(root);
+  assertKnownAgent(agent);
   const c = client(root).context;
-  return createClient({ agent, home: c.home, env: c.env, platform: c.platform, projectRoot: root });
+  return createClient({ agent: String(agent), home: c.home, env: c.env, platform: c.platform, projectRoot: root });
 }
 
 // MCP 定义的整体校验：stdio 要有 command，remote 要有 http(s) 地址，env 与 headers 的值必须是字符串。
@@ -64,6 +65,11 @@ function checkMcp(def: unknown): void {
     if (v === undefined) continue;
     if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((x) => typeof x === 'string')) return bad(`${k} 的值必须是字符串。`);
   }
+}
+
+// agent 参数只接受已知的 Agent 名：未知名字会落到模板适配器，路径由名字拼出来，不能让渲染层随意构造。
+function assertKnownAgent(agent: unknown): asserts agent is string {
+  if (typeof agent !== 'string' || !profiles().some((x) => x.name === agent)) throw new Error(`未知的 Agent：${String(agent)}`);
 }
 
 // 覆盖路径的预检：必须是绝对路径；技能目录要已经存在，MCP 与模型文件的所在目录要已经存在（文件本身可以还没有）。
@@ -140,11 +146,21 @@ const REFUSED: Record<string, string> = {
   failed: '操作失败。',
   'migration-required': '配置尚未迁移到场景模型（SKILLS_NO_MIGRATE=1），不能写入。',
   'already-registered': '已登记。',
+  ambiguous: '同名同版本有多个目录，无法确定要处理哪一个。',
+  'scene-ambiguous': '场景名有歧义。',
+  subscribed: '仍被场景订阅，未执行；确认强制执行后才会卸载。',
 };
 
 function failureText(r: Record<string, unknown>): string {
   const detail = [r.message, r.reason, r.error].find((x) => typeof x === 'string') as string | undefined;
   const base = REFUSED[String(r.status)] ?? `操作被拒绝（${String(r.status)}）。`;
+  if (r.status === 'in-use') {
+    const agents = Array.isArray(r.agents) ? r.agents.map(String) : [];
+    const projects = Array.isArray(r.projects) ? r.projects.map(String) : [];
+    const who = [agents.length ? `Agent：${agents.join('、')}` : '', projects.length ? `项目：${projects.join('、')}` : ''].filter(Boolean).join('；');
+    return `${base}场景 ${String(r.scene ?? '')} 正被使用（${who}）。先切换或取消固定后再删除。`;
+  }
+  if (r.status === 'ambiguous' && Array.isArray(r.dirs)) return `${base}${r.dirs.map(String).join('；')}`;
   return detail ? `${base}${detail}` : base;
 }
 
@@ -204,9 +220,9 @@ const handlers: Record<string, Handler> = {
     };
   },
   'workbench.use': (p, root) =>
-    workbench(root).use(p.unpin ? undefined : p.scene, { dryRun: Boolean(p.dryRun), scope: p.scope === 'project' ? 'project' : 'global', unpin: Boolean(p.unpin), keep: Boolean(p.keep) }),
+    workbench(root).use(p.unpin ? undefined : p.scene, { dryRun: p.dryRun !== false, scope: p.scope === 'project' ? 'project' : 'global', unpin: Boolean(p.unpin), keep: Boolean(p.keep) }),
   'workbench.sync': (p, root) =>
-    workbench(root).sync({ prune: Boolean(p.prune), dryRun: Boolean(p.dryRun), globalOnly: Boolean(p.globalOnly), projectOnly: Boolean(p.projectOnly) }),
+    workbench(root).sync({ prune: Boolean(p.prune), dryRun: p.dryRun !== false, globalOnly: Boolean(p.globalOnly), projectOnly: Boolean(p.projectOnly) }),
   'workbench.init': () => client().registry.init(),
   'migrate.run': (p, root) => client(root).migrate.run({ apply: Boolean(p.apply) }),
   'migrate.rollback': (p, root) => client(root).migrate.rollback({ apply: Boolean(p.apply) }),
@@ -225,7 +241,7 @@ const handlers: Record<string, Handler> = {
   'scene.removeMcp': (p, root) => client(root).scene.removeMcp(p.name, p.mcp, { override: Boolean(p.override) }),
   'scene.addSkill': (p, root) => workbench(root).add(p.skill, { scene: p.scene, project: Boolean(p.project) }),
   'scene.removeSkill': (p, root) => workbench(root).remove(p.skill, { scene: p.scene, project: Boolean(p.project) }),
-  'scene.capture': (p, root) => client(root).scene.capture(p.name, { fromAgent: String(p.fromAgent), modelTier: p.modelTier, keepModel: Boolean(p.keepModel), apply: Boolean(p.apply) }),
+  'scene.capture': (p, root) => client(root).scene.capture(p.name, { fromAgent: (assertKnownAgent(p.fromAgent), p.fromAgent), modelTier: p.modelTier, keepModel: Boolean(p.keepModel), apply: Boolean(p.apply) }),
   'scene.export': (p, root) => client(root).scene.export(p.name, { allowSecrets: Boolean(p.allowSecrets) }),
   'scene.import': (p, root) => client(root).scene.import(String(p.text), { as: p.as, apply: Boolean(p.apply) }),
 
@@ -244,8 +260,9 @@ const handlers: Record<string, Handler> = {
   'mcp.edit': (p, root) => {
     // 按“合并后的整体”校验：只改 type 而缺 url/command 的编辑会被拒绝
     const cur = client(root).mcp.list().find((m) => m.name === p.name);
-    if (!cur) return client(root).mcp.edit(p.name, p.patch ?? {});
-    const patch = (p.patch ?? {}) as Record<string, unknown>;
+    if (!cur) return client(root).mcp.edit(p.name, {});
+    const { name: _ignored, ...patch } = (p.patch ?? {}) as Record<string, unknown>; // 名称不能经编辑改动
+    void _ignored;
     const merged: Record<string, unknown> = { ...cur.def };
     for (const [k, v] of Object.entries(patch)) if (v !== undefined) merged[k] = v;
     checkMcp(merged);
@@ -265,6 +282,7 @@ const handlers: Record<string, Handler> = {
   },
   'agents.list': (_p, root) => client(root).config.agents(),
   'agents.setPath': (p, root) => {
+    assertKnownAgent(p.agent);
     checkAgentPath(p.facet, p.path);
     return client(root).config.setAgentPath(p.agent, p.facet, p.path);
   },

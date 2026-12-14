@@ -53,7 +53,8 @@ function orphansHtml(list) {
 function installHtml() {
   return `<div class="card"><h3>安装技能</h3><div class="row"><label class="field grow"><span>来源（本地目录、ZIP、github:owner/repo）</span><input id="inst-source"></label>
     <button type="button" class="btn ghost" data-action="pick">选择目录…</button><button type="button" class="btn" data-action="install-preview">预览安装</button>
-    <button type="button" class="btn ghost" data-action="check-update">检查更新</button></div></div>`;
+    <button type="button" class="btn ghost" data-action="check-update">检查更新</button>
+    <button type="button" class="btn ghost" data-action="import-existing">导入已有技能</button></div></div>`;
 }
 
 export async function render() {
@@ -79,7 +80,7 @@ function installPreviewBody(d) {
 async function installFlow(refresh) {
   const source = val('inst-source');
   if (!source) return;
-  let prev = await call('library.install', { source, all: true });
+  let prev = await call('library.install', { source });
   if (!prev.ok) return;
   let skills;
   if (prev.data.status === 'need-selection') {
@@ -96,8 +97,36 @@ async function installFlow(refresh) {
   }
   const ok = await confirmDialog({ title: '确认安装', bodyHtml: installPreviewBody(prev.data), okLabel: '确认安装' });
   if (!ok) return;
-  const done = await call('library.install', skills ? { source, skills, apply: true } : { source, all: true, apply: true });
+  const done = await call('library.install', skills ? { source, skills, apply: true } : { source, apply: true });
   if (done.ok) notice = `<p>已安装：${esc((done.data.installed || []).join('、') || '（没有新增）')}。</p>`;
+  await refresh();
+}
+
+// 导入各 Agent 技能目录里已有、但不在注册表里的技能：先预览，确认后写入
+async function importFlow(refresh) {
+  const st = await call('workbench.state');
+  if (!st.ok) return;
+  const agents = st.data.agents.filter((a) => a.detected).map((a) => a.name);
+  const parts = [];
+  let total = 0;
+  for (const agent of agents) {
+    const r = await call('library.import', { agent });
+    if (!r.ok) return;
+    const todo = (r.data.plans || []).filter((p) => !p.exists);
+    total += todo.length;
+    parts.push(`<p><b>${esc(agent)}</b></p>${todo.length ? listHtml(todo.map((p) => `${p.name}@${p.version}`)) : '<p class="muted">没有可导入的技能</p>'}`);
+  }
+  if (!total) {
+    notice = '<p>没有可导入的技能。</p>';
+    await refresh();
+    return;
+  }
+  if (!(await confirmDialog({ title: '确认导入已有技能', bodyHtml: `<p>将把这些技能复制进注册表：</p>${parts.join('')}`, okLabel: '确认导入' }))) return;
+  for (const agent of agents) {
+    const done = await call('library.import', { agent, apply: true });
+    if (!done.ok) return;
+  }
+  notice = `<p>已导入 ${total} 个技能。</p>`;
   await refresh();
 }
 
@@ -113,10 +142,10 @@ async function uninstallFlow(target, refresh) {
     if (!ok) return;
     force = true;
   }
-  const body = `<p>将卸载 ${esc(target)}：</p>${listHtml([`删除目录 ${p.dir}`, `备份到 ${p.backup}`, ...p.links.map((l) => `移除 ${l.agent} 视图里的 ${l.path}`)])}`;
+  const body = `<p>将卸载 ${esc(target)}：</p>${listHtml([`删除目录 ${p.dir}`, `备份到 ${p.backup}（预计位置，以完成后的提示为准）`, ...p.links.map((l) => `移除 ${l.agent} 视图里的 ${l.path}`)])}`;
   if (!(await confirmDialog({ title: '确认卸载', bodyHtml: body, okLabel: '确认卸载' }))) return;
   const done = await call('library.uninstall', { target, apply: true, force });
-  if (done.ok) notice = `<p>已卸载 ${esc(target)}，备份在 ${esc(p.backup)}。</p>`;
+  if (done.ok) notice = `<p>已卸载 ${esc(target)}，备份在 ${esc(done.data.backup || p.backup)}。</p>`;
   await refresh();
 }
 
@@ -147,6 +176,7 @@ export function mount(panel, { refresh }) {
       const r = await window.api.pickDirectory();
       if (r.ok) document.getElementById('inst-source').value = r.data.path;
     } else if (a === 'install-preview') await installFlow(refresh);
+    else if (a === 'import-existing') await importFlow(refresh);
     else if (a === 'uninstall') await uninstallFlow(t.dataset.target, refresh);
     else if (a === 'check-update') {
       const r = await call('library.update', {});

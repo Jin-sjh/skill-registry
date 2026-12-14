@@ -35,10 +35,11 @@ function formHtml(list) {
     <div class="row"><label class="field"><span>名称</span><input id="f-name" value="${esc(cur.name || '')}" ${editing.name ? 'disabled' : ''}></label>
     <label class="field"><span>类型</span><select id="f-type"><option ${type === 'stdio' ? 'selected' : ''}>stdio</option><option ${type === 'remote' ? 'selected' : ''}>remote</option></select></label>
     <label class="field grow"><span>说明（可选）</span><input id="f-desc" value="${esc(cur.description || '')}"></label></div>
-    <div class="row"><label class="field grow"><span>命令（stdio）</span><input id="f-command" value="${esc(cur.command || '')}"></label>
+    <p class="muted">密钥不要直接写进值里：把真实密钥放在系统环境变量中，这里只填引用方式；导出场景时环境变量与请求头的值会被清空。</p>
+    <div class="row" data-for="stdio"><label class="field grow"><span>命令（stdio）</span><input id="f-command" value="${esc(cur.command || '')}"></label>
     <label class="field grow"><span>参数（每行一个）</span><textarea id="f-args" rows="3">${esc((cur.args || []).join('\n'))}</textarea></label></div>
-    <div class="row"><label class="field grow"><span>环境变量（每行一条，键=值）</span><textarea id="f-env" rows="3">${esc(pairText(cur.env))}</textarea></label></div>
-    <div class="row"><label class="field grow"><span>地址（remote，http 或 https）</span><input id="f-url" value="${esc(cur.url || '')}"></label>
+    <div class="row" data-for="stdio"><label class="field grow"><span>环境变量（每行一条，键=值）</span><textarea id="f-env" rows="3">${esc(pairText(cur.env))}</textarea></label></div>
+    <div class="row" data-for="remote"><label class="field grow"><span>地址（remote，http 或 https）</span><input id="f-url" value="${esc(cur.url || '')}"></label>
     <label class="field grow"><span>请求头（每行一条，键=值）</span><textarea id="f-headers" rows="3">${esc(pairText(cur.headers))}</textarea></label></div>
     <div class="row"><button type="button" class="btn" data-action="save">保存</button><button type="button" class="btn ghost" data-action="cancel">取消</button></div></div>`;
 }
@@ -73,6 +74,16 @@ function readForm() {
 }
 
 export function mount(panel, { refresh }) {
+  const syncType = () => {
+    const t = val('f-type');
+    panel.querySelectorAll('[data-for]').forEach((el) => {
+      el.hidden = el.dataset.for !== t;
+    });
+  };
+  syncType();
+  panel.onchange = (e) => {
+    if (e.target.id === 'f-type') syncType();
+  };
   panel.onclick = async (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
@@ -99,6 +110,11 @@ export function mount(panel, { refresh }) {
         // 编辑：类型切换时，另一类型的字段显式清空，避免残留
         const patch = { ...def };
         delete patch.name;
+        // 清空文本框要真正清空：当前类型的列表/映射字段缺省时显式置空
+        if (def.type === 'stdio') {
+          patch.args ??= [];
+          patch.env ??= {};
+        } else patch.headers ??= {};
         const before = (await call('mcp.list')).data?.find((m) => m.name === editing.name)?.def;
         if (before && before.type !== def.type) for (const k of ['command', 'args', 'env', 'url', 'headers']) if (!(k in patch)) patch[k] = k === 'args' ? [] : k === 'env' || k === 'headers' ? {} : '';
         if (!('description' in patch)) patch.description = '';

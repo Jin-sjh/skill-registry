@@ -259,3 +259,5 @@ tr.lvl-warn td:first-child { color: var(--warn); font-weight: 600; }
 td .sub { color: var(--muted); font-size: 12px; word-break: break-all; margin-top: 2px; }
 #agent-table td.acts { white-space: normal; text-align: left; }
 #agent-table td.acts .btn { margin: 2px 4px 2px 0; }
+
+[hidden] { display: none !important; }

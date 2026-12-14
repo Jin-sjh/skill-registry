@@ -289,7 +289,7 @@
       {
         "name": "次按钮",
         "ratio": 15.76,
-        "count": 8
+        "count": 9
       },
       {
         "name": "标签 .tag",
@@ -377,7 +377,8 @@
       },
       {
         "name": "次要文字 .muted",
-        "missing": true
+        "ratio": 5.61,
+        "count": 1
       },
       {
         "name": "卡片标签 .k",
@@ -400,7 +401,7 @@
       {
         "name": "字段标签 .field",
         "ratio": 5.61,
-        "count": 8
+        "count": 6
       },
       {
         "name": "主按钮",
@@ -430,7 +431,7 @@
       {
         "name": "输入框",
         "ratio": 15.76,
-        "count": 4
+        "count": 3
       },
       {
         "name": "下拉框",
@@ -440,7 +441,7 @@
       {
         "name": "文本域",
         "ratio": 15.76,
-        "count": 3
+        "count": 2
       },
       {
         "name": "链接式按钮 .link",
@@ -1247,7 +1248,7 @@
       {
         "name": "次按钮",
         "ratio": 14.62,
-        "count": 8
+        "count": 9
       },
       {
         "name": "标签 .tag",
@@ -1335,7 +1336,8 @@
       },
       {
         "name": "次要文字 .muted",
-        "missing": true
+        "ratio": 6.82,
+        "count": 1
       },
       {
         "name": "卡片标签 .k",
@@ -1358,7 +1360,7 @@
       {
         "name": "字段标签 .field",
         "ratio": 6.82,
-        "count": 8
+        "count": 6
       },
       {
         "name": "主按钮",
@@ -1388,7 +1390,7 @@
       {
         "name": "输入框",
         "ratio": 15.78,
-        "count": 4
+        "count": 3
       },
       {
         "name": "下拉框",
@@ -1398,7 +1400,7 @@
       {
         "name": "文本域",
         "ratio": 15.78,
-        "count": 3
+        "count": 2
       },
       {
         "name": "链接式按钮 .link",

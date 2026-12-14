@@ -37,6 +37,7 @@ export function showNotice(text) {
 
 // 调用 IPC。IPC 抛异常（含窗口外的失败）或返回 ok:false 时在错误条显示原因，并返回 { ok:false, error }，调用方可继续处理。
 export async function call(method, params = {}) {
+  clearError(); // 新的调用开始时清掉上一次的错误；失败后的刷新不会再清（错误留到下一次调用或切页）
   const merged = { ...params };
   const root = currentRoot();
   if (root && merged.projectRoot === undefined) merged.projectRoot = root;
@@ -52,21 +53,25 @@ export async function call(method, params = {}) {
 }
 
 // 确认对话框：返回 Promise<boolean>。内容由调用方给出（已转义的 HTML）。
+let dialogOpen = false; // 同一时间只开一个确认框；重入（如双击）直接当作取消，不动已打开的框
 export function confirmDialog({ title, bodyHtml, okLabel = '确认', cancelLabel = '取消' }) {
   const dlg = document.getElementById('confirm');
+  if (dialogOpen) return Promise.resolve(false);
+  dialogOpen = true;
   return new Promise((resolve) => {
-    dlg.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><div class="dlg-body">${bodyHtml || ''}</div><div class="dlg-actions"><button value="cancel" class="btn ghost">${esc(cancelLabel)}</button><button value="ok" class="btn">${esc(okLabel)}</button></div></form>`;
+    dlg.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><div class="dlg-body">${bodyHtml || ''}</div><div class="dlg-actions"><button type="button" value="cancel" class="btn ghost">${esc(cancelLabel)}</button><button value="ok" class="btn">${esc(okLabel)}</button></div></form>`;
     // 不只依赖 close 事件：按钮点击当场给出结果，close（含 Esc）作兜底；只结算一次
     let done = false;
     const finish = (ok) => {
       if (done) return;
       done = true;
+      dialogOpen = false;
+      if (dlg.open) dlg.close();
       resolve(ok);
     };
     dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok')));
     dlg.addEventListener('close', () => finish(dlg.returnValue === 'ok'), { once: true });
     dlg.returnValue = 'cancel';
-    if (dlg.open) dlg.close();
     dlg.showModal();
   });
 }

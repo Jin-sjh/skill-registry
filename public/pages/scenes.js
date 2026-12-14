@@ -1,5 +1,6 @@
 // 场景页（desktop-ui-v2 C2）：场景列表、四种创建方式、按面编辑（技能、MCP、档位）、固定与取消固定、导入与导出。
-import { call, confirmDialog, esc, listHtml, state } from '../core.js';
+import { migrateFlow, migrationBannerHtml } from './workbench.js';
+import { call, confirmDialog, esc, listHtml, showError, state } from '../core.js';
 
 const TIERS = ['lite', 'standard', 'pro', 'fast', 'max'];
 let selected = null; // 当前展开的场景
@@ -104,7 +105,7 @@ async function load() {
 
 export async function render() {
   const { list, st, all } = await load();
-  if (!st.migrated) return '<p class="muted">配置尚未迁移到场景模型。请先到工作台页完成迁移。</p>';
+  if (!st.migrated) return `${migrationBannerHtml(st)}<p class="muted">配置尚未迁移到场景模型，迁移后才能管理场景。</p>`;
   if (selected && !list.scenes.some((s) => s.name === selected)) selected = null;
   let detail = '';
   if (selected) {
@@ -129,6 +130,10 @@ export function mount(panel, { refresh }) {
     if (!t) return;
     const a = t.dataset.action;
     const name = t.dataset.name;
+    if (a === 'migrate-preview') {
+      await migrateFlow(refresh);
+      return;
+    }
     if (a === 'open') {
       selected = name;
       return refresh();
@@ -161,6 +166,10 @@ export function mount(panel, { refresh }) {
         if (!ok) return;
         tier = val('cap-tier') || undefined;
         keepModel = Boolean(sel('cap-keep') && sel('cap-keep').checked);
+        if (!tier && !keepModel) {
+          showError('请选择一个档位，或勾选“保留具体模型名”。');
+          return;
+        }
       }
       const prev = tier || keepModel ? await call('scene.capture', { name: n, fromAgent, modelTier: tier, keepModel }) : r;
       if (!prev.ok) return;

@@ -55,7 +55,7 @@ export function useResultHtml(r) {
   return groups;
 }
 
-function migrationBannerHtml(d) {
+export function migrationBannerHtml(d) {
   if (!d.migration) return '';
   return `<div class="banner warn" id="migration-banner"><div>${esc(d.migration)}</div><button type="button" class="btn" data-action="migrate-preview">查看迁移预览</button></div>`;
 }
@@ -121,7 +121,7 @@ async function switchFlow(refresh) {
   await refresh();
 }
 
-async function migrateFlow(refresh) {
+export async function migrateFlow(refresh) {
   const prev = await call('migrate.run', {});
   if (!prev.ok) return;
   if (prev.data.status === 'blocked') {

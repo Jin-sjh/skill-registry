@@ -92,8 +92,9 @@ describe('library.*', () => {
     const before = tree(home);
     expect((await d('library.uninstall', { target: 'pkg-a@2.0.0' })).data.subscribers.length).toBeGreaterThan(0); // 预览也带出订阅信息
     const sub = await d('library.uninstall', { target: 'pkg-a@2.0.0', apply: true });
-    expect(sub.ok).toBe(true);
+    expect(sub.ok).toBe(false);
     expect(sub.data.status).toBe('subscribed');
+    expect(sub.error).toContain('订阅');
     expect(sub.data.subscribers.length).toBeGreaterThan(0);
     expect(tree(home)).toEqual(before);
     const prev = await d('library.uninstall', { target: 'pkg-a@2.0.0', force: true });

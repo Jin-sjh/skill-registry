@@ -227,6 +227,12 @@ await part('C3 技能库', 9527, (box) => {
   await waitFor(app, "!!document.getElementById('why-box')");
   check('展开详情显示谁在订阅', (await text(app, '#why-box')).includes('谁在订阅') && (await text(app, '#why-box')).includes('general'));
   check('孤立版本只读：清单里有 demo-alpha 1.0.0，区块内没有任何按钮', (await text(app, '#orphan-table')).includes('1.0.0') && (await app.ev("document.querySelectorAll('#orphans button').length")) === 0);
+  check('技能库页有“导入已有技能”入口', (await app.ev("!!document.querySelector('[data-action=\"import-existing\"]')")) === true);
+  await act(app, click('[data-action="import-existing"]'));
+  await waitFor(app, "document.getElementById('lib-notice') || document.getElementById('confirm').open");
+  const importDlg = await app.ev("document.getElementById('confirm').open");
+  if (importDlg) await act(app, click('#confirm button[value="cancel"]'));
+  check('导入入口给出预览或“没有可导入”的提示，不报错', importDlg === true || (await text(app, '#lib-notice')).includes('没有可导入'));
   // 安装
   const src = join(box.sandbox, 'srcdir');
   const before = snapshot(box.sandbox);
@@ -277,6 +283,12 @@ await part('C3 MCP', 9528, (box) => {
   await act(app, click('[data-action="edit"][data-name="srv"]'));
   await act(app, `(()=>{document.getElementById('f-env').value='oops';return ''})()`, click('[data-action="save"]'));
   check('环境变量缺等号时给出原因，没有保存', (await text(app, '#errorbar')).includes('键=值'));
+  const vis = (sel) => app.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return !!e&&!e.hidden&&e.offsetParent!==null})()`);
+  check('编辑 stdio 时只显示本地进程字段，隐藏远程字段', (await vis('[data-for="stdio"]')) === true && (await vis('[data-for="remote"]')) === false);
+  check('表单提示密钥用环境变量写法', (await text(app, '#mcp-form')).includes('系统环境变量'));
+  await act(app, setv('#f-type', 'remote'));
+  check('类型切到远程后，字段随之切换', (await vis('[data-for="stdio"]')) === false && (await vis('[data-for="remote"]')) === true);
+  await act(app, setv('#f-type', 'stdio'));
   await act(app, setv('#f-type', 'remote'), click('[data-action="save"]'));
   check('切成 remote 但没有地址时被拒绝', (await text(app, '#errorbar')).includes('http'));
   await act(app, setv('#f-url', 'https://x.example/mcp'), click('[data-action="save"]'));
