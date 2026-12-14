@@ -17,13 +17,15 @@
           <h1>Skill Registry</h1>
         </div>
         <nav id="nav"></nav>
-        <label class="field">
-          <span>项目目录</span>
-          <input id="projectRoot" placeholder="留空=自动检测当前项目" />
-        </label>
       </aside>
-      <main id="panel"></main>
+      <div id="content">
+        <div id="scopebar" role="toolbar" aria-label="范围"></div>
+        <div id="noticebar" class="notice" role="status" hidden></div>
+        <div id="errorbar" class="error" role="alert" hidden></div>
+        <main id="panel"></main>
+      </div>
+      <dialog id="confirm"></dialog>
     </div>
-    <script src="ui.js"></script>
+    <script type="module" src="ui.js"></script>
   </body>
 </html>

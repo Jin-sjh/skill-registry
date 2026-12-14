@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { resolveDefaultAgent, setChoiceFile, setStartupResolution } from '../agents/resolve.js';
@@ -8,14 +8,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // 启动时在运行期确定 Agent：显式（--agent / SKILLS_AGENT，应用自己写下的标记除外）> 记住的选择 >
 // 第一个检测到 > workbuddy。结果交给 api.ts，api.ts 首次调用时据此构造 SDK client。
 // C6 起没有模块在加载时读取 Agent，所以不再写 SKILLS_AGENT / SKILLS_AGENT_BY_APP 环境变量；
-// 旧版本留下的标记仍按原规则识别（explicitAgent）。“选择后重启”的产品行为不变。
+// 旧版本留下的标记仍按原规则识别（explicitAgent）。界面不再提供“选择 Agent 并重启”，场景切换作用于全部已检测的 Agent。
 const choiceFile = join(app.getPath('userData'), 'agent-choice.json');
 setChoiceFile(choiceFile);
 setStartupResolution(resolveDefaultAgent({ argv: process.argv, env: process.env, choiceFile }));
 const { dispatch } = await import('./api.js');
-
-// setAgent 成功后由应用重启，让新 Agent 生效；重启期间关窗不退出。
-let restarting = false;
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -34,19 +31,11 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('api', (_e: unknown, method: string, params: Record<string, unknown>) => {
-    // 已经在重启：不再接受新的切换，避免返回值与最终结果不一致。
-    if (method === 'setAgent' && restarting) return { ok: false, error: '正在重启应用，请稍候。' };
-    const result = dispatch(method, params as Record<string, any>);
-    if (method === 'setAgent' && result.ok && (result as any).data?.restart && !restarting) {
-      restarting = true;
-      // 先让 IPC 结果回到界面，再重启。
-      setTimeout(() => {
-        app.relaunch();
-        app.exit(0);
-      }, 100);
-    }
-    return result;
+  ipcMain.handle('api', (_e: unknown, method: string, params: Record<string, unknown>) => dispatch(method, params as Record<string, any>));
+  // 目录选择只返回路径，业务校验仍在 SDK（desktop-ui-v2 design 风险一节）
+  ipcMain.handle('pickDirectory', async () => {
+    const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    return r.canceled || !r.filePaths[0] ? { ok: false, error: '已取消。' } : { ok: true, data: { path: r.filePaths[0] } };
   });
   createWindow();
   app.on('activate', () => {
@@ -55,5 +44,5 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin' && !restarting) app.quit();
+  if (process.platform !== 'darwin') app.quit();
 });

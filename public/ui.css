@@ -208,3 +208,56 @@ td.sub { word-break: break-all; }
 td.end { text-align: right; width: 1%; white-space: nowrap; }
 .section table:last-child { margin-bottom: 0; }
 .harness-card:last-child { margin-bottom: 0; }
+
+/* ---------- desktop-ui-v2：范围条、通知条、对话框 ---------- */
+#content { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+#content > #panel { flex: 1; overflow-y: auto; }
+#scopebar { display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+#scopebar select { width: auto; min-width: 220px; max-width: 420px; }
+.scope-label { color: var(--muted); font-size: 12px; }
+.scope-pin { color: var(--accent-text); font-size: 12px; }
+.notice, .error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; font-size: 13px; }
+.notice { background: var(--warn-bg); color: var(--warn); }
+.error { background: var(--err-bg); color: var(--err); }
+.notice[hidden], .error[hidden] { display: none; }
+.load-failed { padding: 20px; color: var(--err); }
+.placeholder { padding: 20px; color: var(--muted); }
+dialog#confirm { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 18px 20px; max-width: 560px; width: calc(100% - 48px); }
+dialog#confirm::backdrop { background: rgb(0 0 0 / 40%); }
+dialog#confirm h3 { margin: 0 0 10px; font-size: 15px; }
+.dlg-body { max-height: 50vh; overflow-y: auto; margin-bottom: 14px; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- desktop-ui-v2：工作台 ---------- */
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--radius); margin-bottom: 14px; }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.sec-h { font-size: 15px; font-weight: 650; margin: 18px 0 8px; }
+.agent-res { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.agent-res.err { color: var(--err); }
+.agent-res ul { margin: 4px 0 0; padding-left: 18px; }
+.guide { max-width: 640px; }
+.guide h3 { margin: 0 0 8px; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; background: var(--log-bg); padding: 1px 4px; border-radius: 4px; }
+
+/* ---------- desktop-ui-v2：场景页 ---------- */
+.card + .card, .tbl + .card { margin-top: 14px; }
+.card h4 { margin: 14px 0 6px; font-size: 13px; }
+ul.plain { list-style: none; padding: 0; margin: 0 0 8px; }
+ul.plain li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent-text); cursor: pointer; font: inherit; text-decoration: underline; }
+td.acts { white-space: nowrap; text-align: right; }
+td.acts .btn { padding: 3px 9px; font-size: 12px; }
+tr.sel { background: var(--accent-soft); }
+
+/* ---------- desktop-ui-v2：技能库与 MCP ---------- */
+.check { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--text); font-size: 13px; }
+.check input { width: auto; }
+
+/* ---------- desktop-ui-v2：Agent 与设置、健康与备份 ---------- */
+tr.lvl-error td:first-child { color: var(--err); font-weight: 600; }
+tr.lvl-warn td:first-child { color: var(--warn); font-weight: 600; }
+td .sub { color: var(--muted); font-size: 12px; word-break: break-all; margin-top: 2px; }
+#agent-table td.acts { white-space: normal; text-align: left; }
+#agent-table td.acts .btn { margin: 2px 4px 2px 0; }
+
+[hidden] { display: none !important; }

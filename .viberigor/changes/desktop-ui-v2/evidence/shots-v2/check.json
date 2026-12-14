@@ -1,0 +1,1938 @@
+{
+  "contrast": {
+    "light/workbench": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "ratio": 5.61,
+        "count": 2
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 5
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.24,
+        "count": 39
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.23,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 1
+      }
+    ],
+    "light/scenes": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 5.61,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 15.76,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.24,
+        "count": 16
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 4
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 11
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 5.42,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 1
+      }
+    ],
+    "light/library": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 5.23,
+        "count": 4
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 5.61,
+        "count": 1
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 14
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.23,
+        "count": 38
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 9
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 5.69,
+        "count": 3
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 1
+      }
+    ],
+    "light/mcp": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 5.23,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 5.61,
+        "count": 1
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 5
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.23,
+        "count": 9
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 6
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 4
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76,
+        "count": 3
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 1
+      }
+    ],
+    "light/agents": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 5.23,
+        "count": 21
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 8
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.23,
+        "count": 60
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 18
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 6
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 1
+      }
+    ],
+    "light/health": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 5.23,
+        "count": 9
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 9
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 5.23,
+        "count": 40
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.23,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 4
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 5.05,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 5.41,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 14.19,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 5.53,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 5.24,
+        "count": 2
+      }
+    ],
+    "light/对话框": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 5.61,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 15.76,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 14.01,
+        "count": 12
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 2
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 5
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 12
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76,
+        "count": 2
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 5.42,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "missing": true
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "missing": true
+      },
+      {
+        "name": "行内代码 code",
+        "missing": true
+      },
+      {
+        "name": "对话框",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "健康项（警告）",
+        "missing": true
+      },
+      {
+        "name": "健康项（错误）",
+        "missing": true
+      }
+    ],
+    "light/错误条": [
+      {
+        "name": "页标题",
+        "ratio": 14.7,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 5.61,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 15.76,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 5.23,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 14.01,
+        "count": 12
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 5.61,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 4.95,
+        "count": 4
+      },
+      {
+        "name": "次按钮",
+        "ratio": 15.76,
+        "count": 12
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 5.61,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 5.42,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.76,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 5.42,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "missing": true
+      },
+      {
+        "name": "范围条",
+        "ratio": 15.76,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "ratio": 4.85,
+        "count": 1
+      },
+      {
+        "name": "提示卡 notice",
+        "missing": true
+      },
+      {
+        "name": "行内代码 code",
+        "missing": true
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "missing": true
+      },
+      {
+        "name": "健康项（错误）",
+        "missing": true
+      }
+    ],
+    "dark/workbench": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "ratio": 6.82,
+        "count": 2
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 5
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.93,
+        "count": 39
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.36,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 1
+      }
+    ],
+    "dark/scenes": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 6.82,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 14.62,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.93,
+        "count": 16
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 4
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 11
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 8.56,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 1
+      }
+    ],
+    "dark/library": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 6.82,
+        "count": 4
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 6.82,
+        "count": 1
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 14.62,
+        "count": 2
+      },
+      {
+        "name": "表头 th",
+        "ratio": 6.82,
+        "count": 14
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.82,
+        "count": 38
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 9
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 10.3,
+        "count": 3
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 1
+      }
+    ],
+    "dark/mcp": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 7.36,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 6.82,
+        "count": 1
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 5
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.93,
+        "count": 9
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 6
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 4
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78,
+        "count": 3
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "ratio": 15.78,
+        "count": 2
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 1
+      }
+    ],
+    "dark/agents": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 7.36,
+        "count": 21
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 8
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.93,
+        "count": 60
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 5
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 18
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 6
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 1
+      }
+    ],
+    "dark/health": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "ratio": 7.36,
+        "count": 9
+      },
+      {
+        "name": "次要文字 .muted",
+        "missing": true
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "missing": true
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 9
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 6.93,
+        "count": 40
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 7.36,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 1
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 4
+      },
+      {
+        "name": "标签 .tag",
+        "ratio": 6.12,
+        "count": 1
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "missing": true
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 2
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "missing": true
+      },
+      {
+        "name": "提示条 .banner",
+        "ratio": 9.17,
+        "count": 1
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "行内代码 code",
+        "ratio": 16.01,
+        "count": 1
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "ratio": 11.48,
+        "count": 1
+      },
+      {
+        "name": "健康项（错误）",
+        "ratio": 6.93,
+        "count": 2
+      }
+    ],
+    "dark/对话框": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 6.82,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 14.62,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 13.12,
+        "count": 12
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 2
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 5
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 12
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78,
+        "count": 2
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 8.56,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "missing": true
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "missing": true
+      },
+      {
+        "name": "提示卡 notice",
+        "missing": true
+      },
+      {
+        "name": "行内代码 code",
+        "missing": true
+      },
+      {
+        "name": "对话框",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "健康项（警告）",
+        "missing": true
+      },
+      {
+        "name": "健康项（错误）",
+        "missing": true
+      }
+    ],
+    "dark/错误条": [
+      {
+        "name": "页标题",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "次要文字 .sub",
+        "missing": true
+      },
+      {
+        "name": "次要文字 .muted",
+        "ratio": 6.82,
+        "count": 2
+      },
+      {
+        "name": "卡片标签 .k",
+        "missing": true
+      },
+      {
+        "name": "卡片小标题 h4",
+        "ratio": 14.62,
+        "count": 4
+      },
+      {
+        "name": "表头 th",
+        "ratio": 7.36,
+        "count": 6
+      },
+      {
+        "name": "表格正文 td",
+        "ratio": 13.12,
+        "count": 12
+      },
+      {
+        "name": "字段标签 .field",
+        "ratio": 6.82,
+        "count": 1
+      },
+      {
+        "name": "主按钮",
+        "ratio": 9.18,
+        "count": 4
+      },
+      {
+        "name": "次按钮",
+        "ratio": 14.62,
+        "count": 12
+      },
+      {
+        "name": "标签 .tag",
+        "missing": true
+      },
+      {
+        "name": "导航项",
+        "ratio": 7.02,
+        "count": 5
+      },
+      {
+        "name": "导航选中项",
+        "ratio": 8.56,
+        "count": 1
+      },
+      {
+        "name": "输入框",
+        "ratio": 15.78,
+        "count": 1
+      },
+      {
+        "name": "下拉框",
+        "ratio": 15.78,
+        "count": 3
+      },
+      {
+        "name": "文本域",
+        "missing": true
+      },
+      {
+        "name": "链接式按钮 .link",
+        "ratio": 8.56,
+        "count": 2
+      },
+      {
+        "name": "提示条 .banner",
+        "missing": true
+      },
+      {
+        "name": "范围条",
+        "ratio": 14.62,
+        "count": 1
+      },
+      {
+        "name": "错误条",
+        "ratio": 6.05,
+        "count": 1
+      },
+      {
+        "name": "提示卡 notice",
+        "missing": true
+      },
+      {
+        "name": "行内代码 code",
+        "missing": true
+      },
+      {
+        "name": "对话框",
+        "missing": true
+      },
+      {
+        "name": "健康项（警告）",
+        "missing": true
+      },
+      {
+        "name": "健康项（错误）",
+        "missing": true
+      }
+    ]
+  },
+  "overflow": {
+    "light/workbench": [],
+    "light/scenes": [],
+    "light/library": [],
+    "light/mcp": [],
+    "light/agents": [],
+    "light/health": [],
+    "light/对话框": [],
+    "dark/workbench": [],
+    "dark/scenes": [],
+    "dark/library": [],
+    "dark/mcp": [],
+    "dark/agents": [],
+    "dark/health": [],
+    "dark/对话框": []
+  }
+}

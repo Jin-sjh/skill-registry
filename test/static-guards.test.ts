@@ -231,3 +231,37 @@ describe('静态守卫：孤立版本查询不含删除路径', () => {
     expect(files.map(rel)).toContain('service/lifecycle.ts');
   });
 });
+
+// ---- desktop-ui-v2：界面脚本与模板的约束（CSP 禁止内联样式与内联事件）----
+
+describe('静态守卫：桌面端界面（desktop-ui-v2）', () => {
+  const PUBLIC = resolve(SRC, '..', 'public');
+  const files = (): string[] => {
+    const out: string[] = [join(PUBLIC, 'ui.html')];
+    const walk = (d: string): void => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const p = join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name.endsWith('.js')) out.push(p);
+      }
+    };
+    walk(PUBLIC);
+    return out;
+  };
+
+  it('模板与脚本不写内联 style 属性与内联事件属性', () => {
+    const bad: string[] = [];
+    for (const f of files()) {
+      const text = readFileSync(f, 'utf8');
+      if (/\sstyle\s*=\s*["'`]/.test(text)) bad.push(`${f}: style=`);
+      if (/\son[a-z]+\s*=\s*["'`]/i.test(text)) bad.push(`${f}: on*=`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('技能库页源码里没有删除孤立版本的动作', () => {
+    const f = join(PUBLIC, 'pages', 'library.js');
+    if (!existsSync(f)) return;
+    expect(readFileSync(f, 'utf8')).not.toMatch(/orphan[^\n]*(delete|remove|prune)|(delete|remove|prune)[^\n]*orphan/i);
+  });
+});
