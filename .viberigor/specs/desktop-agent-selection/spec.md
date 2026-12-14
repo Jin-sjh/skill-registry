@@ -1,7 +1,7 @@
 # desktop-agent-selection Specification
 
 ## Purpose
-让桌面端在启动时确定要管理哪个 Agent 的技能，能识别本机上已有的 Agent，并允许用户在界面中选择、记住这个选择；检测与选择都不改动任何 Agent 的技能数据。
+让桌面端在启动时确定要管理哪个 Agent 的技能（显式指定、记住的选择、检测顺序），能识别本机上已有的 Agent 并列出它们；检测与查询都不改动任何 Agent 的技能数据。界面不再提供“选择 Agent 并重启”，场景切换作用于全部检测到的 Agent（见 desktop-workbench）。
 
 ## Requirements
 
@@ -53,53 +53,3 @@
 #### Scenario: 以未知名字启动
 - **WHEN** 以环境变量 `SKILLS_AGENT=foo` 启动，`foo` 不在已知名单中
 - **THEN** `agents` 末尾有一项 `foo`，其 `current` 为真
-
-### Requirement: 在界面中选择并记住 Agent
-桌面端 SHALL 提供 `setAgent` 接口，接收一个已知 Agent 的规范名，把它写入记住的选择，并通知应用重启。选择 SHALL 只写一个位于桌面应用自己数据目录下的文件，MUST NOT 写入任何 Agent 的配置目录、注册表、视图目录或锁文件。名字不是规范名（别名、大小写不同、未知名）时 SHALL 拒绝；当前 Agent 由显式指定得到时 SHALL 拒绝并说明原因；选择的就是当前 Agent 时 SHALL 不写文件、不重启。写入失败时 SHALL 返回错误且不重启，并清理遗留的临时文件。
-
-#### Scenario: 选择另一个 Agent
-- **WHEN** 当前来源不是显式指定，调用 `setAgent` 选择 `codex`
-- **THEN** 返回成功并标明需要重启，记住的选择变为 `codex`，沙箱中除该文件外其余文件内容不变
-
-#### Scenario: 显式指定时拒绝
-- **WHEN** 以 `--agent` 或用户设置的 `SKILLS_AGENT` 启动，调用 `setAgent`
-- **THEN** 返回错误，说明需要去掉显式指定才能在界面中切换，不写任何文件
-
-#### Scenario: 非规范名
-- **WHEN** 调用 `setAgent` 传入 `claude`（别名）或未知名字
-- **THEN** 返回“未知的 Agent”错误，不写文件
-
-#### Scenario: 选择当前 Agent
-- **WHEN** 调用 `setAgent` 传入当前 Agent 的规范名
-- **THEN** 返回成功且不需要重启，不写文件
-
-#### Scenario: 重启后沿用并可再次切换
-- **WHEN** 用户选择 `codex` 并确认，应用重启，随后再选择 `claude-code`
-- **THEN** 重启后的应用使用 `codex` 且来源为记住的选择，第二次选择同样成功，不被当作显式指定而拒绝
-
-### Requirement: 概览页的 Agent 区块
-概览页 SHALL 显示当前 Agent 及其来源，并提供一个下拉框列出全部 Agent（标明“已检测到”或“未检测到目录”）与“切换并重启”按钮。当前 Agent 由显式指定得到时，下拉框与按钮 SHALL 禁用并说明原因。下拉框选中的就是当前 Agent 时，点击 SHALL 直接提示无需切换，不弹确认框也不调用 `setAgent`。否则点击后 SHALL 先请用户确认，确认文案说明不同 Agent 的数据相互独立；所选 Agent 未检测到目录时 SHALL 额外提示。确认后 SHALL 立即禁用页面上的所有操作并提示正在重启；`setAgent` 没有要求重启（返回错误或抛出异常）时，SHALL 恢复被禁用的操作并移除重启提示。`getAgents` 调用失败或缺少新字段时，概览页 SHALL 仅显示当前 Agent，其余内容照常渲染。
-
-#### Scenario: 选择并确认
-- **WHEN** 用户在下拉框选择另一个 Agent，点击“切换并重启”并确认
-- **THEN** 页面上的操作立即被禁用并提示正在重启，应用重启后概览页显示新的 Agent 及其独立的数据
-
-#### Scenario: 取消确认
-- **WHEN** 用户在确认框中取消
-- **THEN** 不调用 `setAgent`，不重启，页面保持可用
-
-#### Scenario: 选中的就是当前 Agent
-- **WHEN** 下拉框选中的是当前 Agent，用户点击“切换并重启”
-- **THEN** 直接提示无需切换，不弹确认框，不调用 `setAgent`，页面保持可用
-
-#### Scenario: 切换失败
-- **WHEN** 用户确认后 `setAgent` 返回错误
-- **THEN** 显示错误，被禁用的操作（包括导航与项目目录输入框）恢复可用，重启提示消失
-
-#### Scenario: 显式指定时
-- **WHEN** 当前 Agent 由 `--agent` 指定
-- **THEN** 下拉框与按钮禁用，旁边显示需要去掉显式指定的说明
-
-#### Scenario: 查询失败
-- **WHEN** `getAgents` 调用失败
-- **THEN** 概览页仍显示其余卡片，Agent 区块降级为只显示当前 Agent
