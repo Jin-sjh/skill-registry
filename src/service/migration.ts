@@ -35,8 +35,8 @@ export const AUTO_MIGRATE_WITHOUT_WORKBENCH = false;
 // 每个 Agent 自己的设置项：config set 这些键只改该 Agent 的配置，不碰场景模型。
 const AGENT_SETTING_KEYS = new Set(['mode', 'link', 'share-registry', 'share_registry', 'tier-preset', 'tier_preset']);
 
-const READ = new Set(['list', 'why', 'scene list', 'scene show', 'store orphans', 'doctor', 'agent list', 'config get']);
-const PREVIEW_UNLESS_APPLY = new Set(['install', 'update', 'uninstall', 'import', 'restore', 'migrate', 'capture', 'scene import']);
+const READ = new Set(['list', 'why', 'scene list', 'scene show', 'scene export', 'store orphans', 'doctor', 'agent list', 'config get']);
+const PREVIEW_UNLESS_APPLY = new Set(['install', 'update', 'uninstall', 'import', 'restore', 'migrate', 'capture', 'scene capture', 'scene import']);
 const WRITE = new Set(['use', 'sync', 'add', 'remove', 'mcp add', 'mcp edit', 'mcp remove', 'init', 'config set']);
 const NONE_WITH_APPLY = new Set(['restore', 'install', 'update', 'uninstall']);
 

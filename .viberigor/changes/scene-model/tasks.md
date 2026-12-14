@@ -166,17 +166,17 @@
 
 ## 6. C5 抓取、导出、导入
 
-- [ ] 6.1 `scene capture`
+- [x] 6.1 `scene capture`
   - Files: `src/scenes/capture.ts`、`src/service/scenes.ts`、`src/cli/render/scene.ts`、`test/scene-capture.test.ts`
   - Steps: 先写测试：默认预览零写入；技能取自视图锁、未入库的列出并提示 `import`；MCP 收入定义库（冲突改库名、保留 `server_name`），回到同一 Agent 投影时不接管；模型反推档位，反推不出返回 `needs-model-choice`，`--model-tier` 与 `--keep-model` 两条路径 → 实现
   - Verify: `npm test -- scene-capture`
   - Depends on: 5.2, 5.5
-- [ ] 6.2 `scene export`
+- [x] 6.2 `scene export`
   - Files: `src/scenes/portable.ts`、`test/scene-portable.test.ts`
   - Steps: 先写测试：格式 `skills-scene/1`；技能 `名@版本` 加来源；`env`、`headers` 值清空；`args` 与 URL 查询串中的疑似密钥替换为 `<redacted>` 并告警，`--allow-secrets` 原样导出；不含覆盖与项目信息 → 实现
   - Verify: `npm test -- scene-portable`
   - Depends on: 5.2
-- [ ] 6.3 `scene import`
+- [x] 6.3 `scene import`
   - Files: `src/scenes/portable.ts`、`src/service/scenes.ts`、`test/scene-portable.test.ts`
   - Steps: 先写测试：默认预览；格式不合法报错；同名场景要求 `--as`；缺失技能列出与安装提示、不安装；MCP 同名同内容复用、不同则改库名保留 `server_name`；清空值的补填提示；导出后导入往返一致 → 实现
   - Verify: `npm test -- scene-portable`

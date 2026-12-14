@@ -59,7 +59,8 @@ import { checkHealth, fixHealth } from '../service/health.js';
 import { migrateRollback, migrateRun } from '../service/migrate.js';
 import { listProjects, registerProject, unregisterProject } from '../service/projects.js';
 import type { ProjectEditResult, ProjectListResult } from '../service/projects.js';
-import { sceneAdd, sceneAddMcp, sceneList, sceneRemove, sceneRemoveMcp, sceneRename, sceneSetModel, sceneShow } from '../service/scenes.js';
+import { sceneAdd, sceneAddMcp, sceneCapture, sceneExport, sceneImport, sceneList, sceneRemove, sceneRemoveMcp, sceneRename, sceneSetModel, sceneShow } from '../service/scenes.js';
+import type { CaptureOptions, CaptureResult, SceneExportOptions, SceneExportResult, SceneImportOptions, SceneImportResult } from '../service/scenes.js';
 import type { SceneListResult, SceneShowResult } from '../service/scenes.js';
 import type { MigrateOptions, MigrateResult, RollbackResult } from '../service/migrate.js';
 import type { HealthFixResult, HealthReport } from '../service/health.js';
@@ -256,6 +257,9 @@ export interface Client {
     /** override：只改本 Agent 的覆盖。 */
     setModel(name: string, opts: { tier: string; override?: boolean }): ReturnType<typeof sceneSetModel>;
     addMcp(name: string, mcp: string, opts?: { override?: boolean }): ReturnType<typeof sceneAddMcp>;
+    capture(name: string, opts: CaptureOptions): CaptureResult;
+    export(name: string, opts?: SceneExportOptions): SceneExportResult;
+    import(text: string, opts?: SceneImportOptions): SceneImportResult;
     removeMcp(name: string, mcp: string, opts?: { override?: boolean }): ReturnType<typeof sceneRemoveMcp>;
   };
 
@@ -419,6 +423,9 @@ export function clientFor(ctx: AgentContext): Client {
       rename: (from, to) => sceneRename(ctx, from, to),
       setModel: (name, o) => sceneSetModel(ctx, name, o),
       addMcp: (name, mcp, o = {}) => sceneAddMcp(ctx, name, mcp, o),
+      capture: (name, o) => sceneCapture(ctx, name, o),
+      export: (name, o = {}) => sceneExport(ctx, name, o),
+      import: (text, o = {}) => sceneImport(ctx, text, o),
       removeMcp: (name, mcp, o = {}) => sceneRemoveMcp(ctx, name, mcp, o),
     },
     registry: {

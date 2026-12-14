@@ -3,7 +3,18 @@
 // 场景定义在共享场景文件里，对任一 Agent 修改（不带 --override）后其他 Agent 一样看到；
 // --override 只改当前 Agent（client 的 Agent）的覆盖，覆盖按面整体替换。
 // 写入前先在（内存）迁移结果上校验，失败时不迁移、不写任何文件；C3–C5 没有共享场景文件时返回 migration-required。
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { readSources } from '../registry/sources.js';
+import { parsePortable, portableDef, refillItems, renderPortable, sameAsImported } from '../scenes/portable.js';
+import type { PortableSkill, Redaction } from '../scenes/portable.js';
+import { parse as parseToml } from 'smol-toml';
+import { getSkill } from '../registry.js';
+import { buildContext } from '../sdk/context.js';
+import { mergeIntoLibrary, modelOf, reverseTier, serversOf } from '../scenes/capture.js';
+import type { CapturedMcp } from '../scenes/capture.js';
+import { defaultPreset } from '../scenes/tiers.js';
+import { registryDirOf } from './context.js';
 import { loadProjectConfig, projectConfigPath, saveProjectConfig } from '../config.js';
 import type { AgentContext } from '../sdk/context.js';
 import { validSceneName } from '../scenes/migrate.js';
@@ -27,7 +38,9 @@ type Fail =
   | { status: 'mcp-missing'; mcp: string }
   | { status: 'mcp-already'; scene: string; mcp: string }
   | { status: 'mcp-not-enabled'; scene: string; mcp: string }
-  | { status: 'agent-not-migrated'; agent: string };
+  | { status: 'agent-not-migrated'; agent: string }
+  | { status: 'needs-model-choice'; agent: string; model: string; preset: string }
+  | { status: 'source-unreadable'; file: string; reason: string };
 
 export type SceneWriteResult<T> = ({ status: 'ok' } & T) | Fail;
 
@@ -43,9 +56,10 @@ function sceneWrite<T>(
   command: string,
   check: (m: SceneModelState) => Fail | undefined,
   apply: (m: SceneModelState) => T,
+  gateOpts: { apply?: boolean } = {},
 ): SceneWriteResult<T> {
   try {
-    const g = migrationGate(ctx, command, {}, (_view, m) => {
+    const g = migrationGate(ctx, command, gateOpts, (_view, m) => {
       const f = check(m);
       if (f) throw new Abort(f);
     });
@@ -299,3 +313,219 @@ export const sceneAddMcp = (ctx: AgentContext, name: string, mcp: string, opts: 
   editMcp(ctx, name, mcp, true, opts.override);
 export const sceneRemoveMcp = (ctx: AgentContext, name: string, mcp: string, opts: { override?: boolean } = {}) =>
   editMcp(ctx, name, mcp, false, opts.override);
+
+// ---- scene capture（任务 6.1，design D9）----
+// 以某 Agent 当前状态建场景：全局视图 .skills.lock 记录的技能（不在注册表里的列为未入库）、MCP 文件里的全部 server
+// （并入定义库）、当前模型（按该 Agent 的预设反推档位）。默认预览，--apply 才写。
+
+export interface CaptureOptions {
+  fromAgent: string;
+  modelTier?: string; // 指定档位（反推不出或想换档时）
+  keepModel?: boolean; // 把具体模型名写成 fromAgent 的覆盖
+  apply?: boolean;
+}
+
+export interface CapturePlan {
+  scene: string;
+  from: string;
+  applied: boolean;
+  skills: string[]; // 名@版本
+  unregistered: Array<{ name: string; version: string }>;
+  mcp: CapturedMcp[];
+  model?: { tier?: Tier; name?: string; current?: string; override?: string };
+}
+
+export type CaptureResult = ({ status: 'ok' } & CapturePlan) | Fail;
+
+function lockedSkills(file: string): Array<{ name: string; version: string }> {
+  if (!existsSync(file)) return [];
+  const doc = parseToml(readFileSync(file, 'utf8')) as Record<string, any>;
+  return (Array.isArray(doc.skills) ? doc.skills : []).map((s: any) => ({ name: String(s.name ?? ''), version: String(s.version ?? '') })).filter((s: { name: string }) => s.name);
+}
+
+export function sceneCapture(ctx: AgentContext, name: string, opts: CaptureOptions): CaptureResult {
+  const other = buildContext({ agent: opts.fromAgent, home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot });
+  const agent = other.adapter.name;
+  const registry = registryDirOf(other);
+  const skills: string[] = [];
+  const unregistered: Array<{ name: string; version: string }> = [];
+  for (const s of lockedSkills(other.paths.lockFile)) {
+    if (getSkill(registry, s.name, s.version)) skills.push(`${s.name}@${s.version}`);
+    else unregistered.push(s);
+  }
+  const servers = other.profile.mcpConfigPaths ? serversOf(other.profile.mcpConfigPaths.user) : { ok: true as const, value: [] };
+  const current = modelOf(other.profile.modelConfig);
+
+  const check = (m: SceneModelState): Fail | undefined => {
+    if (!validSceneName(name)) return { status: 'invalid-name', name };
+    if (m.workbench.scenes[name]) return { status: 'scene-exists', scene: name };
+    if (opts.modelTier !== undefined && !isTier(opts.modelTier)) return { status: 'invalid-tier', tier: opts.modelTier, tiers: TIERS };
+    if (!servers.ok) return { status: 'source-unreadable', file: servers.file, reason: servers.reason };
+    if (!current.ok) return { status: 'source-unreadable', file: current.file, reason: current.reason };
+    if (opts.keepModel && current.value && !m.agents[agent]) return { status: 'agent-not-migrated', agent };
+    if (current.value && opts.modelTier === undefined && !opts.keepModel) {
+      const preset = m.agents[agent]?.config.tier_preset || defaultPreset(agent);
+      if (!reverseTier(current.value, preset, m.workbench.tierPresets)) return { status: 'needs-model-choice', agent, model: current.value, preset };
+    }
+    return undefined;
+  };
+  const plan = (m: SceneModelState, applied: boolean): CapturePlan => {
+    const mcp = mergeIntoLibrary(m.workbench.mcp, servers.ok ? servers.value : [], agent);
+    const cur = current.ok ? current.value : undefined;
+    let model: CapturePlan['model'];
+    if (opts.modelTier !== undefined) model = { tier: opts.modelTier as Tier, ...(cur ? { current: cur } : {}) };
+    else if (cur && opts.keepModel) model = { name: cur, current: cur, override: agent };
+    else if (cur) {
+      const preset = m.agents[agent]?.config.tier_preset || defaultPreset(agent);
+      model = { tier: reverseTier(cur, preset, m.workbench.tierPresets)!, current: cur };
+    }
+    return { scene: name, from: agent, applied, skills, unregistered, mcp, ...(model ? { model } : {}) };
+  };
+
+  if (!opts.apply) {
+    const { model: m } = readModel(ctx, 'scene capture');
+    const f = check(m);
+    if (f) return f;
+    return { status: 'ok', ...plan(structuredClone(m), false) };
+  }
+  return sceneWrite(
+    ctx,
+    'scene capture',
+    check,
+    (m) => {
+      const p = plan(m, true);
+      m.workbench.scenes[name] = { skills: [...skills], mcp: p.mcp.map((x) => x.name), ...(p.model?.tier ? { model: { tier: p.model.tier } } : {}), extra: {} };
+      if (p.model?.override) {
+        const c = m.agents[agent].config;
+        c.overrides[name] = { ...c.overrides[name], model: { name: p.model.name! } };
+      }
+      return p;
+    },
+    { apply: true },
+  );
+}
+
+// ---- scene export（任务 6.2，design D9）----
+// 只读：只导出共享定义（不含任何 Agent 的覆盖与项目信息）。--out 时写到该文件，否则结果 text 交给调用方输出。
+
+export interface SceneExportOptions {
+  out?: string; // 绝对路径
+  allowSecrets?: boolean;
+}
+
+export type SceneExportResult =
+  | { status: 'ok'; scene: string; text: string; out?: string; redacted: Redaction[]; missingMcp: string[]; notice?: string }
+  | { status: 'scene-missing'; scene: string };
+
+export function sceneExport(ctx: AgentContext, name: string, opts: SceneExportOptions = {}): SceneExportResult {
+  const { model: m, notice } = readModel(ctx, 'scene export');
+  const scene = m.workbench.scenes[name];
+  if (!scene) return { status: 'scene-missing', scene: name };
+  const registry = registryDirOf(ctx);
+  const sources = readSources(registry);
+  const skills: PortableSkill[] = scene.skills.map((entry) => {
+    const at = entry.indexOf('@');
+    const skill = at > 0 ? entry.slice(0, at) : entry;
+    const range = at > 0 ? entry.slice(at + 1) : undefined;
+    const version = getSkill(registry, skill, range ?? '*')?.version;
+    const rec = version ? sources.find((r) => r.name === skill && r.version === version) : undefined;
+    return {
+      name: skill,
+      ...(range !== undefined ? { range } : {}),
+      ...(version !== undefined ? { version } : {}),
+      source: rec ? { kind: rec.kind, location: rec.location, ...(rec.ref !== undefined ? { ref: rec.ref } : {}), subpath: rec.subpath } : 'unknown',
+    };
+  });
+  const redacted: Redaction[] = [];
+  const missingMcp = scene.mcp.filter((n) => !m.workbench.mcp[n]);
+  const mcp = scene.mcp.filter((n) => m.workbench.mcp[n]).map((n) => portableDef(m.workbench.mcp[n], Boolean(opts.allowSecrets), redacted));
+  const text = renderPortable({ name, scene, skills, mcp });
+  if (opts.out) {
+    mkdirSync(dirname(opts.out), { recursive: true });
+    writeFileSync(opts.out, text);
+  }
+  return { status: 'ok', scene: name, text, ...(opts.out ? { out: opts.out } : {}), redacted, missingMcp, ...(notice ? { notice } : {}) };
+}
+
+// ---- scene import（任务 6.3，design D9）----
+// 默认预览，--apply 才写。缺失技能只列出与安装提示，不安装；MCP 同名同内容复用，不同则库名改为 <名>@import、保留投影键。
+
+export interface SceneImportOptions {
+  as?: string; // 新场景名，缺省用文件里的 name
+  apply?: boolean;
+}
+
+export interface SceneImportPlan {
+  scene: string;
+  applied: boolean;
+  skills: string[];
+  missing: Array<{ name: string; version?: string; hint: string }>;
+  mcp: CapturedMcp[];
+  refill: Array<{ mcp: string; items: string[] }>;
+  model?: { tier: Tier };
+}
+
+export type SceneImportResult = ({ status: 'ok' } & SceneImportPlan) | { status: 'invalid-file'; reason: string } | Fail;
+
+const installHint = (s: PortableSkill): string => {
+  const src = s.source === 'unknown' ? '<来源>' : s.source.kind === 'github' ? `github:${s.source.location}` : s.source.location;
+  return `skills install ${src} --skill ${s.name}`;
+};
+
+export function sceneImport(ctx: AgentContext, text: string, opts: SceneImportOptions = {}): SceneImportResult {
+  const parsed = parsePortable(text);
+  if (!parsed.ok) return { status: 'invalid-file', reason: parsed.reason };
+  const p = parsed.scene;
+  const name = opts.as ?? p.name;
+  const registry = registryDirOf(ctx);
+  const skills = p.skills.map((s) => (s.range !== undefined ? `${s.name}@${s.range}` : s.name));
+  const missing = p.skills
+    .filter((s) => !getSkill(registry, s.name, s.range ?? '*'))
+    .map((s) => ({ name: s.name, ...(s.version !== undefined ? { version: s.version } : {}), hint: installHint(s) }));
+
+  const check = (m: SceneModelState): Fail | undefined => {
+    if (!validSceneName(name)) return { status: 'invalid-name', name };
+    if (m.workbench.scenes[name]) return { status: 'scene-exists', scene: name };
+    return undefined;
+  };
+  const plan = (m: SceneModelState, applied: boolean): SceneImportPlan => {
+    const lib = m.workbench.mcp;
+    const refill: SceneImportPlan['refill'] = [];
+    const mcp = p.mcp.map((def): CapturedMcp => {
+      const key = def.name;
+      const server = def.server_name ?? key;
+      if (lib[key] && sameAsImported(lib[key], def)) return { name: key, server: lib[key].server_name ?? key, action: 'reused' };
+      let alias = key;
+      let action: CapturedMcp['action'] = 'added';
+      if (lib[key]) {
+        alias = `${key}@import`;
+        for (let i = 2; lib[alias] && !sameAsImported(lib[alias], { ...def, name: alias }); i++) alias = `${key}@import-${i}`;
+        if (lib[alias]) return { name: alias, server: lib[alias].server_name ?? key, action: 'reused' };
+        action = 'renamed';
+      }
+      lib[alias] = { ...def, name: alias, ...(alias !== key || def.server_name ? { server_name: server } : {}) };
+      const items = refillItems(def);
+      if (items.length) refill.push({ mcp: alias, items });
+      return { name: alias, server, action };
+    });
+    return { scene: name, applied, skills, missing, mcp, refill, ...(p.tier ? { model: { tier: p.tier } } : {}) };
+  };
+
+  if (!opts.apply) {
+    const { model: m } = readModel(ctx, 'scene import');
+    const f = check(m);
+    if (f) return f;
+    return { status: 'ok', ...plan(structuredClone(m), false) };
+  }
+  return sceneWrite(
+    ctx,
+    'scene import',
+    check,
+    (m) => {
+      const r = plan(m, true);
+      m.workbench.scenes[name] = { skills: [...skills], mcp: r.mcp.map((x) => x.name), ...(p.tier ? { model: { tier: p.tier } } : {}), extra: {} };
+      return r;
+    },
+    { apply: true },
+  );
+}

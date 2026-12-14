@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 4（开发），C0 完成，`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：scene-model 阶段 4（S6-42），C4（任务 5.1–5.6）完成，停在检查点等用户确认后进入 C5。
+- 当前阶段与步骤：scene-model 阶段 4（S6-43），C5（任务 6.1–6.3）完成，停在检查点等用户确认后进入 C6。
 - 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
 - 本任务起点提交与最近一次提交：scene-model 任务起点 `8f4a285`（verification.md 开头）；最近一次提交见 `git log`。
 - 阻塞与所需输入：(1) 用户确认 scene-model 的 C0 检查点；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
@@ -346,3 +346,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-13` S6-40（scene-model 阶段 4，C2）：用户确认 C1。完成 3.1–3.5：迁移计算与读取（只读的 `scenes/migrate.ts`）、核对（12 个夹具迁移后与旧行为快照一致，改坏的计划被阻塞）、写入与提交点和崩溃恢复（`scenes/migrate-apply.ts`，逐次注入失败与子进程中止均逐字节复原；提交后日志改名为迁移记录）、触发表与入口（`service/migration.ts`；现有命令在 C3–C6 改用新模型时逐个接入，原因见 verification.md）、`migrate` 命令与 `--rollback`（SDK 新增 `migrate` 分组）。附带改动：`fslock` 记录持有者，本机持有进程已不存在时立即接管，释放锁带重试。全量 862 passed、2 skipped；`out-agents/` 无差异，`out/` 只有第 30 条帮助多一行 `migrate`（基线未改，待用户决定是否重新冻结）；走查通过。全量中出现过一次 `registry-sources` 并发测试的偶发失败，未复现，已记录推测原因与处理。已本地提交，未推送。C2 结束，停下等待确认。
 - `2026-12-13` S6-41（scene-model 阶段 4，C3）：用户确认重新冻结基线第 30 条并进入 C3。开始时发现自动迁移会让尚未改写的旧路径（harness、mcp add、桌面端建场景）在 schema 2 上失败，用户选择自动迁移推迟到 C6 打开（新增任务 7.8，design 与 tasks 已记）。完成 4.1–4.6：`scene` 命令族、多 Agent 作用对象（`createWorkbench`）、按锁收窄、新模型的 `use`/`sync`（含 MCP 投影、未固定项目提示）、`--scope project`/`--unpin` 与 SDK `projects` 分组、`add`/`remove` 校验与覆盖提示；schema 2 配置改用新解析语义（空订阅为空、项目固定）。4.1 的测试晚于实现，未见过失败（已在 verification.md 说明）。验证：tsc、build 通过；全量 927 passed、2 skipped、1 条负载超时（单独重跑通过）；两份基线无差异；走查 10/10。本地提交，未推送。
 - `2026-12-14` S6-42（scene-model 阶段 4，C4）：用户确认 C3。完成 5.1–5.6：按目标文件一次读改写的投影（`projection/target.ts`、JSON 写入器，同名手写条目跳过、`use --adopt` 接管）；MCP 定义库移入共享文件（`server_name`、`mcp edit`、可重复 `--env`、`mcp remove` 引用检查与 `--force`）；Codex TOML 区段编辑器（两层校验，未触发停止条件）与 Codex 接入（适配描述 `writer: 'toml'`、`codex-toml`，旧 harness 投影不写 TOML）；模型档位与预设；备份按路径去重、摘要按目标且支持 TOML、迁移状态检查。`doctor` 的“未迁移”警告推迟到 7.8（基线不变）。验证：tsc、build；全量 996 passed、2 skipped；两份基线无差异；走查 10/10。本地提交，未推送。
+- `2026-12-14` S6-43（scene-model 阶段 4，C5）：用户确认 C4。完成 6.1–6.3：`scene capture`（视图锁的技能、未入库提示、MCP 并入定义库、反推档位与 `needs-model-choice`、`--model-tier`/`--keep-model`）；`scene export`（`skills-scene/1`、来源、env/headers 清空、疑似密钥替换与 `--allow-secrets`）；`scene import`（预览、格式校验、`--as`、缺失技能提示不安装、MCP 复用或 `@import` 改名并保留投影键、补填提示、往返一致）。验证：tsc、build；全量 1016 passed、2 skipped；两份基线无差异；走查 10/10。本地提交，未推送。

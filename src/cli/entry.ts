@@ -7,6 +7,7 @@
 // - 不带 --json 时文字输出与改造前逐字节相同；未处理的异常照旧抛出（退出码 1 加堆栈）。
 
 import { homedir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { explicitAgent, resolveDefaultAgent } from '../agents/resolve.js';
 import type { AgentSource } from '../agents/resolve.js';
@@ -17,7 +18,7 @@ import { renderHarnessAdd, renderHarnessAddMcp, renderHarnessEdit, renderHarness
 import { err, log } from './render/io.js';
 import { renderBackupList, renderRestore } from './render/backups.js';
 import { renderMigrate, renderRollback } from './render/migrate.js';
-import { renderSceneList, renderSceneShow, renderSceneWrite } from './render/scene.js';
+import { renderSceneCapture, renderSceneExport, renderSceneImport, renderSceneList, renderSceneShow, renderSceneWrite } from './render/scene.js';
 import { renderHealth, renderHealthFix } from './render/health.js';
 import { renderInstall, renderUninstall, renderUpdate } from './render/lifecycle.js';
 import { renderHelp, renderMcpHelp, renderMcpList, renderMcpRemove } from './render/mcp.js';
@@ -341,10 +342,13 @@ const SCENE_USAGE = [
   '       skills scene set-model <名> --tier <lite|standard|pro|fast|max> [--override]',
   '       skills scene add-mcp <名> <定义> [--override]',
   '       skills scene remove-mcp <名> <定义> [--override]',
+  '       skills scene capture <名> --from-agent <agent> [--model-tier <档位> | --keep-model] [--apply]',
+  '       skills scene export <名> [--out <文件>] [--allow-secrets]',
+  '       skills scene import <文件> [--as <名>] [--apply]',
 ];
 
 function sceneCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
-  const pos = args.filter((a, i) => !a.startsWith('--') && !['--from', '--tier'].includes(args[i - 1]));
+  const pos = args.filter((a, i) => !a.startsWith('--') && !['--from', '--tier', '--from-agent', '--model-tier', '--out', '--as'].includes(args[i - 1]));
   const [name, second] = pos;
   const override = args.includes('--override');
   const c = (): Client => s.client();
@@ -391,6 +395,33 @@ function sceneCommand(s: Session, sub: string | undefined, args: string[]): Outc
       if (name === undefined || second === undefined) return usage(...SCENE_USAGE);
       const r = sub === 'add-mcp' ? c().scene.addMcp(name, second, { override }) : c().scene.removeMcp(name, second, { override });
       return write(r, `场景 ${name} ${sub === 'add-mcp' ? '已启用' : '已停用'} MCP ${second}${override ? `（${s.agent.name} 的覆盖）` : ''}（下次 skills use 生效）`);
+    }
+    case 'export': {
+      if (name === undefined) return usage(...SCENE_USAGE);
+      const out = flagVal(args, '--out');
+      const r = c().scene.export(name, { ...(out ? { out: resolve(s.cwd, out) } : {}), allowSecrets: args.includes('--allow-secrets') });
+      return { data: r, render: () => renderSceneExport(r) };
+    }
+    case 'import': {
+      if (name === undefined) return usage(...SCENE_USAGE);
+      const file = resolve(s.cwd, name);
+      let text: string;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch (e) {
+        const r = { status: 'invalid-file' as const, reason: `无法读取 ${file}（${e instanceof Error ? e.message.split('\n')[0] : String(e)}）` };
+        return { data: r, render: () => renderSceneImport(r) };
+      }
+      const as = flagVal(args, '--as');
+      const r = c().scene.import(text, { ...(as !== undefined ? { as } : {}), apply: args.includes('--apply') });
+      return { data: r, render: () => renderSceneImport(r) };
+    }
+    case 'capture': {
+      const fromAgent = flagVal(args, '--from-agent');
+      const modelTier = flagVal(args, '--model-tier');
+      if (name === undefined || !fromAgent || (modelTier !== undefined && args.includes('--keep-model'))) return usage(...SCENE_USAGE);
+      const r = c().scene.capture(name, { fromAgent, ...(modelTier !== undefined ? { modelTier } : {}), keepModel: args.includes('--keep-model'), apply: args.includes('--apply') });
+      return { data: r, render: () => renderSceneCapture(r) };
     }
     default:
       return usage(...SCENE_USAGE);

@@ -200,7 +200,7 @@ function stable(v: unknown): string {
 }
 
 // MCP 定义的内容（不含库内名字）：投影键 + 其余字段。
-const mcpContent = (d: McpLibraryDef | MCPDefinition): string => {
+export const mcpContent = (d: McpLibraryDef | MCPDefinition): string => {
   const { name, server_name, ...rest } = d as McpLibraryDef;
   return stable({ key: server_name ?? name, ...rest });
 };
