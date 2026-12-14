@@ -56,8 +56,17 @@ export function confirmDialog({ title, bodyHtml, okLabel = '确认', cancelLabel
   const dlg = document.getElementById('confirm');
   return new Promise((resolve) => {
     dlg.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><div class="dlg-body">${bodyHtml || ''}</div><div class="dlg-actions"><button value="cancel" class="btn ghost">${esc(cancelLabel)}</button><button value="ok" class="btn">${esc(okLabel)}</button></div></form>`;
-    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
+    // 不只依赖 close 事件：按钮点击当场给出结果，close（含 Esc）作兜底；只结算一次
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      resolve(ok);
+    };
+    dlg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.value === 'ok')));
+    dlg.addEventListener('close', () => finish(dlg.returnValue === 'ok'), { once: true });
     dlg.returnValue = 'cancel';
+    if (dlg.open) dlg.close();
     dlg.showModal();
   });
 }

@@ -61,17 +61,17 @@
 
 ## 3. C2 场景页
 
-- [ ] 3.1 `scene.*` IPC 测试与实现（list、show、add、remove、rename、setModel、addMcp、removeMcp、capture、export、import、pin、unpin）
+- [x] 3.1 `scene.*` IPC 测试与实现（list、show、add、remove、rename、setModel、addMcp、removeMcp、capture、export、import、pin、unpin）
   - Files: `src/electron/api.ts`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：重名与不合法名称不写文件、抓取需确认档位、`general` 删除被拒、导出遮盖密钥、导入缺失技能给提示、固定后项目视图不随全局变
   - Verify: `npx vitest run api-desktop-v2 -t scene`
   - Depends on: 1.2
-- [ ] 3.2 场景页渲染：列表、四种创建方式、按面编辑、固定与取消固定（预览加确认）、导入与导出
+- [x] 3.2 场景页渲染：列表、四种创建方式、按面编辑、固定与取消固定（预览加确认）、导入与导出
   - Files: `public/pages/scenes.js`、`public/ui.css`
   - Steps: 列表与删除确认 → 创建表单 → 面编辑（技能、MCP、档位）→ 固定 → 导入导出并列出被遮盖项与脱敏说明
   - Verify: 沙箱走查片段：四种创建、编辑、固定、导入导出往返
   - Depends on: 3.1、1.5
-- [ ] 3.3 C2 检查点
+- [x] 3.3 C2 检查点
   - Files: verification.md、走查脚本
   - Steps: 走查场景部分；构建与全量测试
   - Verify: 走查通过；`npx vitest run` 通过

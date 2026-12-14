@@ -193,7 +193,7 @@ const handlers: Record<string, Handler> = {
   'scene.removeMcp': (p, root) => client(root).scene.removeMcp(p.name, p.mcp, { override: Boolean(p.override) }),
   'scene.addSkill': (p, root) => workbench(root).add(p.skill, { scene: p.scene, project: Boolean(p.project) }),
   'scene.removeSkill': (p, root) => workbench(root).remove(p.skill, { scene: p.scene, project: Boolean(p.project) }),
-  'scene.capture': (p, root) => client(root).scene.capture(p.name, p.options),
+  'scene.capture': (p, root) => client(root).scene.capture(p.name, { fromAgent: String(p.fromAgent), modelTier: p.modelTier, keepModel: Boolean(p.keepModel), apply: Boolean(p.apply) }),
   'scene.export': (p, root) => client(root).scene.export(p.name, { allowSecrets: Boolean(p.allowSecrets) }),
   'scene.import': (p, root) => client(root).scene.import(String(p.text), { as: p.as, apply: Boolean(p.apply) }),
 

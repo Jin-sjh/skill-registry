@@ -238,3 +238,13 @@ dialog#confirm h3 { margin: 0 0 10px; font-size: 15px; }
 .guide { max-width: 640px; }
 .guide h3 { margin: 0 0 8px; }
 code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; background: var(--log-bg); padding: 1px 4px; border-radius: 4px; }
+
+/* ---------- desktop-ui-v2：场景页 ---------- */
+.card + .card, .tbl + .card { margin-top: 14px; }
+.card h4 { margin: 14px 0 6px; font-size: 13px; }
+ul.plain { list-style: none; padding: 0; margin: 0 0 8px; }
+ul.plain li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent-text); cursor: pointer; font: inherit; text-decoration: underline; }
+td.acts { white-space: nowrap; text-align: right; }
+td.acts .btn { padding: 3px 9px; font-size: 12px; }
+tr.sel { background: var(--accent-soft); }

@@ -43,14 +43,20 @@ function renderScopebar() {
   bar.innerHTML = `<label class="scope-label">范围</label><select id="scopeSelect" aria-label="范围">${opts}</select>${pin}<button type="button" class="btn ghost" data-scope-add>添加项目</button>${state.scope.kind === 'project' ? '<button type="button" class="btn ghost" data-scope-remove>移除项目</button>' : ''}`;
 }
 
+let renderSeq = 0; // 渲染序号：较早开始、较晚返回的渲染结果作废，避免旧数据盖住新数据
+
 async function render() {
   const panel = document.getElementById('panel');
   clearError();
+  const seq = ++renderSeq;
   const [title, page] = PAGES[state.view];
   try {
-    panel.innerHTML = `<h2 class="panel-h">${esc(title)}</h2>${await page.render()}`;
+    const html = await page.render();
+    if (seq !== renderSeq) return;
+    panel.innerHTML = `<h2 class="panel-h">${esc(title)}</h2>${html}`;
     if (page.mount) page.mount(panel, { refresh });
   } catch (e) {
+    if (seq !== renderSeq) return;
     const reason = e instanceof Error ? e.message : String(e);
     panel.innerHTML = `<h2 class="panel-h">${esc(title)}</h2><div class="load-failed"><p>加载失败：${esc(reason)}</p><button type="button" class="btn" data-retry>重试</button></div>`;
     showError(reason);

@@ -109,5 +109,100 @@ await part('C1 场景切换', 9525, (box) => {
   check('视图里出现预览中列出的技能', Object.keys(snapshot(box.sandbox)).some((k) => k.startsWith('.claude/skills/demo-alpha')), '未找到 demo-alpha');
 });
 
+// ---- C2：场景页 ----
+const dlg = async (app, v) => { await dialogOpen(app); await act(app, `document.querySelector('#confirm button[value="${v}"]').click() && ''`); };
+const sceneNames = (app) => app.ev("[...document.querySelectorAll('#scene-table tbody tr')].map(r=>r.dataset.scene)");
+await part('C2 场景页', 9526, (box) => {
+  for (const args of [['init', '--apply'], ['scene', 'add', 'work'], ['add', 'demo-alpha', '--scene', 'work']]) {
+    const r = runCli(box, args);
+    if (r.code !== 0) throw new Error(`准备失败 ${args.join(' ')}：${r.err}`);
+  }
+}, async (app, box) => {
+  await act(app, nav('scenes'));
+  await waitFor(app, "!!document.getElementById('scene-table')");
+  check('列表显示 general 与 work，general 的删除按钮不可用', same(await sceneNames(app), ['general', 'work']) && (await app.ev("document.querySelector('tr[data-scene=general] [data-action=remove]').disabled")));
+  // 创建：空场景
+  await act(app, setv('#new-name', 'blank'), click('[data-action="create-empty"]'));
+  await waitFor(app, "(document.getElementById('scene-notice')||{}).innerText?.includes('blank')");
+  check('空场景创建成功并展开', (await sceneNames(app)).includes('blank') && (await text(app, '#scene-detail')).includes('blank'));
+  // 重名：错误条
+  await act(app, setv('#new-name', 'blank'), click('[data-action="create-empty"]'));
+  check('重名被拒绝并显示原因', (await text(app, '#errorbar')).includes('已存在'));
+  // 复制
+  await act(app, click('[data-action="mode"][data-mode="copy"]'));
+  await act(app, setv('#new-name', 'work2'), setv('#copy-from', 'work'), click('[data-action="create-copy"]'));
+  await waitFor(app, "[...document.querySelectorAll('#scene-table tbody tr')].some(r=>r.dataset.scene==='work2')");
+  await act(app, click('[data-action="open"][data-name="work2"]'));
+  check('复制的场景带有原场景的技能', (await text(app, '#scene-detail')).includes('demo-alpha'));
+  // 抓取
+  await act(app, click('[data-action="mode"][data-mode="capture"]'));
+  const before = snapshot(box.sandbox);
+  await act(app, setv('#new-name', 'cur'), click('[data-action="capture-preview"]'));
+  await dialogOpen(app);
+  check('抓取预览对话框已打开，确认前文件不变', same(before, snapshot(box.sandbox)));
+  await dlg(app, 'cancel');
+  check('取消抓取后没有创建场景', !(await sceneNames(app)).includes('cur'));
+  await act(app, setv('#new-name', 'cur'), click('[data-action="capture-preview"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "[...document.querySelectorAll('#scene-table tbody tr')].some(r=>r.dataset.scene==='cur')");
+  check('确认抓取后场景出现', (await sceneNames(app)).includes('cur'), JSON.stringify(await app.ev("({open:document.getElementById('confirm').open,rv:document.getElementById('confirm').returnValue,dlg:document.getElementById('confirm').innerText.slice(0,60),log:(window.__log||[]).slice(-14),err:document.getElementById('errorbar').innerText,scenes:[...document.querySelectorAll('#scene-table tbody tr')].map(r=>r.dataset.scene)})")));
+  // 按面编辑
+  await act(app, click('[data-action="open"][data-name="work"]'));
+  await act(app, setv('#add-skill', 'demo-beta'), click('[data-action="skill-add"]'));
+  await waitFor(app, "document.getElementById('scene-detail')?.innerText.includes('demo-beta')");
+  check('加入技能后详情显示', (await text(app, '#scene-detail')).includes('demo-beta'));
+  await act(app, setv('#tier', 'pro'), click('[data-action="tier-set"]'));
+  await waitFor(app, "document.getElementById('tier')?.value==='pro'");
+  check('设置档位后详情显示 pro', (await app.ev("document.getElementById('tier').value")) === 'pro');
+  await app.ev("window.api.call('mcp.add',{def:{name:'srv',type:'stdio',command:'echo',args:['--api-key=SECRET123']}}).then(()=>1)");
+  await act(app, nav('scenes'));
+  await act(app, click('[data-action="open"][data-name="work"]'));
+  await act(app, setv('#add-mcp', 'srv'), click('[data-action="mcp-add"]'));
+  await waitFor(app, "document.getElementById('scene-detail')?.innerText.includes('srv')");
+  check('启用 MCP 后详情显示', (await text(app, '#scene-detail')).includes('srv'));
+  // 导出：遮盖密钥
+  await act(app, click('[data-action="export"][data-name="work"]'));
+  await waitFor(app, "!!document.getElementById('export-box')");
+  const exp = await app.ev("document.getElementById('export-text').value");
+  check('导出内容不含密钥，并列出被遮盖的项', !exp.includes('SECRET123') && (await text(app, '#export-box')).includes('--api-key='));
+  // 导入：预览 → 确认
+  await act(app, click('[data-action="mode"][data-mode="import"]'));
+  const before2 = snapshot(box.sandbox);
+  await act(app, setv('#imp-text', exp), setv('#imp-as', 'imported'), click('[data-action="import-preview"]'));
+  await waitFor(app, "!!document.getElementById('import-box')");
+  check('导入预览列出 MCP 的处理方式（本机已有相同定义则复用），且未写文件', (await text(app, '#import-box')).includes('复用 srv') && same(before2, snapshot(box.sandbox)), (await text(app, '#import-box')) + (await text(app, '#errorbar')));
+  await act(app, click('[data-action="import-apply"]'));
+  await waitFor(app, "[...document.querySelectorAll('#scene-table tbody tr')].some(r=>r.dataset.scene==='imported')");
+  check('确认后导入的场景出现', (await sceneNames(app)).includes('imported'));
+  // 删除：取消后仍在，确认后消失
+  await act(app, click('[data-action="remove"][data-name="blank"]'));
+  await dlg(app, 'cancel');
+  check('取消删除后场景仍在', (await sceneNames(app)).includes('blank'));
+  await act(app, click('[data-action="remove"][data-name="blank"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "![...document.querySelectorAll('#scene-table tbody tr')].some(r=>r.dataset.scene==='blank')");
+  check('确认删除后场景消失', !(await sceneNames(app)).includes('blank'), await text(app, '#errorbar'));
+  // 固定到项目
+  await app.ev(`window.api.call('projects.add',{path:${JSON.stringify(box.proj)}}).then(()=>1)`);
+  await app.ev('location.reload()');
+  await sleep(1500);
+  await waitFor(app, "!!document.querySelector('#panel h2')");
+  await app.settle();
+  await act(app, `(()=>{const s=document.getElementById('scopeSelect');const o=[...s.options].find(o=>o.value);if(!o)return 'NO-PROJECT-OPTION';s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));return ''})()`);
+  await act(app, nav('scenes'));
+  await act(app, click('[data-action="open"][data-name="work"]'));
+  const before3 = snapshot(box.sandbox);
+  await act(app, click('[data-action="pin"]'));
+  await dialogOpen(app);
+  check('固定预览期间未写文件', same(before3, snapshot(box.sandbox)));
+  await dlg(app, 'ok');
+  await waitFor(app, "document.getElementById('scene-detail')?.innerText.includes('已固定为此场景')");
+  check('固定后项目视图出现技能且详情显示已固定', Object.keys(snapshot(box.sandbox)).some((k) => k.startsWith('proj/.claude/skills/demo-alpha')) && (await text(app, '#scene-detail')).includes('已固定为此场景'));
+  await act(app, click('[data-action="unpin"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "!document.getElementById('scene-detail')?.innerText.includes('已固定为此场景')");
+  check('取消固定后详情恢复', !(await text(app, '#scene-detail')).includes('已固定为此场景'));
+});
+
 console.log(`共 ${results.length} 步，${results.filter(Boolean).length} 步通过`);
 process.exit(results.every(Boolean) ? 0 : 1);
