@@ -29,7 +29,7 @@
 - **THEN** 该条目被报告为链接目标不存在
 
 ### Requirement: 检出投影被外部改动
-harness 投影 MCP 与模型时 SHALL 在 `harness.lock` 记录写入内容的摘要。`doctor` SHALL 重新计算目标文件中对应内容的摘要并比较，不同即报告“投影被外部改动”。只改了配置里的定义、尚未重新投影时 MUST NOT 报告为外部改动。锁里没有摘要时 SHALL 报告“无法判断，重新执行 harness use 后可检查”。
+投影 MCP 与模型时 SHALL 在投影记录中按目标文件记录写入内容的摘要（含 codex 的 TOML 文件，摘要从解析后的受管表与顶层模型计算）。`doctor` SHALL 逐条重新计算目标文件中对应内容的摘要并比较，不同即报告该文件“投影被外部改动”。只改了定义库或场景里的定义、尚未重新投影时 MUST NOT 报告为外部改动。某条记录没有摘要时 SHALL 报告“无法判断，重新执行 use 后可检查”。
 
 #### Scenario: 用户手改了投影
 - **WHEN** 投影后用户直接修改了目标文件里受管的 MCP 条目
@@ -40,8 +40,12 @@ harness 投影 MCP 与模型时 SHALL 在 `harness.lock` 记录写入内容的�
 - **THEN** 不报告外部改动
 
 #### Scenario: 旧锁
-- **WHEN** `harness.lock` 是本变更之前写的，没有摘要
-- **THEN** 报告“无法判断，重新执行 harness use 后可检查”
+- **WHEN** 投影记录是 `scene-model` 之前写的，没有摘要
+- **THEN** 报告“无法判断，重新执行 use 后可检查”
+
+#### Scenario: Codex 的 TOML
+- **WHEN** 对 codex 投影后，用户修改了 `[mcp_servers.search]` 中的 command
+- **THEN** 报告 `~/.codex/config.toml` 的投影被外部改动
 
 ### Requirement: 依赖扫描保持不变
 `doctor` 的结果 SHALL 包含现有的依赖扫描（正文里提到、却没有在 `depends_on` 中声明的技能）。SDK 的 `doctor.run()` 与桌面端的 `doctor` 接口 SHALL 继续只返回依赖扫描结果，结构不变；健康检查由新方法提供。
@@ -81,3 +85,10 @@ harness 投影 MCP 与模型时 SHALL 在 `harness.lock` 记录写入内容的�
 #### Scenario: 前后逐字节不变
 - **WHEN** 运行 `skills doctor --fix`
 - **THEN** 注册表、全部配置文件与两个锁文件在命令前后逐字节相同
+
+### Requirement: 迁移状态检查
+`doctor` SHALL 检查共享场景文件能否解析，并报告：存在未迁移的旧 Agent 配置（警告）、存在未完成迁移的残留（错误，提示下一条命令会自动复原）、被 `--skip-agent` 排除的 Agent（警告）。`doctor` 与 `doctor --fix` MUST NOT 触发迁移。
+
+#### Scenario: 未迁移
+- **WHEN** 存在旧结构的 Agent 配置，运行 `skills doctor`
+- **THEN** 报告未迁移的警告，没有文件被修改

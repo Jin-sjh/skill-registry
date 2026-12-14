@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 4（开发），C0 完成，`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：scene-model 阶段 5（S6-46），回归、审查（important 1–6 已修）、QA、验收条件、未覆盖范围均已填写；停在阶段 5 末尾等用户确认后进入阶段 6（同步规格、推送、PR）。
+- 当前阶段与步骤：scene-model 阶段 6（S6-47），正式规格已同步、变更说明已写入 verification.md；停在推送与开 PR 之前，等用户明确同意。
 - 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
 - 本任务起点提交与最近一次提交：scene-model 任务起点 `8f4a285`（verification.md 开头）；最近一次提交见 `git log`。
 - 阻塞与所需输入：(1) 用户确认 scene-model 的 C0 检查点；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
@@ -351,3 +351,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-14` S6-45（scene-model 阶段 4，C7）：用户确认 C6。完成 8.1：`evidence/walkthrough-scene.mjs` 沙箱走查 10/10（未迁移只读零写入、失败的 use 不迁移、迁移预览与应用、多 Agent use 含 JSON 与 TOML 投影及三种模型形状、项目固定、capture、export/import 往返、restore Codex、迁移中途终止后自动复原、rollback 逐字节复原），真实目录未变。全量 1069 passed、0 failed、2 skipped；tsc 通过。tasks.md 全部勾选。本地提交，未推送。待用户确认后进入阶段 5。
 
 - `2026-12-14` S6-46（scene-model 阶段 5）：规格一致性 W3、W6 已修，W2/W4/W5/W7 记为已知偏离；审查 important 1–6 全部修复并有测试；全量 88 个文件 1082 passed；两份 v2 基线无差异；走查 10/10。verification.md 的回归、QA、验收条件（12 条）、未覆盖范围已填。提交 baf3369、dfd1870、8f46f19，均未推送。
+- `2026-12-14` S6-47（scene-model 阶段 6）：10 个能力的增量规格合并进 `.viberigor/specs/`（新增 4 个能力、合并 6 个），自检通过；W7 措辞写入规格，W2、W4 记入 design 实现备注；变更说明写入 verification.md“交付”。推送、PR、合并、发布未做，等用户同意。issues.md 另有待提交条目，在推送与 PR 之后逐条询问。

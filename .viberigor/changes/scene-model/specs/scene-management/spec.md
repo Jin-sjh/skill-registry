@@ -87,7 +87,7 @@
 - **THEN** 输出将创建的内容，配置文件逐字节不变
 
 ### Requirement: 场景导出不含密钥
-`scene export <名> [--out <文件>]` SHALL 输出可移植文件：技能为 `名@版本` 加安装来源（无来源记录时标为未知），MCP 定义完整写出但 `env` 与 `headers` 的值一律清空、只留键名，模型只写档位，不含任何 Agent 的覆盖与项目信息。MCP 的参数或地址中检测到疑似密钥（如 `--api-key=`、`--token=`、URL 查询串中的 `key`、`token`）时 SHALL 以 `<redacted>` 替换并告警；带 `--allow-secrets` 时才原样导出这些参数。
+`scene export <名> [--out <文件>]` SHALL 输出可移植文件：技能为 `名@版本` 加安装来源（无来源记录时标为未知），MCP 定义完整写出但 `env` 与 `headers` 的值一律清空、只留键名，模型只写档位，不含任何 Agent 的覆盖与项目信息。MCP 的参数或地址中检测到疑似密钥（如 `--api-key=`、`--token=`、`KEY=值`、`Authorization: Bearer`、URL 的 userinfo 与路径令牌、查询串中的 `key`、`token`、`sig`、`auth`）时 SHALL 把其值以 `<redacted>` 替换并告警（启发式，宁可多遮）；带 `--allow-secrets` 时才原样导出这些参数。
 
 #### Scenario: 导出清空环境变量的值
 - **WHEN** 场景引用的 MCP 定义有 `env = { API_KEY = "abc" }`，运行 `skills scene export work`
@@ -95,7 +95,7 @@
 
 #### Scenario: 参数中的密钥
 - **WHEN** MCP 参数含 `--api-key=abc`
-- **THEN** 导出文件中该参数为 `<redacted>`，结果中有告警
+- **THEN** 导出文件中该参数的值为 `<redacted>`（`--api-key=<redacted>`，保留参数名便于补填），结果中有告警
 
 ### Requirement: 场景导入
 `scene import <文件> [--as <名>]` SHALL 默认只预览，带 `--apply` 才写入。文件格式不合法时 SHALL 报错不写；同名场景已存在且未给 `--as` 时 SHALL 拒绝；注册表中缺失的技能 SHALL 逐个列出并给出 `skills install <来源> --skill <名>` 提示，MUST NOT 自动安装；同名同内容的 MCP 定义 SHALL 复用，同名不同内容的 SHALL 以新名字加入定义库且保持投影键不变；被清空或替换的值 SHALL 提示用户补填。

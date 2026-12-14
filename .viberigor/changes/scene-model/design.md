@@ -270,7 +270,7 @@ model = "opus"
 
 ### D12 SDK 与桌面端 IPC
 
-- SDK 实验分组 `scene`：`list`、`show`、`add`、`remove`、`rename`、`setModel`、`addMcp`、`removeMcp`、`capture`、`export`、`import`、`pin`/`unpin`，原有的订阅 `add`/`remove`、`effective`、`why` 保留方法名；`use` 为单 Agent（client 的 Agent）。多 Agent 入口 `createWorkbench({ home, env, platform, projectRoot })`（实验）：`use`、`sync`、`agents()`。
+- SDK 实验分组 `scene`：`list`、`show`、`add`、`remove`、`rename`、`setModel`、`addMcp`、`removeMcp`、`capture`、`export`、`import`，原有的订阅 `add`/`remove`、`effective`、`why` 保留方法名；`use` 为单 Agent（client 的 Agent）。多 Agent 入口 `createWorkbench({ home, env, platform, projectRoot })`（实验）：`use`（含 `scope: 'project'` 与取消固定）、`sync`、`agents()`。项目固定与取消固定经多 Agent 入口，单 Agent 的 `scene.pin/unpin` 暂未提供（阶段 5 规格一致性 W2，已知偏离）。
 - `harness` 分组（实验，过期）保留方法名，改为封装：`list` 把每个场景列为 harness（`scene` 字段为场景自身）；`use(name)` 先经 `harness_aliases` 查找，再执行单 Agent 的场景激活：`prune=false`，投影目标沿用旧规则（有 `.skills.toml` 写项目级，否则用户级），只在场景有 MCP 或模型时投影（旧行为）；`restore(name)` 同样经别名查找；`setScene` 返回 `deprecated`；`add(name)` 新建场景（`scene` 参数忽略并告警）。
 - 桌面端 IPC（用户确认）：名称与结构不变；`setScene`、`addSkill` 等在 `desktop-ui-v2` 之前**保留隐式建场景**（仅 IPC 路径，命令行不再隐式建）。`api-harness-characterization` 中依赖“harness 绑定另一个场景”与“引用不存在的场景”的断言按新模型修改，逐条写明原因（验收 11 同步修改）；`api-characterization` 不改即通过。
 - `client.settings` 不变（不触发迁移）。`stateOverview` 的 `harnesses` 由场景生成，`activeHarness` 为当前场景（该场景有 MCP 或模型时），否则 `null`。
@@ -388,3 +388,11 @@ model = "opus"
 - 验收 11：“`api-characterization` 不修改即通过；`api-harness-characterization` 中与 harness 绑定场景相关的断言按新模型修改并逐条写明原因。”
 - What Changes：未显式指定 Agent 时 `sync` 同样作用于全部检测到的 Agent；`use` 投影 MCP 与模型，场景没有 MCP 时移除受管 server；新增 `skills migrate [--apply] [--rollback] [--skip-agent] [--rename]`；`import --apply` 把导入的技能加入 `general`；`harness.lock` 改为按目标文件分条（schema 2）。
 - 验收 1：补充“检测到但未配置的 Agent 迁移前后生效结果相同；迁移进程在提交前被杀后，下次启动自动复原”。
+
+## 实现备注（阶段 5 同步）
+
+- 测试专用的旧写入开关：环境变量 `SKILLS_LEGACY_WRITES=1`，仅在没有共享工作台时生效，供尚未改写的旧夹具测试使用，不对用户开放；用户的逃生口是 `SKILLS_NO_MIGRATE=1`。`autoMigrate` 选项仍保留在内部入口，去留留作后续清理（W4）。
+- 迁移日志提交后改名为 `workbench.migration.<时间戳>.json` 保留为迁移记录，而非删除。
+- 迁移写入拿锁后会重新采集输入并与计划所用的输入比较，不同则重新计划（`StaleMigrationInput`）；备份先写 `.part` 再改名，崩溃恢复只使用完整备份。
+- Codex 区段编辑器遇到受管 server 内有本工具不生成的键或子表时拒绝改写（`projection-unsafe`）。
+- 导出脱敏为启发式，覆盖 `KEY=值`、分开写的敏感开关、Bearer 头、令牌前缀、URL userinfo 与路径令牌。

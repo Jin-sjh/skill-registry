@@ -190,6 +190,20 @@
 
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
-| 正式规格已同步 | | |
-| PR | | |
-| 合并 | | |
+| 正式规格已同步 | 已同步 | 10 个能力：新增 `mcp-library`、`model-tiers`、`scene-activation`、`scene-management`（共 40 条需求）；合并 `agent-adapters`、`backup-restore`、`health-check`、`sdk-client`、`skill-inventory`、`skill-lifecycle`（新增 6 条、替换 13 条）。同步时把 W7 的措辞写进 `scene-management` 的导出需求；W2、W4 记入 `design.md` 的实现备注 |
+| 变更说明 | 已写 | 见下 |
+| PR | 未做 | 等用户同意推送与开 PR |
+| 合并 | 未做 | 同上 |
+| 发布 | 未做 | 同上 |
+| 范围外问题 | 无新增 | 阶段 5 审查的 nit 7–14 记在“审查”表，未进问题清单 |
+
+### 变更说明
+
+- **新增场景模型**：场景定义放在共享的 `~/.config/skills/workbench.toml`，各 Agent 的 `config.toml`（schema 2）只记当前场景与差异覆盖。新增 `scene` 命令族（list、show、add、remove、rename、model、mcp、capture、export、import），`mcp` 库命令，`config`、`agent` 命令。
+- **自动迁移**：第一次运行会改写配置的命令时，旧的 `[harness.x]` 与各 Agent 场景自动迁移；改写前的 `config.toml`、`harness.lock` 备份为 `*.pre-scene-model.<时间戳>`。只读与预览命令不迁移，只提示（`--json` 时在 `warnings`）。`skills migrate --rollback --apply` 可回退；`SKILLS_NO_MIGRATE=1` 可关闭自动迁移。
+- **`use` 行为变化（BREAKING）**：不再隐式新建场景；默认收窄（只删本工具物化过的条目，`--keep` 保留）；投影 MCP 与模型；不指定 Agent 时作用于全部检测到的 Agent。空订阅不再等于“全部技能”，迁移时展开为显式列表。
+- **项目固定场景**：`use <场景> --scope project` 固定，`--unpin` 取消。
+- **`harness` 命令**：保留为过期别名。
+- **投影**：按目标文件记录，`harness.lock` 升到 schema 2；Codex 用保留用户内容的区段编辑器写 `config.toml`，受管 server 里有用户加的内容时拒绝改写。
+- **导出**：`scene export` 清空 env 与 headers 的值，并遮盖参数与地址里的疑似密钥（启发式，宁可多遮；`--allow-secrets` 原样导出），分享前请自行查看。
+- **升级注意**：旧版本读不了 schema 2 的配置；升级后又换回旧版本时，`doctor` 会报 `migration.legacy-config`。
