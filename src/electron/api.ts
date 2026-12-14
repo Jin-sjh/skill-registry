@@ -42,6 +42,28 @@ function clientOf(agent: string | undefined, root?: string): Client {
   return createClient({ agent, home: c.home, env: c.env, platform: c.platform, projectRoot: root });
 }
 
+// MCP 定义的整体校验：stdio 要有 command，remote 要有 http(s) 地址，env 与 headers 的值必须是字符串。
+// 不合法时抛错，由 dispatch 转成 ok:false。
+function checkMcp(def: unknown): void {
+  const bad = (m: string): never => {
+    throw new Error(`MCP 定义不合法：${m}`);
+  };
+  if (!def || typeof def !== 'object') return bad('缺少定义。');
+  const d = def as Record<string, unknown>;
+  if (typeof d.name !== 'string' || !d.name.trim()) return bad('名称不能为空。');
+  if (d.type === 'stdio') {
+    if (typeof d.command !== 'string' || !d.command.trim()) return bad('stdio 类型需要 command。');
+  } else if (d.type === 'remote') {
+    if (typeof d.url !== 'string' || !/^https?:\/\/\S+$/i.test(d.url)) return bad('remote 类型需要 http(s) 地址。');
+  } else return bad('类型必须是 stdio 或 remote。');
+  if (d.args !== undefined && !(Array.isArray(d.args) && d.args.every((a) => typeof a === 'string'))) return bad('args 必须是字符串数组。');
+  for (const k of ['env', 'headers'] as const) {
+    const v = d[k];
+    if (v === undefined) continue;
+    if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((x) => typeof x === 'string')) return bad(`${k} 的值必须是字符串。`);
+  }
+}
+
 function workbench(root?: string): Workbench {
   const c = client(root).context;
   return createWorkbench({ home: c.home, env: c.env, platform: c.platform, projectRoot: root });
@@ -208,8 +230,17 @@ const handlers: Record<string, Handler> = {
 
   // ---- MCP ----
   'mcp.list': (_p, root) => client(root).mcp.list(),
-  'mcp.add': (p, root) => client(root).mcp.add(p.def),
-  'mcp.edit': (p, root) => client(root).mcp.edit(p.name, p.patch),
+  'mcp.add': (p, root) => (checkMcp(p.def), client(root).mcp.add(p.def)),
+  'mcp.edit': (p, root) => {
+    // 按“合并后的整体”校验：只改 type 而缺 url/command 的编辑会被拒绝
+    const cur = client(root).mcp.list().find((m) => m.name === p.name);
+    if (!cur) return client(root).mcp.edit(p.name, p.patch ?? {});
+    const patch = (p.patch ?? {}) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...cur.def };
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined) merged[k] = v;
+    checkMcp(merged);
+    return client(root).mcp.edit(p.name, patch);
+  },
   'mcp.remove': (p, root) => client(root).mcp.remove(p.name, { force: Boolean(p.force) }),
 
   // ---- Agent 与设置 ----

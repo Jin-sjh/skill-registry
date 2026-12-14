@@ -248,3 +248,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent-text)
 td.acts { white-space: nowrap; text-align: right; }
 td.acts .btn { padding: 3px 9px; font-size: 12px; }
 tr.sel { background: var(--accent-soft); }
+
+/* ---------- desktop-ui-v2：技能库与 MCP ---------- */
+.check { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--text); font-size: 13px; }
+.check input { width: auto; }

@@ -204,5 +204,102 @@ await part('C2 场景页', 9526, (box) => {
   check('取消固定后详情恢复', !(await text(app, '#scene-detail')).includes('已固定为此场景'));
 });
 
+// ---- C3：技能库与 MCP ----
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const writeSrc = (box, version) => {
+  const d = join(box.sandbox, 'srcdir', 'pkg-a');
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'SKILL.md'), `---\nname: pkg-a\nversion: ${version}\ndescription: walkthrough\n---\n\n# pkg-a\n`);
+};
+const skillRows = (app) => app.ev("[...document.querySelectorAll('#skill-table tbody tr')].map(r=>r.dataset.skill+'@'+r.dataset.version)");
+await part('C3 技能库', 9527, (box) => {
+  for (const args of [['init', '--apply'], ['add', 'demo-alpha', '--scene', 'general']]) {
+    const r = runCli(box, args);
+    if (r.code !== 0) throw new Error(`准备失败 ${args.join(' ')}：${r.err}`);
+  }
+  writeSrc(box, '1.0.0');
+}, async (app, box) => {
+  await act(app, nav('library'));
+  await waitFor(app, "!!document.getElementById('skill-table')");
+  check('技能表列出注册表里的版本', (await skillRows(app)).includes('demo-alpha@1.2.0') && (await skillRows(app)).includes('demo-beta@0.1.0'));
+  await act(app, click('[data-action="why"][data-name="demo-alpha"]'));
+  await waitFor(app, "!!document.getElementById('why-box')");
+  check('展开详情显示谁在订阅', (await text(app, '#why-box')).includes('谁在订阅') && (await text(app, '#why-box')).includes('general'));
+  check('孤立版本只读：清单里有 demo-alpha 1.0.0，区块内没有任何按钮', (await text(app, '#orphan-table')).includes('1.0.0') && (await app.ev("document.querySelectorAll('#orphans button').length")) === 0);
+  // 安装
+  const src = join(box.sandbox, 'srcdir');
+  const before = snapshot(box.sandbox);
+  await act(app, setv('#inst-source', src), click('[data-action="install-preview"]'));
+  await dialogOpen(app);
+  check('安装预览列出 pkg-a@1.0.0，确认前注册表不变', (await text(app, '#confirm')).includes('pkg-a@1.0.0') && same(before, snapshot(box.sandbox)));
+  await dlg(app, 'cancel');
+  check('取消安装后没有写文件', same(before, snapshot(box.sandbox)));
+  await act(app, click('[data-action="install-preview"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "!![...document.querySelectorAll('#skill-table tbody tr')].find(r=>r.dataset.skill==='pkg-a')");
+  check('确认后 pkg-a 出现在表里', (await skillRows(app)).includes('pkg-a@1.0.0'));
+  // 检查更新 → 更新
+  writeSrc(box, '1.1.0');
+  await act(app, click('[data-action="check-update"]'));
+  await waitFor(app, "!!document.getElementById('update-box')");
+  check('检查更新报告 pkg-a 有新版本', (await text(app, '#update-box')).includes('有新版本'));
+  await act(app, click('[data-action="update"][data-name="pkg-a"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "!![...document.querySelectorAll('#skill-table tbody tr')].find(r=>r.dataset.version==='1.1.0'&&r.dataset.skill==='pkg-a')");
+  check('确认更新后出现 pkg-a@1.1.0', (await skillRows(app)).includes('pkg-a@1.1.0'));
+  // 卸载：订阅中的先给出订阅信息，取消后不动
+  const before2 = snapshot(box.sandbox);
+  await act(app, click('[data-action="uninstall"][data-target="demo-alpha@1.2.0"]'));
+  await dialogOpen(app);
+  const subText = await text(app, '#confirm');
+  check('订阅中的技能卸载时先显示订阅信息', subText.includes('仍被订阅') && subText.includes('general'), subText.slice(0, 80));
+  await dlg(app, 'ok');
+  await waitFor(app, "document.getElementById('confirm').open && document.getElementById('confirm').innerText.includes('确认卸载')");
+  check('选择“仍然卸载”后再预览一次删除内容，且仍未写文件', (await text(app, '#confirm')).includes('备份到') && same(before2, snapshot(box.sandbox)));
+  await dlg(app, 'cancel');
+  check('取消卸载订阅中的技能后文件不变', same(before2, snapshot(box.sandbox)));
+  await act(app, click('[data-action="uninstall"][data-target="pkg-a@1.0.0"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "![...document.querySelectorAll('#skill-table tbody tr')].some(r=>r.dataset.skill==='pkg-a'&&r.dataset.version==='1.0.0')");
+  check('确认卸载后 pkg-a@1.0.0 消失，pkg-a@1.1.0 仍在', !(await skillRows(app)).includes('pkg-a@1.0.0') && (await skillRows(app)).includes('pkg-a@1.1.0'));
+});
+
+await part('C3 MCP', 9528, (box) => {
+  const r = runCli(box, ['init', '--apply']);
+  if (r.code !== 0) throw new Error('准备失败：' + r.err);
+}, async (app, box) => {
+  await act(app, nav('mcp'));
+  await act(app, click('[data-action="new"]'));
+  await act(app, setv('#f-name', 'srv'), setv('#f-command', 'echo'), `(()=>{document.getElementById('f-env').value='A=1\\nB=2';return ''})()`, click('[data-action="save"]'));
+  await waitFor(app, "!![...document.querySelectorAll('#mcp-table tbody tr')].find(r=>r.dataset.mcp==='srv')");
+  check('新增 stdio MCP，多条环境变量逐条保存', (await app.ev("window.api.call('mcp.list',{}).then(r=>JSON.stringify(r.data.find(m=>m.name==='srv').def.env))")) === '{"A":"1","B":"2"}');
+  await act(app, click('[data-action="edit"][data-name="srv"]'));
+  await act(app, `(()=>{document.getElementById('f-env').value='oops';return ''})()`, click('[data-action="save"]'));
+  check('环境变量缺等号时给出原因，没有保存', (await text(app, '#errorbar')).includes('键=值'));
+  await act(app, setv('#f-type', 'remote'), click('[data-action="save"]'));
+  check('切成 remote 但没有地址时被拒绝', (await text(app, '#errorbar')).includes('http'));
+  await act(app, setv('#f-url', 'https://x.example/mcp'), click('[data-action="save"]'));
+  await waitFor(app, "!document.getElementById('mcp-form')");
+  check('补上地址后切换成功', (await app.ev("window.api.call('mcp.list',{}).then(r=>r.data.find(m=>m.name==='srv').def.type)")) === 'remote');
+  // 被引用时删除
+  await app.ev("window.api.call('scene.addMcp',{name:'general',mcp:'srv'}).then(()=>1)");
+  await act(app, nav('mcp'));
+  await waitFor(app, "!!document.getElementById('mcp-table')");
+  check('表里显示被 general 场景启用', (await text(app, 'tr[data-mcp="srv"]')).includes('general'));
+  const before = snapshot(box.sandbox);
+  await act(app, click('[data-action="remove"][data-name="srv"]'));
+  await dlg(app, 'ok');
+  await dialogOpen(app);
+  check('删除被引用的 MCP：拒绝并列出引用场景', (await text(app, '#confirm')).includes('general'));
+  await dlg(app, 'cancel');
+  check('取消强制删除后定义与文件都不变', same(before, snapshot(box.sandbox)));
+  await act(app, click('[data-action="remove"][data-name="srv"]'));
+  await dlg(app, 'ok');
+  await dlg(app, 'ok');
+  await waitFor(app, "![...document.querySelectorAll('#mcp-table tbody tr')].some(r=>r.dataset.mcp==='srv')");
+  check('二次确认后强制删除，并摘掉场景里的引用', (await app.ev("window.api.call('scene.show',{name:'general'}).then(r=>r.data.shared.mcp.length)")) === 0);
+});
+
 console.log(`共 ${results.length} 步，${results.filter(Boolean).length} 步通过`);
 process.exit(results.every(Boolean) ? 0 : 1);

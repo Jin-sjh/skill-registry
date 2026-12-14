@@ -80,22 +80,22 @@
 
 ## 4. C3 技能库与 MCP
 
-- [ ] 4.1 `library.*` IPC 测试与实现（list、why、install、import、checkUpdate、update、uninstall、orphans）
+- [x] 4.1 `library.*` IPC 测试与实现（list、why、install、import、checkUpdate、update、uninstall、orphans）
   - Files: `src/electron/api.ts`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：预览不写注册表、卸载必须点名版本、被订阅时返回订阅信息、孤立版本无写入方法
   - Verify: `npx vitest run api-desktop-v2 -t library`
   - Depends on: 1.2
-- [ ] 4.2 技能库页渲染：表格、行详情、安装更新卸载的预览与确认、孤立版本只读
+- [x] 4.2 技能库页渲染：表格、行详情、安装更新卸载的预览与确认、孤立版本只读
   - Files: `public/pages/library.js`、`public/ui.css`
   - Steps: 渲染表格与详情 → 动作的预览与确认 → 孤立版本清单（无删除入口）
   - Verify: `static-guards` 断言页面源码无孤立版本删除动作；沙箱走查片段
   - Depends on: 4.1、1.5
-- [ ] 4.3 `mcp.*` IPC 测试与实现，MCP 页渲染
+- [x] 4.3 `mcp.*` IPC 测试与实现，MCP 页渲染
   - Files: `src/electron/api.ts`、`public/pages/mcp.js`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：被引用时拒绝并列出引用场景、`force` 需二次确认、类型切换校验、多个环境变量逐条 → 实现页面表单
   - Verify: `npx vitest run api-desktop-v2 -t mcp`；沙箱走查片段
   - Depends on: 1.2、1.5
-- [ ] 4.4 C3 检查点
+- [x] 4.4 C3 检查点
   - Files: verification.md、走查脚本
   - Steps: 走查技能库与 MCP 部分；构建与全量测试
   - Verify: 走查通过；`npx vitest run` 通过
