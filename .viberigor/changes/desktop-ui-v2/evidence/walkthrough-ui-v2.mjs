@@ -301,5 +301,80 @@ await part('C3 MCP', 9528, (box) => {
   check('二次确认后强制删除，并摘掉场景里的引用', (await app.ev("window.api.call('scene.show',{name:'general'}).then(r=>r.data.shared.mcp.length)")) === 0);
 });
 
+// ---- C4：Agent 与设置、健康与备份 ----
+import { rmSync, symlinkSync } from 'node:fs';
+await part('C4 Agent 与设置', 9529, (box) => {
+  const r = runCli(box, ['init', '--apply']);
+  if (r.code !== 0) throw new Error('准备失败：' + r.err);
+}, async (app, box) => {
+  await act(app, nav('agents'));
+  await waitFor(app, "!!document.getElementById('agent-table')");
+  const rowNames = await app.ev("[...document.querySelectorAll('#agent-table tbody tr')].map(r=>r.dataset.agent)");
+  check('表里列出已知 Agent，包含检测状态与各面支持情况', rowNames.includes('claude-code') && rowNames.includes('codex') && (await text(app, 'tr[data-agent="claude-code"]')).includes('技能：支持写入'));
+  await act(app, setv('#set-agent', 'claude-code'));
+  await waitFor(app, "document.getElementById('set-agent')?.value==='claude-code'");
+  await act(app, setv('#set-mode', 'strict'), click('[data-action="save-settings"]'));
+  await waitFor(app, "(document.getElementById('agents-notice')||{}).innerText?.includes('已保存')");
+  check('模式改为 strict 后生效并显示新值', (await app.ev("document.getElementById('set-mode').value")) === 'strict' && (await app.ev("window.api.call('settings.get',{agent:'claude-code',key:'mode'}).then(r=>r.data.value)")) === 'strict');
+  const before = snapshot(box.sandbox);
+  await act(app, click('[data-action="path"][data-agent="claude-code"][data-facet="skills"]'));
+  await dialogOpen(app);
+  await act(app, setv('#path-input', join(box.sandbox, 'no', 'such', 'dir')));
+  await dlg(app, 'ok');
+  await waitFor(app, "document.getElementById('errorbar').innerText.includes('不存在')");
+  check('不存在的覆盖目录被拒绝并显示原因，文件不变', (await text(app, '#errorbar')).includes('不存在') && same(before, snapshot(box.sandbox)));
+  const good = join(box.sandbox, 'custom-skills');
+  mkdirSync(good, { recursive: true });
+  await act(app, click('[data-action="path"][data-agent="claude-code"][data-facet="skills"]'));
+  await dialogOpen(app);
+  await act(app, setv('#path-input', good));
+  await dlg(app, 'ok');
+  await waitFor(app, "(document.getElementById('agents-notice')||{}).innerText?.includes('覆盖路径')");
+  check('存在的目录被接受', (await text(app, '#agents-notice')).includes('覆盖路径'));
+});
+
+await part('C4 健康与备份', 9530, (box) => {
+  for (const args of [['init', '--apply'], ['config', 'set', 'link', 'copy'], ['add', 'demo-alpha', '--scene', 'general'], ['add', 'demo-beta', '--scene', 'general'], ['sync']]) {
+    const r = runCli(box, args);
+    if (r.code !== 0) throw new Error(`准备失败 ${args.join(' ')}：${r.err}`);
+  }
+  const view = join(box.sandbox, '.claude', 'skills');
+  rmSync(join(view, 'demo-alpha'), { recursive: true, force: true });
+  symlinkSync(join(box.sandbox, 'gone'), join(view, 'demo-alpha'), 'junction');
+  writeFileSync(join(box.sandbox, '.skills-registry', 'demo-beta', '0.1.0', 'SKILL.md'), '---\nname: demo-beta\nversion: 0.1.0\ndescription: changed\n---\n\n# changed\n');
+}, async (app, box) => {
+  await act(app, nav('health'));
+  await waitFor(app, "!!document.getElementById('health-table')");
+  await act(app, setv('#health-agent', 'claude-code'));
+  await waitFor(app, "document.getElementById('health-agent')?.value==='claude-code'");
+  const t0 = await text(app, '#health-table');
+  check('检出悬空链接与过期副本，并标明可修复方式', t0.includes('可重建链接') && t0.includes('可重新复制'));
+  const before = snapshot(box.sandbox);
+  await act(app, click('[data-action="fix"]'));
+  await dialogOpen(app);
+  check('一键修复先列出将做的事，确认前文件不变', (await text(app, '#confirm')).includes('重建链接') && same(before, snapshot(box.sandbox)));
+  await dlg(app, 'cancel');
+  check('取消修复后文件不变', same(before, snapshot(box.sandbox)));
+  await act(app, click('[data-action="fix"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "!!document.getElementById('fix-result')");
+  const fr = await text(app, '#fix-result');
+  check('修复后显示结果、视图备份位置与复查', fr.includes('重建链接') && fr.includes('重新复制') && fr.includes('视图已先备份') && fr.includes('错误 0'));
+  check('复查后没有可修复项，一键修复按钮不可用', (await app.ev("document.getElementById('health-table').innerText.includes('可重建链接')||document.getElementById('health-table').innerText.includes('可重新复制')")) === false && (await app.ev("document.querySelector('[data-action=fix]').disabled")) === true);
+  // 备份与恢复预览
+  const bk = await app.ev("[...document.querySelectorAll('#backup-table tbody tr')].map(r=>r.dataset.backup)");
+  check('备份列表里出现视图备份', bk.length > 0 && (await text(app, '#backup-table')).includes('视图'));
+  const before2 = snapshot(box.sandbox);
+  await act(app, click('[data-action="restore"]'));
+  await dialogOpen(app);
+  check('恢复先预览将被替换的内容，确认前文件不变', (await text(app, '#confirm')).includes('当前内容') && same(before2, snapshot(box.sandbox)));
+  await dlg(app, 'cancel');
+  check('取消恢复后文件不变', same(before2, snapshot(box.sandbox)));
+  await act(app, click('[data-action="restore"]'));
+  await dlg(app, 'ok');
+  await waitFor(app, "(document.getElementById('health-notice')||{}).innerText?.includes('已恢复')");
+  check('确认后恢复并提示', (await text(app, '#health-notice')).includes('已恢复'));
+});
+
 console.log(`共 ${results.length} 步，${results.filter(Boolean).length} 步通过`);
 process.exit(results.every(Boolean) ? 0 : 1);

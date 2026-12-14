@@ -25,6 +25,9 @@
 | 4.2 | 沙箱走查“C3 技能库”；`npx vitest run static-guards` | 13/13 走查；守卫 13 通过 | 真实 Electron：技能表、订阅详情、安装/检查更新/更新/卸载均先预览后确认，取消不写文件；孤立版本清单区内没有任何按钮。**走查暴露一个真实缺陷并已修**：卸载预览（不带 apply）在有订阅者时返回的是 `preview` 而不是 `subscribed`（只有执行时才返回后者），页面按后者判断，导致被订阅的技能直接进入普通确认，看不到订阅信息；改为按预览里的 `subscribers` 判断，并补了断言 |
 | 4.3 | `npx vitest run api-library`；沙箱走查“C3 MCP” | 走查 9/9 | 先写测试：`mcp.add`/`mcp.edit` 按合并后的整体校验（stdio 需 command、remote 需 http(s) 地址、env/headers 值必须是字符串、类型必须合法），被引用时拒绝并列出场景、force 才删除并摘引用。页面：环境变量逐行“键=值”，缺等号给出原因；删除被引用的 MCP 要经过两次确认 |
 | 4.4 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；`walkthrough-ui-v2.mjs` | tsc 与构建通过；89 个文件，1071 passed、0 failed、2 skipped；走查 65/65（连跑 2 次） | 沙箱主目录，未触碰真实 Agent 目录 |
+| 5.1 | `npx vitest run api-health`（agents/settings 3 个）；沙箱走查“C4 Agent 与设置” | 通过；走查 5/5 | 先写测试：模式与同步方式修改生效、非法值与未知项被拒且设置不变、覆盖路径预检（相对路径、不存在的目录被拒，存在的被接受）。**与规格的差异**：规格场景写“显示 SDK 返回的原因”，但 SDK 的 `setAgentPath` 不检查路径是否存在，所以预检放在 IPC 层（`checkAgentPath`），技能目录要已存在、MCP 与模型文件所在目录要已存在；属于界面层校验，不改 SDK。`settings.*` 新增 `agent` 参数，设置按所选 Agent 作用。走查暴露一个页面缺陷并已修：失败后 `refresh()` 会清掉错误条，现在失败时保留页面与错误条 |
+| 5.2 | `npx vitest run api-health`（health/backups 3 个）；沙箱走查“C4 健康与备份” | 通过；走查 11/11 | 先写测试：悬空链接与过期副本被检出且标明修复方式；一键修复先备份，修复后复查为零错误；配置损坏被检出（错误级别），修复不改它、`fixed` 为空；备份恢复默认预览不写文件，确认后恢复，未知备份被拒。`health.*`、`backups.*` 新增 `agent` 参数（视图与投影文件按 Agent 不同）。配置损坏的页面走查未做，只在 IPC 层验证 |
+| 5.3 | `npx tsc --noEmit`；`npm run build`；`npx vitest run`；`walkthrough-ui-v2.mjs` | tsc 与构建通过；90 个文件，1077 passed、0 failed、2 skipped；走查 80/80（连跑 2 次） | 沙箱主目录，未触碰真实 Agent 目录 |
 
 ### C0 旧测试的处理
 
@@ -70,6 +73,7 @@
 | C1 | 工作台页：每 Agent 一行、场景预览与确认、首次引导、迁移提示 | 2.1–2.4 完成；见上 |
 | C2 | 场景页：四种创建、按面编辑、固定、导入导出 | 3.1–3.3 完成；见上 |
 | C3 | 技能库页与 MCP 页 | 4.1–4.4 完成；见上 |
+| C4 | Agent 与设置页、健康与备份页 | 5.1–5.3 完成；见上 |
 
 ## 交付
 

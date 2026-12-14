@@ -104,17 +104,17 @@
 
 ## 5. C4 Agent 与设置、健康与备份
 
-- [ ] 5.1 `agents.*`、`settings.*` IPC 测试与实现，Agent 与设置页渲染
+- [x] 5.1 `agents.*`、`settings.*` IPC 测试与实现，Agent 与设置页渲染
   - Files: `src/electron/api.ts`、`public/pages/agents.js`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：不存在的覆盖路径被拒绝、模式与同步方式修改生效、各面支持状态显示 → 页面
   - Verify: `npx vitest run api-desktop-v2 -t "agents|settings"`；沙箱走查片段
   - Depends on: 1.2、1.5
-- [ ] 5.2 `health.*`、`backups.*` IPC 测试与实现，健康与备份页渲染
+- [x] 5.2 `health.*`、`backups.*` IPC 测试与实现，健康与备份页渲染
   - Files: `src/electron/api.ts`、`public/pages/health.js`、`test/api-desktop-v2.test.ts`
   - Steps: 先写失败的测试：悬空链接与过期副本被检出、一键修复后复查通过、损坏配置不被自动修复、恢复前预览不写文件 → 页面
   - Verify: `npx vitest run api-desktop-v2 -t "health|backups"`；沙箱走查片段
   - Depends on: 1.2、1.5
-- [ ] 5.3 C4 检查点
+- [x] 5.3 C4 检查点
   - Files: verification.md、走查脚本
   - Steps: 走查这两页；构建与全量测试
   - Verify: 走查通过；`npx vitest run` 通过

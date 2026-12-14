@@ -2,6 +2,8 @@
 // 这里不拼装业务流程：取 SDK 对象、调用、把业务失败状态与 SdkError 转成 ok:false。业务能力只来自 ../sdk/index.js；
 // Agent 的取值与桌面端启动状态来自叶子模块 ../agents/resolve.js。
 
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute } from 'node:path';
 import {
   DEFAULT_AGENT,
   builtinOrder,
@@ -62,6 +64,14 @@ function checkMcp(def: unknown): void {
     if (v === undefined) continue;
     if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((x) => typeof x === 'string')) return bad(`${k} 的值必须是字符串。`);
   }
+}
+
+// 覆盖路径的预检：必须是绝对路径；技能目录要已经存在，MCP 与模型文件的所在目录要已经存在（文件本身可以还没有）。
+// 不合法时抛错，由 dispatch 转成 ok:false。SDK 的 setAgentPath 不查路径是否存在，界面在这里拦住。
+function checkAgentPath(facet: unknown, path: unknown): void {
+  if (typeof path !== 'string' || !isAbsolute(path)) throw new Error('路径必须是绝对路径。');
+  const dir = facet === 'skills' ? path : dirname(path);
+  if (!existsSync(dir)) throw new Error(`路径不存在：${dir}`);
 }
 
 function workbench(root?: string): Workbench {
@@ -254,15 +264,19 @@ const handlers: Record<string, Handler> = {
     };
   },
   'agents.list': (_p, root) => client(root).config.agents(),
-  'agents.setPath': (p, root) => client(root).config.setAgentPath(p.agent, p.facet, p.path),
-  'settings.get': (p, root) => client(root).config.get(p.key),
-  'settings.set': (p, root) => client(root).config.set(String(p.key), String(p.value)),
+  'agents.setPath': (p, root) => {
+    checkAgentPath(p.facet, p.path);
+    return client(root).config.setAgentPath(p.agent, p.facet, p.path);
+  },
+  'settings.get': (p, root) => clientOf(p.agent, root).config.get(p.key),
+  'settings.set': (p, root) => clientOf(p.agent, root).config.set(String(p.key), String(p.value)),
 
   // ---- 健康与备份 ----
-  'health.check': (_p, root) => client(root).doctor.check(),
-  'health.fix': (_p, root) => client(root).doctor.fix(),
-  'backups.list': (_p, root) => client(root).backups.list(),
-  'backups.restore': (p, root) => client(root).backups.restore(String(p.ref), { apply: Boolean(p.apply) }),
+  // 健康检查、修复与备份按 Agent 作用（视图、投影文件各 Agent 不同）；不给 agent 时用默认 Agent
+  'health.check': (p, root) => clientOf(p.agent, root).doctor.check(),
+  'health.fix': (p, root) => clientOf(p.agent, root).doctor.fix(),
+  'backups.list': (p, root) => clientOf(p.agent, root).backups.list(),
+  'backups.restore': (p, root) => clientOf(p.agent, root).backups.restore(String(p.ref), { apply: Boolean(p.apply) }),
 };
 
 // 安装与更新要下载，所以统一用异步调度；调用方（main.ts）直接 await。

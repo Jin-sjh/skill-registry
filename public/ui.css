@@ -252,3 +252,8 @@ tr.sel { background: var(--accent-soft); }
 /* ---------- desktop-ui-v2：技能库与 MCP ---------- */
 .check { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--text); font-size: 13px; }
 .check input { width: auto; }
+
+/* ---------- desktop-ui-v2：Agent 与设置、健康与备份 ---------- */
+tr.lvl-error td:first-child { color: var(--err); font-weight: 600; }
+tr.lvl-warn td:first-child { color: var(--warn); font-weight: 600; }
+td .sub { color: var(--muted); font-size: 12px; word-break: break-all; margin-top: 2px; }
