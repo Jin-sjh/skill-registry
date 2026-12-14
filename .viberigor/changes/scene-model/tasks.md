@@ -227,7 +227,7 @@
 
 ## 8. 集成检查
 
-- [ ] 8.1 沙箱走查
+- [x] 8.1 沙箱走查
   - Files: `.viberigor/changes/scene-model/evidence/walkthrough-scene.mjs`、`.viberigor/changes/scene-model/verification.md`
   - Steps: Windows 沙箱（四个用户目录变量覆盖、三个 Agent 配置变量清空），以 `baseline-final` 夹具为起点：未迁移时运行只读命令（零写入）→ 失败的 `use` 不迁移 → `migrate` 预览与 `--apply` → 多 Agent `use`（收窄、MCP 写入 JSON 与 TOML、模型三种形状）→ `--scope project` 固定与取消 → `scene capture` → `export` 与 `import` 往返 → `restore` Codex 投影 → 迁移中途终止后自动复原 → `migrate --rollback --apply`。全程监视真实 `~/.claude`、`~/.codex`、`~/.codebuddy` 未变
   - Verify: `node .viberigor/changes/scene-model/evidence/walkthrough-scene.mjs` 退出码 0，每步证据写入 verification.md；真实目录监视无变化
