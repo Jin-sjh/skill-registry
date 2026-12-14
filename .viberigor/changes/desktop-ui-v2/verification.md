@@ -1,0 +1,66 @@
+# 验证记录：desktop-ui-v2
+
+任务起点提交：`2d4d15a`（阶段 4 开始前的提交）
+
+## 任务验证
+
+每个任务完成时追加一行。只有这里有通过记录的任务才能在 `tasks.md` 里打勾。
+
+| 任务 | 运行的命令或检查 | 结果 | 备注 |
+|---|---|---|---|
+| 1.1 | `npx vitest run api-desktop-v2` | 通过 | **流程偏离**：测试在实现之后才写（先写了 `api.ts`，再补测试）。补救：对 `result()` 的失败转换做变异（关掉 `REFUSED` 判断），“业务失败转成 ok:false”用例失败，已还原 |
+| 1.2 | `npx vitest run api-desktop-v2 static-guards`；`npx tsc --noEmit` | 通过 | `api.ts` 直接导入只剩 `../agents/resolve.js` 与 `../sdk/index.js`（静态守卫通过）。`dispatch` 改为异步（安装与更新要下载），`main.ts` 直接 `await` |
+| 1.3 | `npx tsc --noEmit`；`npx vitest run service-agents-boundary static-guards`；Electron 沙箱走查 | 通过 | 去掉 `restarting` 与 `setAgent` 分支，新增 `pickDirectory`（只返回路径）；preload 暴露 `pickDirectory`。`main.ts` 静态闭包仍不含 `api.js` |
+| 1.4 | `npx vitest run api-desktop-v2 api-agents` | 通过 | 见下“C0 旧测试的处理” |
+| 1.5 | `npx vitest run static-guards`；`node .viberigor/changes/desktop-ui-v2/evidence/walkthrough-ui-v2.mjs` | 静态守卫 13 通过；走查 7/7 | 走查在真实 Electron 里确认：ES 模块在 `file://` 下可加载，CSP 无报错，六个导航与标题一致，范围条存在，旧方法被拒绝，IPC 失败在错误条显示，沙箱无写入，无控制台错误 |
+| 1.6 | `npx tsc --noEmit`；`npm run build`；`npx vitest run` | tsc 与构建通过；86 个文件，1051 passed、0 failed、2 skipped | 文件数与用例数比阶段 5（88 个、1082）少，原因是删除了 3 个旧特征测试文件，见下 |
+
+### C0 旧测试的处理
+
+| 文件 | 处理 | 原因 |
+|---|---|---|
+| `test/api-characterization.test.ts` | 删除 | 它断言的 `setScene`、`addScene`、`addSkill`、`sync`、`listSkills`、`storePrune` 等方法随 IPC 整体重命名而不存在。仍有价值的行为迁到 `api-desktop-v2`：`workbench.sync` 的 dryRun 不改文件、`library.orphans` 只读；其余行为（订阅写入、同步、版本选择）由 SDK 与 CLI 层测试覆盖，并将在 C1–C3 的页面 IPC 测试里按新方法重建 |
+| `test/api-harness-characterization.test.ts` | 删除 | 断言的 `harness*`、`mcp*` 旧方法已不存在。MCP 的新增、列出、重复拒绝、删除迁到 `api-desktop-v2`；harness 绑定场景的断言按新模型改为 `workbench.use`（dryRun 不写文件、场景不存在被拒绝）；harness 的恢复与投影备份由 `backups.*` 在 C4 重建 |
+| `test/api-scene-model.test.ts` | 删除 | 断言“隐式新建场景”和旧结构不变，两者随旧方法一起取消；场景新建改为 `scene.add`，重名被拒绝已在 `api-desktop-v2` 覆盖 |
+| `test/api-agents.test.ts` | 去掉 `setAgent` 一节，保留 `getAgents` 一节 | `setAgent` 已移除（规格 `desktop-agent-selection` 删除对应需求）；`getAgents` 的原字段断言不变，仅 `dispatch` 改为异步，调用处加 `await` |
+
+## 规格一致性
+
+（阶段 5 填写）
+
+## 回归验证
+
+| 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
+|---|---|---|---|---|
+
+## 审查
+
+| 意见 | 来源 | 处理 |
+|---|---|---|
+
+## QA
+
+（阶段 5 填写）
+
+## 验收条件
+
+| 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
+|---|---|---|
+
+## 未覆盖的范围
+
+（阶段 5 填写）
+
+## 检查点
+
+| 检查点 | 内容 | 结果 |
+|---|---|---|
+| C0 | IPC 薄封装、界面骨架、范围条、错误条、`main.ts` 去重启 | 1.1–1.6 完成；见上 |
+
+## 交付
+
+| 步骤 | 状态 | 链接或说明 |
+|---|---|---|
+| 正式规格已同步 | | |
+| PR | | |
+| 合并 | | |

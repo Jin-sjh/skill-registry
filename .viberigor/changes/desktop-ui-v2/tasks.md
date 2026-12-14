@@ -4,31 +4,31 @@
 
 ## 1. C0 IPC 薄封装与界面骨架
 
-- [ ] 1.1 先写失败的测试：新 IPC 方法的清单与返回形状（`{ ok, data|error }`），并断言旧方法名不存在
+- [x] 1.1 先写失败的测试：新 IPC 方法的清单与返回形状（`{ ok, data|error }`），并断言旧方法名不存在
   - Files: `test/api-desktop-v2.test.ts`（新）
   - Steps: 列出新方法名（workbench.state、workbench.use、projects.*、scene.*、library.*、mcp.*、agents.*、settings.*、health.*、backups.*）→ 沙箱用户目录夹具 → 断言未知方法返回错误、旧方法 `harnessUse`、`setAgent` 等不再被接受
   - Verify: `npx vitest run api-desktop-v2` 先失败
-- [ ] 1.2 重写 `api.ts` 为薄封装并实现全部新方法（只经 SDK 入口与 `agents/resolve`）
+- [x] 1.2 重写 `api.ts` 为薄封装并实现全部新方法（只经 SDK 入口与 `agents/resolve`）
   - Files: `src/electron/api.ts`
   - Steps: 删除旧方法与胶水函数 → 按 design D1 分组实现 → `SdkError` 与业务失败转 `{ ok:false, error }` → 缓存 `Client` 与 `Workbench`
   - Verify: `npx vitest run api-desktop-v2 static-guards`；`grep -n "from '\.\./" src/electron/api.ts` 只剩 `../agents/resolve.js`、`../sdk/index.js` 与类型导入
   - Depends on: 1.1
-- [ ] 1.3 `main.ts`：去掉 `setAgent` 的重启分支，新增只返回路径的目录选择 IPC
+- [x] 1.3 `main.ts`：去掉 `setAgent` 的重启分支，新增只返回路径的目录选择 IPC
   - Files: `src/electron/main.ts`、`src/electron/preload.cts`（如需）、`test/service-agents-boundary.test.ts`
   - Steps: 删除 restarting 逻辑 → 加 `dialog.showOpenDialog` 的 IPC → 确认 `main.ts` 静态闭包仍不含 `api.js`
   - Verify: `npx vitest run service-agents-boundary static-guards`
   - Depends on: 1.2
-- [ ] 1.4 把旧的 api 特征测试迁到新方法，逐处写明原因
+- [x] 1.4 把旧的 api 特征测试迁到新方法，逐处写明原因
   - Files: `test/api-characterization.test.ts`、`test/api-harness-characterization.test.ts`、`test/api-agents.test.ts`、`test/api-scene-model.test.ts`
   - Steps: 逐个断言映射到新方法 → 每处修改在 verification.md 写明原因 → `getAgents` 的原字段断言保持
   - Verify: `npx vitest run api-`
   - Depends on: 1.2
-- [ ] 1.5 界面骨架：`core.js`（`call`、错误条、确认对话框、转义）、入口路由、范围条（项目列表的添加与移除）、六页占位
+- [x] 1.5 界面骨架：`core.js`（`call`、错误条、确认对话框、转义）、入口路由、范围条（项目列表的添加与移除）、六页占位
   - Files: `public/ui.html`、`public/ui.js`、`public/core.js`、`public/pages/*.js`、`public/ui.css`
   - Steps: 先写 `static-guards` 对 `public/` 的断言（无内联 `style`、无 `on*=` 属性）→ 实现骨架 → 错误条在 IPC 失败时显示原因
   - Verify: `npx vitest run static-guards`；用损坏的 `config.toml` 构造夹具，页面显示原因（IPC 层测试）
   - Depends on: 1.2
-- [ ] 1.6 C0 检查点：构建与全量测试
+- [x] 1.6 C0 检查点：构建与全量测试
   - Files: 无
   - Steps: `npm run build`；`npx vitest run`
   - Verify: 两者通过；写入 verification.md 的 C0 行
