@@ -217,6 +217,16 @@ describe('命令行：自动迁移打开（C6）', () => {
     expect(after.items.some((i: { id: string }) => i.id === 'migration.pending')).toBe(false);
   });
 
+  it('init 在已有旧配置上先迁移，再报告配置（skill-lifecycle “已有旧配置”场景）', () => {
+    const { home, project } = fixture();
+    const r = cliIn(home, project, 'claude-code')('init');
+    expect(r.code).toBe(0);
+    expect(existsSync(workbenchPath(home))).toBe(true);
+    expect(readAgentConfig(buildContext({ agent: 'claude-code', home, env: sandboxEnv(home) }).paths.configFile).kind).toBe('v2');
+    expect(r.out).toContain('配置已存在'); // 先迁移，再报告配置已存在
+    expect(readdirSync(join(home, '.config', 'skills-claude-code')).some((n) => n.startsWith('config.toml.pre-scene-model'))).toBe(true);
+  });
+
   it('--json 与 --dry-run、scene list：尚未迁移时提示进入 warnings 或标准错误，data 不变', () => {
     const { home, project } = fixture();
     const run = cliIn(home, project, 'claude-code');

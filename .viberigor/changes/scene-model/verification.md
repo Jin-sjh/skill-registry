@@ -107,11 +107,11 @@
 |---|---|---|---|
 | W1 | WARNING | 读命令与预览命令的“尚未迁移”提示只覆盖部分命令，`--json` 下丢失 | **已修**：`dispatch` 统一处理，文字模式写标准错误，`--json` 写顶层 `warnings`；覆盖 `list/why/store`、`harness list`、`agent list`、`config get`、`scene list/show/export`、`use/sync/add/remove --dry-run`；新增用例 |
 | W3 | WARNING | 设置写入（`updateAgentSettings`）未持 `workbench.lock`，与设计 D1 不符 | **已修**：加锁（同进程嵌套持锁不重复加锁） |
-| W2 | WARNING | 设计 D12 的 SDK `scene.pin/unpin` 未实现，固定只能经 `createWorkbench().use` | **待用户决定**：补方法，或把 D12 改为“固定经多 Agent 入口” |
-| W4 | WARNING | 7.8 要求去掉旧分支，但保留了内部开关 `SKILLS_LEGACY_WRITES` 与 `autoMigrate` 选项，未写进设计 | **待用户决定**：在 design 的 Compatibility 记为“测试专用旧写入开关”并删除 `autoMigrate` 死选项，或接受 |
-| W5 | WARNING | 7.6 的“`legacy-output` 改为断言新输出”未做 | 已在 7.6 行记录为偏离；**待用户确认**接受，或补用例 |
-| W6 | WARNING | “已有旧配置时 `init` 先迁移”缺测试 | **待处理**（补一条未迁移夹具上的 `init` 用例） |
-| W7 | WARNING | 导出密钥参数形态（`--api-key=<redacted>`）与规格字面（`<redacted>`）不一致 | **待用户决定**：改规格措辞（建议，行为更便于补填） |
+| W2 | WARNING | 设计 D12 的 SDK `scene.pin/unpin` 未实现，固定只能经 `createWorkbench().use` | **记录为已知偏离（用户决定：只记录）**：固定/取消固定经多 Agent 入口 `createWorkbench().use({scope:'project'})` 可用；SDK 单 Agent 的 `scene.pin/unpin` 留作后续，阶段 6 同步 design 时把 D12 改为“固定经多 Agent 入口” |
+| W4 | WARNING | 7.8 要求去掉旧分支，但保留了内部开关 `SKILLS_LEGACY_WRITES` 与 `autoMigrate` 选项，未写进设计 | **记录为已知偏离（用户决定：只记录）**：`SKILLS_LEGACY_WRITES` 仅测试用，无工作台时生效，不对用户开放；`autoMigrate` 选项仍在代码里。阶段 6 同步 design 时在 Compatibility 补“测试专用旧写入开关”，`autoMigrate` 去留作后续清理 |
+| W5 | WARNING | 7.6 的“`legacy-output` 改为断言新输出”未做 | **记录为已知偏离（用户决定：只记录）**：新输出由 `out-v2`、`out-agents-v2` 基线的 `diff -r` 逐字节守护，该差异已在 7.6 行与“7.6 基线差异”表列出；`legacy-output` 仍断言旧基线 |
+| W6 | WARNING | “已有旧配置时 `init` 先迁移”缺测试 | **已修**：新增 `scenes-migrate-trigger` 用例（旧配置上 `init`：先迁移、备份存在、报告配置已存在） |
+| W7 | WARNING | 导出密钥参数形态（`--api-key=<redacted>`）与规格字面（`<redacted>`）不一致 | **记录为已知偏离（用户决定：只记录）**：保留 `--api-key=<redacted>` 便于补填；阶段 6 同步规格时把措辞改为“参数值替换为 `<redacted>`” |
 | S1–S4 | SUGGESTION | 迁移日志提交后改名而非删除（设计未同步）；D13 的 `sceneSubscriptions` 与 `orphans.ts` 命名与设计不符；`use --scope project` 在逐 Agent 前就写 `.skills.toml`；过程性（部分任务测试晚于实现，已在对应行记录） | 不处理，S1、S2 建议同步回 design |
 
 ## 回归验证
