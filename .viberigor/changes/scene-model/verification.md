@@ -192,9 +192,9 @@
 |---|---|---|
 | 正式规格已同步 | 已同步 | 10 个能力：新增 `mcp-library`、`model-tiers`、`scene-activation`、`scene-management`（共 40 条需求）；合并 `agent-adapters`、`backup-restore`、`health-check`、`sdk-client`、`skill-inventory`、`skill-lifecycle`（新增 6 条、替换 13 条）。同步时把 W7 的措辞写进 `scene-management` 的导出需求；W2、W4 记入 `design.md` 的实现备注 |
 | 变更说明 | 已写 | 见下 |
-| PR | 未做 | 等用户同意推送与开 PR |
-| 合并 | 未做 | 同上 |
-| 发布 | 未做 | 同上 |
+| PR | 已开 | [Jin-sjh/skill-registry#4](https://github.com/Jin-sjh/skill-registry/pull/4)，分支 `feat/scene-model` |
+| 合并 | 已合并 | 合并提交 `58bd15c`（用户自行在 GitHub 上合并，CI 结果未核对） |
+| 发布 | 未做 | 本任务不含发布 |
 | 范围外问题 | 无新增 | 阶段 5 审查的 nit 7–14 记在“审查”表，未进问题清单 |
 
 ### 变更说明
