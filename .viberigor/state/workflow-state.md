@@ -7,7 +7,7 @@
 - 项目类型（新项目／历史项目）与目标 Agent：历史项目（有业务代码）；Claude Code（入口 `CLAUDE.md`）
 - 活跃执行段：段 6（四个变更）。agent-adapter-sdk 已完成并归档（PR Jin-sjh/skill-registry#2，合并提交 `308ccd3`）；registry-foundation 已完成并归档（PR Jin-sjh/skill-registry#3，合并提交 `854136b`）；`scene-model` 在阶段 4（开发），C0 完成，`desktop-ui-v2` 停在提案阶段。段 3 已关闭并归档。
 - 分支：main
-- 当前阶段与步骤：desktop-ui-v2 阶段 2（S7-2），design.md 已写，等用户确认方案。
+- 当前阶段与步骤：desktop-ui-v2 阶段 3（S7-3），增量规格（4 个能力）与 tasks.md 已写，等用户确认。
 - 当前需求及其目录：`.viberigor/changes/scene-model/`（L4）。上一个变更 registry-foundation 归档后的目录：`.viberigor/changes/archive/2026-12-12-registry-foundation/`。
 - 本任务起点提交与最近一次提交：scene-model 任务起点 `8f4a285`（verification.md 开头）；最近一次提交见 `git log`。
 - 阻塞与所需输入：(1) 用户确认 scene-model 的 C0 检查点；(2) 本地 `main` 上 `d7e9551` 之后的记录提交未推送；(3) 范围外问题：I-002、I-009 纳入 scene-model，I-010、I-011 暂缓。
@@ -356,3 +356,4 @@ Skills 来源：`vr-onboard` 版本 0.5.0，安装在 `.claude/skills/`（39 个
 - `2026-12-14` S6-49（scene-model 阶段 7）：写入 knowledge.md；归档前核对 41 个任务全部完成、10 个增量规格已全部在正式规格中；需求目录归档到 `.viberigor/changes/archive/2026-12-14-scene-model/`。knowledge.md 里‘预防’一节的项目级规则建议待用户审核，未写入规则。
 - `2026-12-14` S7-1（desktop-ui-v2 阶段 1，L3）：用户确认三点取舍——三个未交付的配置面（指令文件、知识库、环境变量）界面不显示；场景切换作用于全部检测到的 Agent；项目列表只用已登记的，界面可添加与移除。已据此修订 proposal.md。
 - `2026-12-14` S7-2（desktop-ui-v2 阶段 2，L3）：用户确认阶段 1。写 design.md：IPC 薄封装按页面分组、页面拆 ES 模块、预览走 SDK dryRun、范围条为会话态、保留记住选择文件但去掉 setAgent 重启、迁移提示字段、6 个检查点 C0–C5。引用 desktop-agent-detection 与 desktop-ui-redesign 的 knowledge。
+- `2026-12-14` S7-3（desktop-ui-v2 阶段 3，L3）：用户确认阶段 2。写增量规格 desktop-workbench、desktop-scene-editor、desktop-library-health（新增）与 desktop-agent-selection（删除“在界面中选择并记住 Agent”“概览页的 Agent 区块”两条）；tasks.md 共 6 组 20 个任务，对应检查点 C0–C5。desktop-agent-selection 的 Purpose 仍写“允许用户在界面选择、记住”，阶段 6 同步时直接改主规格。
