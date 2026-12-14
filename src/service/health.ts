@@ -1,7 +1,7 @@
 // 健康检查（registry-foundation design D12、D13，规格 health-check）。
 // checkHealth 只读；某个文件无法解析时该项报错，其余检查继续。fixHealth（doctor --fix）见文件末尾。
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { loadProjectConfig, projectConfigPath } from '../config.js';
 import type { LinkKind } from '../adapters/schema.js';
 import type { SkillsConfig } from '../config.js';
@@ -13,7 +13,9 @@ import { backupView } from '../linking/backup.js';
 import { realFs } from '../linking/fs-ops.js';
 import type { FsOps } from '../linking/fs-ops.js';
 import { autoOrderFor, placeEntry } from '../linking/strategy.js';
-import { readHarnessLock } from '../lock.js';
+import { readProjectionLock } from '../lock.js';
+import { migrationLogPath, pendingPath } from '../scenes/migrate-apply.js';
+import { readWorkbench, workbenchPath } from '../scenes/workbench.js';
 import { readSources } from '../registry/sources.js';
 import type { AgentContext } from '../sdk/context.js';
 import { parseFrontmatter } from '../yaml.js';
@@ -152,33 +154,71 @@ function versionMismatches(registry: string): HealthItem[] {
   return items;
 }
 
-// 检出投影：重新计算目标文件里受管内容的摘要，与 harness.lock 记录的比较（D13）。
+// 检出投影：重新计算目标文件里受管内容的摘要，与投影记录比较（registry-foundation D13）。
+// scene-model（任务 5.6）：按目标文件逐条检查（含 Codex 的 TOML）。先列全部 MCP 目标，再列全部模型目标；
+// 只有一份 MCP、一份模型记录时，输出与改动前相同。已迁移时提示用 skills use 恢复。
 function harnessItems(ctx: AgentContext): HealthItem[] {
   const path = ctx.paths.harnessLockFile;
   let lock;
   try {
-    lock = readHarnessLock(path);
+    lock = readProjectionLock(path);
   } catch (e) {
     return [{ id: 'harness.lock', level: 'error', path, message: `harness.lock 无法解析（${reasonOf(e)}）` }];
   }
   if (!lock) return [{ id: 'harness.lock', level: 'ok', path, message: 'harness.lock：没有检出记录' }];
   const items: HealthItem[] = [{ id: 'harness.lock', level: 'ok', path, message: `harness.lock 可解析（当前检出 ${lock.harness}）` }];
-  const unknown = '无法判断，重新执行 harness use 后可检查';
-  if (lock.mcpFile && lock.managedMcp.length) {
-    const base = { id: 'harness.mcp', path: lock.mcpFile };
-    if (!lock.mcpDigest) items.push({ ...base, level: 'warn', message: `MCP 投影是否被外部改动：${unknown}` });
-    else if (currentMcpDigest(lock.mcpFile, lock.managedMcp) !== lock.mcpDigest) {
-      items.push({ ...base, level: 'warn', message: `MCP 投影被外部改动：${lock.mcpFile}（受管条目 ${lock.managedMcp.join(', ')}）。重新执行 harness use 可恢复` });
+  const again = existsSync(workbenchPath(ctx.home)) ? 'skills use' : 'harness use';
+  const unknown = `无法判断，重新执行 ${again} 后可检查`;
+  const mc = ctx.profile.modelConfig;
+  const mcpTargets = lock.targets.filter((t) => t.mcp && t.managed.length);
+  const modelTargets = lock.targets.filter((t) => t.modelSide && t.model);
+  for (const t of mcpTargets) {
+    const base = { id: 'harness.mcp', path: t.file };
+    if (!t.mcpDigest) items.push({ ...base, level: 'warn', message: `MCP 投影是否被外部改动：${unknown}` });
+    else if (currentMcpDigest(t.file, t.managed) !== t.mcpDigest) {
+      items.push({ ...base, level: 'warn', message: `MCP 投影被外部改动：${t.file}（受管条目 ${t.managed.join(', ')}）。重新执行 ${again} 可恢复` });
     } else items.push({ ...base, level: 'ok', message: 'MCP 投影与检出时一致' });
   }
-  if (lock.modelFile && lock.model) {
-    const base = { id: 'harness.model', path: lock.modelFile };
-    const mc = ctx.profile.modelConfig;
-    const now = mc ? currentModelDigest(lock.modelFile, mc, lock.model) : undefined;
-    if (!lock.modelDigest) items.push({ ...base, level: 'warn', message: `模型投影是否被外部改动：${unknown}` });
-    else if (now !== lock.modelDigest) {
-      items.push({ ...base, level: 'warn', message: `模型投影被外部改动：${lock.modelFile}。重新执行 harness use 可恢复` });
+  for (const t of modelTargets) {
+    const base = { id: 'harness.model', path: t.file };
+    const now = mc ? currentModelDigest(t.file, mc, t.model!) : undefined;
+    if (!t.modelDigest) items.push({ ...base, level: 'warn', message: `模型投影是否被外部改动：${unknown}` });
+    else if (now !== t.modelDigest) {
+      items.push({ ...base, level: 'warn', message: `模型投影被外部改动：${t.file}。重新执行 ${again} 可恢复` });
     } else items.push({ ...base, level: 'ok', message: '模型投影与检出时一致' });
+  }
+  return items;
+}
+
+// 迁移状态（scene-model 任务 5.6）：共享场景文件能否解析、未完成迁移的残留、被 --skip-agent 排除的 Agent。只读，不触发迁移。
+// “存在未迁移的旧配置”的警告在自动迁移打开时（任务 7.8）加入：此前未迁移是正常状态，且旧基线的 doctor 输出须保持不变。
+function migrationItems(ctx: AgentContext): HealthItem[] {
+  const wbPath = workbenchPath(ctx.home);
+  const items: HealthItem[] = [];
+  const dir = dirname(wbPath);
+  const residue = [migrationLogPath(ctx.home), pendingPath(ctx.home)].filter((p) => existsSync(p));
+  if (residue.length) {
+    items.push({
+      id: 'migration.residue',
+      level: 'error',
+      path: dir,
+      message: `上次迁移没有完成，留下了 ${residue.map((p) => basename(p)).join('、')}；运行下一条 skills 命令时会自动复原`,
+    });
+  }
+  if (!existsSync(wbPath)) return items;
+  try {
+    const wb = readWorkbench(wbPath);
+    items.push({ id: 'workbench', level: 'ok', path: wbPath, message: '共享场景文件可解析' });
+    if (wb?.skippedAgents.length) {
+      items.push({
+        id: 'migration.skipped',
+        level: 'warn',
+        path: wbPath,
+        message: `这些 Agent 在迁移时被排除，不在场景模型里：${wb.skippedAgents.join(', ')}（要纳入，运行 skills migrate --apply）`,
+      });
+    }
+  } catch (e) {
+    items.push({ id: 'workbench', level: 'error', path: wbPath, message: `共享场景文件无法解析（${reasonOf(e)}）` });
   }
   return items;
 }
@@ -208,6 +248,7 @@ export function checkHealth(ctx: AgentContext): HealthReport {
   }
 
   // 2) 不依赖配置的检查
+  items.push(...migrationItems(ctx));
   items.push(...harnessItems(ctx));
   const agentDir = dirname(ctx.paths.viewDir);
   items.push(

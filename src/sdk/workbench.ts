@@ -2,7 +2,7 @@
 import type { AgentContext } from './context.js';
 import { projection, withActions } from './client.js';
 import type { ProjectionResult, SyncRunResult } from './client.js';
-import type { ProjectResult } from '../harness.js';
+import type { FileResult } from '../projection/target.js';
 import type { SyncResult } from '../service/sync.js';
 import { editSceneModel, sceneModelExists, syncSceneModel, useSceneModel } from '../service/subscriptions.js';
 import type { SceneEditOptions, SceneEditResult, SceneSyncResult, SceneUseOptions, SceneUseResult } from '../service/subscriptions.js';
@@ -14,7 +14,7 @@ export type { SceneEditOptions, SceneEditResult, SceneSyncResult, SceneUseAgent,
 
 // 服务层的同步结果（logs）换成 SDK 的动作列表（actions），与 client.sync.run 的形状一致
 type WithActions<T> = T extends { sync: SyncResult }
-  ? Omit<T, 'sync' | 'mcp' | 'model'> & { sync: SyncRunResult } & (T extends { mcp?: ProjectResult } ? { mcp?: ProjectionResult; model?: ProjectionResult } : unknown)
+  ? Omit<T, 'sync' | 'projection'> & { sync: SyncRunResult } & (T extends { projection: FileResult[] } ? { projection: ProjectionResult[] } : unknown)
   : T;
 type MapGroups<R> = R extends { agents: Array<infer G> } ? Omit<R, 'agents'> & { agents: Array<WithActions<G>> } : R;
 export type WorkbenchUseResult = MapGroups<SceneUseResult>;
@@ -28,8 +28,7 @@ function withGroupActions<R extends { status: string }>(r: R): MapGroups<R> {
       ? {
           ...g,
           sync: withActions(g.sync as SyncResult),
-          ...(g.mcp ? { mcp: projection(g.mcp as ProjectResult) } : {}),
-          ...(g.model ? { model: projection(g.model as ProjectResult) } : {}),
+          ...(g.projection ? { projection: (g.projection as FileResult[]).map((f) => projection(f)) } : {}),
         }
       : g,
   );

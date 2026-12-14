@@ -1,0 +1,5 @@
+model = "gpt-5"
+profile = "fast"
+
+[profiles.fast]
+model = "gpt-5-mini"

@@ -134,31 +134,31 @@
 
 ## 5. C4 投影：按目标文件、MCP 定义库、Codex TOML、模型档位
 
-- [ ] 5.1 按目标文件的一次读改写
+- [x] 5.1 按目标文件的一次读改写
   - Files: `src/projection/target.ts`、`src/projection/json.ts`、`src/harness.ts`、`test/projection-target.test.ts`
   - Steps: 先写测试：同一文件的 MCP 与模型只读写一次、只备份一次；全局与项目来回切换不误删；场景 MCP 为空时移除该文件的受管 server；场景无模型时不改模型；同名非受管条目跳过并告警，`--adopt` 接管 → 实现
   - Verify: `npm test -- projection-target harness harness-lock-v2`
   - Depends on: 2.7, 4.4
-- [ ] 5.2 MCP 定义库移入共享存储
+- [x] 5.2 MCP 定义库移入共享存储
   - Files: `src/service/mcp.ts`、`src/cli/entry.ts`、`src/cli/render/`、`test/mcp-library.test.ts`
   - Steps: 先写测试：跨 Agent 可见；`server_name`；`mcp edit` 只改给出字段；可重复 `--env`、单个 `--env` 不切分并提示；`mcp remove` 被引用时拒绝并列出、`--force` 删除并移除引用 → 实现
   - Verify: `npm test -- mcp-library`
   - Depends on: 3.4
-- [ ] 5.3 Codex TOML 区段编辑器
+- [x] 5.3 Codex TOML 区段编辑器
   - Files: `src/projection/codex-toml.ts`、`test/fixtures/codex-toml/`、`test/projection-codex-toml.test.ts`
   - Steps: 先写夹具与测试（design D8 列出的全部写法）：多行字符串内以 `[` 开头的行、跨行数组、数组表、带引号与空格的表头、行尾注释、受管表前后的用户注释、CRLF、BOM、内联表与点号键定义的同名条目（拒绝）、空文件与不存在的文件、顶层 `model` 的插入与替换；文本级逐字节校验与语义校验各有一个失败用例 → 实现词法扫描、区段定位、追加、校验
   - Verify: `npm test -- projection-codex-toml`；任何夹具出现无法安全处理又不能拒绝的常见写法时按停止条件停下
-- [ ] 5.4 Codex 接入投影与适配描述
+- [x] 5.4 Codex 接入投影与适配描述
   - Files: `src/adapters/builtin/codex.ts`、`src/adapters/schema.ts`、`src/adapters/load.ts`、`src/projection/target.ts`、`test/adapter-evidence.test.ts`、`test/projection-codex.test.ts`
   - Steps: 先写测试：codex 的 `use` 写入 `[mcp_servers.<名>]` 与顶层 `model`，一次备份，`restore` 回到投影前；项目级 `.codex/config.toml` 的受信任提示；`profile` 告警；`mcpConfigPaths` 对 TOML 同样给出；证据等级与来源完整 → 改适配描述（`writer: 'toml'`、`model.shape: 'codex-toml'`）并接入
   - Verify: `npm test -- projection-codex adapter-evidence profiles-snapshot`
   - Depends on: 5.1, 5.3
-- [ ] 5.5 模型档位与预设
+- [x] 5.5 模型档位与预设
   - Files: `src/scenes/tiers.ts`、`src/projection/target.ts`、`test/model-tiers.test.ts`
   - Steps: 先写测试：内置预设取值；用户预设覆盖内置；各 Agent 缺省预设；覆盖模型名优先；档位未映射时跳过并标出；三种写入形状（claude-settings、codebuddy-models、codex-toml） → 实现
   - Verify: `npm test -- model-tiers`
   - Depends on: 5.1, 5.4
-- [ ] 5.6 备份扫描、保留与健康检查按目标
+- [x] 5.6 备份扫描、保留与健康检查按目标
   - Files: `src/backups/scan.ts`、`src/backups/retention.ts`、`src/service/health.ts`、`src/harness.ts`（`modelDigestOf` 增加 `codex-toml`）、`test/backups-scan.test.ts`、`test/backups-retention.test.ts`、`test/health-check.test.ts`
   - Steps: 先写测试：Codex 投影文件的备份只列一次；迁移备份不列出、不被清理；锁中任一目标的备份不被清理；摘要按目标逐条检查、Codex 手改被检出；迁移状态检查（未迁移、残留、被排除） → 实现
   - Verify: `npm test -- backups-scan backups-retention health-check harness-digest`；`walkthrough.mjs` 退出码 0
@@ -216,8 +216,8 @@
   - Depends on: 7.1, 7.2, 7.3, 7.4, 7.5
 - [ ] 7.8 打开自动迁移
   - Files: `src/service/migration.ts`、`src/cli/entry.ts`、`test/scenes-migrate-trigger.test.ts`、`test/legacy-output.test.ts`
-  - Steps: 先写测试：没有共享场景文件时，改场景模型的命令按触发表先在内存校验再迁移；读命令输出“尚未迁移”提示；旧命令不再走旧路径 → 去掉 C3 起的“只在已迁移时生效”的分支
-  - Verify: `npm test -- scenes-migrate-trigger legacy-output`
+  - Steps: 先写测试：没有共享场景文件时，改场景模型的命令按触发表先在内存校验再迁移；读命令输出“尚未迁移”提示；`doctor` 对未迁移的旧配置报警告（health-check“迁移状态检查”，C4 推迟到这里：此前未迁移是正常状态且旧基线的 doctor 输出须不变）；旧命令不再走旧路径 → 去掉 C3 起的“只在已迁移时生效”的分支
+  - Verify: `npm test -- scenes-migrate-trigger legacy-output health-check`
   - Depends on: 7.3, 7.4, 5.2
 - [ ] 7.7 文档
   - Files: `README.md`（第 6 至 15 节改写，含迁移、回退、降级步骤与“桌面端与命令行需同时升级”）、`.viberigor/artifacts/project/architecture/architecture.md`、`domain-model.md`（工作台、配置面、范围、覆盖、投影键；harness 改为“已并入场景”）、`decisions/ADR-0011-shared-scene-store-and-migration.md`、`decisions/ADR-0012-projection-record-per-target.md`、ADR-0003 标为被取代

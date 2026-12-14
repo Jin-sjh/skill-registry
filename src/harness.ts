@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { parse as parseToml } from 'smol-toml';
 import { dirname } from 'node:path';
 import { readProjectionLock, writeProjectionLock } from './lock.js';
 import type { ProjectionLock, ProjectionTarget } from './lock.js';
@@ -125,21 +126,32 @@ export function modelDigestOf(content: Record<string, any>, mc: ModelConfig, mod
     const entry = models.find((m: any) => m && m.id === model) ?? null;
     return sha256(canonical({ availableModels: content.availableModels ?? null, entry }));
   }
-  if (mc.shape === 'claude-settings') return sha256(canonical({ value: content[mc.field ?? 'model'] ?? null }));
+  if (mc.shape === 'claude-settings' || mc.shape === 'codex-toml') return sha256(canonical({ value: content[mc.field ?? 'model'] ?? null }));
   return undefined;
+}
+
+// 读目标文件：.toml 按 TOML 解析（Codex），其余按 JSON。不存在或无法解析时返回 undefined。
+function readDoc(file: string): Record<string, any> | undefined {
+  if (!file.toLowerCase().endsWith('.toml')) return readJson(file);
+  if (!existsSync(file)) return undefined;
+  try {
+    return parseToml(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Record<string, any>;
+  } catch {
+    return undefined;
+  }
 }
 
 // 从目标文件重算。文件不存在或无法解析时返回 undefined。
 export function currentMcpDigest(file: string, managed: readonly string[]): string | undefined {
-  const json = readJson(file);
-  if (!json) return undefined;
-  const servers = json.mcpServers;
+  const doc = readDoc(file);
+  if (!doc) return undefined;
+  const servers = file.toLowerCase().endsWith('.toml') ? doc.mcp_servers : doc.mcpServers;
   return mcpDigestOf(servers && typeof servers === 'object' && !Array.isArray(servers) ? servers : {}, managed);
 }
 
 export function currentModelDigest(file: string, mc: ModelConfig, model: string): string | undefined {
-  const json = readJson(file);
-  return json ? modelDigestOf(json, mc, model) : undefined;
+  const doc = readDoc(file);
+  return doc ? modelDigestOf(doc, mc, model) : undefined;
 }
 
 // 投影记录按目标文件更新（scene-model 任务 2.7）。只改本次投影的那个文件的记录，其他文件的记录原样保留。
@@ -176,6 +188,11 @@ export function projectMcp(opts: ProjectMcpOptions): ProjectResult {
 
   if (!profile.mcpConfigPaths) {
     result.warnings.push(`agent ${profile.name} 未配置 MCP 投影路径，跳过 MCP 投影`);
+    return result;
+  }
+  // 旧的 harness 投影只会写 JSON；TOML 目标（Codex）只由场景模型的投影写入（scene-model 任务 5.4）
+  if (target.toLowerCase().endsWith('.toml')) {
+    result.warnings.push(`agent ${profile.name} 的 MCP 配置是 TOML，旧的 harness 投影不写入；迁移到场景模型后用 skills use 投影`);
     return result;
   }
 
@@ -264,6 +281,10 @@ export function projectModel(opts: ProjectModelOptions): ProjectResult {
 
   if (!mc) {
     result.warnings.push(`agent ${profile.name} 未配置模型投影方式，跳过模型投影`);
+    return result;
+  }
+  if (mc.shape === 'codex-toml') {
+    result.warnings.push(`agent ${profile.name} 的模型配置是 TOML，旧的 harness 投影不写入；迁移到场景模型后用 skills use 投影`);
     return result;
   }
   if (mc.kind === 'ui-only') {

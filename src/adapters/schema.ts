@@ -15,6 +15,7 @@ export interface McpConfigPaths {
 export type ModelConfigShape =
   | 'codebuddy-models' // models.json：models 数组 + availableModels 收窄
   | 'claude-settings' // settings.json：顶层 model 字段（单值覆盖）
+  | 'codex-toml' // Codex config.toml：顶层 model（scene-model 任务 5.4，经 TOML 区段编辑器写入）
   | 'none';
 
 export interface ModelConfig {
@@ -87,8 +88,8 @@ export interface AgentAdapter {
     rootKey?: string;
     userCandidates?: string[];
     projectCandidates?: string[];
-    // json = 现有 harness 投影器可写；none = 只声明（本变更不写入）
-    writer: 'json' | 'none';
+    // json = JSON 写入；toml = Codex 的 TOML 区段编辑器（scene-model 任务 5.4）；none = 只声明、不写入
+    writer: 'json' | 'toml' | 'none';
   };
   model?: {
     kind: 'file' | 'ui-only' | 'none';

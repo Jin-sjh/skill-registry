@@ -9,12 +9,25 @@ export function renderMcpList(defs: McpList): void {
     log('（MCP 定义库为空。用 skills mcp add <name> 注册。）');
     return;
   }
-  for (const d of defs) log(`${d.name}  [${d.type}]  ${d.detail}`);
+  for (const d of defs) log(`${d.name}  [${d.type}]  ${d.detail}${d.serverName ? `  （投影名 ${d.serverName}）` : ''}`);
 }
 
-export function renderMcpRemove(name: string, status: 'ok' | 'missing'): void {
-  if (status === 'missing') {
+type McpRemove = ReturnType<Client['mcp']['remove']>;
+type McpRef = { scene: string; agent?: string };
+const refText = (r: McpRef) => (r.agent ? `${r.agent} 对场景 ${r.scene} 的覆盖` : `场景 ${r.scene}`);
+
+export function renderMcpRemove(name: string, r: McpRemove): void {
+  if (r.status === 'missing') {
     err(`MCP 定义 ${name} 不存在。`);
+    return;
+  }
+  if (r.status === 'referenced') {
+    err(`MCP 定义 ${name} 仍被引用，不删除：${r.references.map(refText).join('；')}`);
+    err('要连同这些引用一起删除，加 --force');
+    return;
+  }
+  if (r.removedReferences) {
+    log(`已删除 MCP 定义 ${name}，并从这些引用中移除：${r.removedReferences.map(refText).join('；')}`);
     return;
   }
   log(`已删除 MCP 定义 ${name}（引用它的 harness 需同步调整）`);

@@ -35,6 +35,7 @@ export type { BootstrapResult, ImportResult } from '../service/registry.js';
 export type { Orphan } from '../service/orphans.js';
 export type { MigrateOptions, MigrateResult, RollbackResult } from '../service/migrate.js';
 export { createWorkbench } from './workbench.js';
+export type { EditDefinitionResult, EditPatch, McpReference } from '../service/mcp.js';
 export type { ProjectEditResult, ProjectEntry, ProjectListResult } from '../service/projects.js';
 export type { AgentGroup, GroupResult, SceneSyncResult, SceneUseAgent, SceneUseOptions, SceneUseResult, Targets, Workbench, WorkbenchEditResult, WorkbenchOptions, WorkbenchSyncResult, WorkbenchUseResult } from './workbench.js';
 export type { SceneListEntry, SceneListResult, SceneShowResult, SceneWriteResult } from '../service/scenes.js';

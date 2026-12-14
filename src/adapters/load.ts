@@ -120,7 +120,7 @@ export function templateAdapter(name: string): AgentAdapter {
 export function toLegacyProfile(a: AgentAdapter, home: string): AgentProfile {
   const p = (s: string): string => expandHome(s, home);
   const mcpConfigPaths =
-    a.mcp && a.mcp.writer === 'json' ? { project: p(a.mcp.project), user: p(a.mcp.user) } : undefined;
+    a.mcp && (a.mcp.writer === 'json' || a.mcp.writer === 'toml') ? { project: p(a.mcp.project), user: p(a.mcp.user) } : undefined;
   let modelConfig: ModelConfig | undefined;
   if (a.model && (a.model.kind === 'file' || a.model.kind === 'ui-only')) {
     modelConfig = {

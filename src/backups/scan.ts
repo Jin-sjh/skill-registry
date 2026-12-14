@@ -101,8 +101,9 @@ export function backupTargets(ctx: AgentContext): Array<{ kind: 'view' | 'mcp' |
   const targets: Array<{ kind: 'view' | 'mcp' | 'model'; target: string; path: string }> = [];
   const seen = new Set<string>();
   const add = (kind: 'view' | 'mcp' | 'model', target: string, path: string | undefined): void => {
-    if (!path || seen.has(`${kind}|${path}`)) return;
-    seen.add(`${kind}|${path}`);
+    // 同一路径只列一次（Codex 的 config.toml 同时承载 MCP 与模型，记为先出现的面）
+    if (!path || seen.has(path)) return;
+    seen.add(path);
     targets.push({ kind, target, path });
   };
   const names = [ctx.adapter.name, ...allAdapters(ctx.home).map((a) => a.name).filter((n) => n !== ctx.adapter.name)];

@@ -1,0 +1,13 @@
+model_providers = [
+  "a",
+  [1, 2],
+]
+
+[[profiles_list]]
+name = "x"
+
+[ mcp_servers . "my server" ] # 带空格与引号的表头
+command = "q"
+
+[mcp_servers.search]
+command = "npx" # 行尾注释

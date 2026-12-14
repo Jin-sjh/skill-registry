@@ -1,4 +1,7 @@
 // registry-foundation C6 任务 7.1：备份扫描与 ID（规格 backup-restore“列出全部备份”）。
+import { cli as sceneCli } from './_cli.js';
+import { buildFixture, sandboxEnv } from './fixtures/scene-legacy/build.js';
+import { updateWorkbench as sceneUpdateWorkbench, workbenchPath as sceneWorkbenchPath } from '../src/scenes/store.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -117,5 +120,33 @@ describe('技能备份的 dir 不能跳出注册表', () => {
     mkdirSync(join(root, 'content'), { recursive: true });
     writeFileSync(join(root, 'backup.toml'), `name = "demo"\nversion = "1.0.0"\ndir = ${JSON.stringify(dir)}\n`);
     expect(scanBackups(ctx()).filter((b) => b.kind === 'uninstall')).toEqual([]);
+  });
+});
+
+// scene-model 任务 5.6：按目标文件扫描；同一文件只列一次；迁移备份不列出
+describe('scene-model：投影文件按路径去重', () => {
+  it('codex 的 config.toml 同时承载 MCP 与模型，备份只列一次；迁移备份不列出', () => {
+    const home = mkdtempSync(join(tmpdir(), 'bs-sm-'));
+    try {
+      buildFixture('multi-diff', home);
+      const run = (...args: string[]) => sceneCli(args, { home, cwd: home, env: sandboxEnv(home, 'codex') });
+      expect(run('migrate', '--apply').code).toBe(0);
+      sceneUpdateWorkbench(sceneWorkbenchPath(home), (w) => {
+        w.mcp.search = { name: 'search', type: 'stdio', command: 'npx' };
+        w.scenes.work.mcp = ['search'];
+        w.scenes.work.model = { name: 'o3' };
+      });
+      mkdirSync(join(home, '.codex'), { recursive: true });
+      writeFileSync(join(home, '.codex', 'config.toml'), 'approval_policy = "x"\n');
+      writeFileSync(join(home, '.codex', 'config.toml.pre-scene-model.2026-12-14T01-02-03-004Z'), 'old');
+      run('use', 'work');
+      const list = JSON.parse(run('restore', '--json').out).data.backups as Array<{ path: string; kind: string }>;
+      const toml = list.filter((b) => b.path.includes(join('.codex', 'config.toml')));
+      expect(toml).toHaveLength(1);
+      expect(toml[0].path).toContain('config.toml.bak.');
+      expect(list.some((b) => b.path.includes('pre-scene-model'))).toBe(false);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

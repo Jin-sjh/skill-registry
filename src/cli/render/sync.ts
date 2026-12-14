@@ -94,11 +94,10 @@ export function renderSceneUse(scene: string | undefined, r: WorkbenchUseResult,
   const pre = r.dryRun ? '[dry-run] 将' : '已';
   if (r.scope === 'project') log(r.unpin ? `${pre}取消项目的场景固定：${r.project}` : `${pre}把项目固定到场景 ${scene}：${r.project}`);
   eachGroup(r.agents as AnyGroup[], explicit, (g) => {
-    const u = g as unknown as Omit<SceneUseAgent, 'sync' | 'mcp' | 'model'> & { sync: SyncRunResult; mcp?: ProjectionResult; model?: ProjectionResult };
+    const u = g as unknown as Omit<SceneUseAgent, 'sync' | 'projection'> & { sync: SyncRunResult; projection: ProjectionResult[] };
     if (r.scope === 'global') log(r.dryRun ? `[dry-run] 将切换到场景 ${scene}` : `已切换到场景 ${scene}`);
     renderSync(u.sync);
-    if (u.mcp) outputProjection(u.mcp);
-    if (u.model) outputProjection(u.model);
+    u.projection.forEach(outputProjection);
     u.warnings.forEach((w) => log('⚠️', w));
   });
   skippedLine(r.skipped);

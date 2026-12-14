@@ -40,8 +40,9 @@ import type {
   UpdateOptions,
   UpdateResult,
 } from '../service/lifecycle.js';
-import { addDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
-import type { AddDefinitionResult, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
+import { addDefinition, editDefinition, listDefinitions, removeDefinition } from '../service/mcp.js';
+import type { AddDefinitionResult, EditDefinitionResult, EditPatch, McpListEntry, RemoveDefinitionResult } from '../service/mcp.js';
+import type { McpLibraryDef } from '../scenes/workbench.js';
 import {
   effectiveSkills,
   bootstrap,
@@ -294,8 +295,11 @@ export interface Client {
   /** @experimental */
   mcp: {
     list(): McpListEntry[];
-    add(def: MCPDefinition): AddDefinitionResult;
-    remove(name: string): RemoveDefinitionResult;
+    /** server_name 只在共享定义库（已迁移）中保存。 */
+    add(def: MCPDefinition | McpLibraryDef): AddDefinitionResult;
+    remove(name: string, opts?: { force?: boolean }): RemoveDefinitionResult;
+    /** scene-model：只改给出的字段；需要共享定义库（已迁移）。 */
+    edit(name: string, patch: EditPatch): EditDefinitionResult;
   };
 
   /** @experimental 统一的备份列出与恢复：视图、MCP 与模型投影、技能卸载与更新。 */
@@ -445,7 +449,8 @@ export function clientFor(ctx: AgentContext): Client {
     mcp: {
       list: () => listDefinitions(ctx),
       add: (def) => addDefinition(ctx, def),
-      remove: (name) => removeDefinition(ctx, name),
+      remove: (name, o = {}) => removeDefinition(ctx, name, o),
+      edit: (name, patch) => editDefinition(ctx, name, patch),
     },
     backups: {
       list: () => listBackups(ctx),

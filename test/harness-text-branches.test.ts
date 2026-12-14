@@ -28,7 +28,7 @@ const snap = <T>(v: T): T => normalizeDeep(v, norm);
 
 describe('projectMcp 输出文字', () => {
   it('不支持 MCP 的 agent、缺失定义、缺 mcpServers 字段', () => {
-    const noMcp = projectMcp({ name: 'h', definitions: DEFS, enabled: [], profile: resolveProfile('codex'), target: join(root, 'x.json'), dryRun: false, ...base() });
+    const noMcp = projectMcp({ name: 'h', definitions: DEFS, enabled: [], profile: resolveProfile('gemini'), target: join(root, 'x.json'), dryRun: false, ...base() });
     const target = join(root, 'weird.json');
     writeFileSync(target, JSON.stringify({ other: 1 }));
     const weird = projectMcp({ name: 'h', definitions: DEFS, enabled: ['search', 'ghost'], profile: resolveProfile('codebuddy'), target, dryRun: true, ...base() });
@@ -63,7 +63,7 @@ describe('projectModel 输出文字', () => {
   });
 
   it('各分支：未配置、ui-only、缺目标、none 形状', () => {
-    const none = projectModel({ name: 'h', model: 'm1', profile: resolveProfile('codex'), dryRun: false, ...base() });
+    const none = projectModel({ name: 'h', model: 'm1', profile: resolveProfile('gemini'), dryRun: false, ...base() });
     const ui = projectModel({ name: 'h', model: 'm1', profile: resolveProfile('copilot'), dryRun: false, ...base() });
     const noTarget = projectModel({ name: 'h', model: 'm1', profile: mk('claude-settings'), dryRun: false, ...base() });
     const shapeNone = projectModel({ name: 'h', model: 'm1', profile: mk('none'), target: join(root, 's.json'), dryRun: false, ...base() });

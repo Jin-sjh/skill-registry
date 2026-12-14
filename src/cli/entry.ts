@@ -90,9 +90,9 @@ interface Session {
 }
 
 // --scene 缺值时，改造前直接用 undefined 作场景名（对象键为 'undefined'）；这里原样保留该行为。
-const USE_NEW_FLAGS = ['--keep', '--dry-run', '--scope', '--unpin'];
+const USE_NEW_FLAGS = ['--keep', '--dry-run', '--scope', '--unpin', '--adopt'];
 const USE_USAGE = [
-  '用法: skills use <scene> [--scope global|project] [--keep] [--dry-run]',
+  '用法: skills use <scene> [--scope global|project] [--keep] [--adopt] [--dry-run]',
   '       skills use --scope project --unpin',
 ];
 
@@ -214,20 +214,65 @@ function mcpAdd(s: Session, name: string | undefined, args: string[]): Outcome {
     const argsStr = flagVal(args, '--args');
     if (argsStr) def.args = argsStr.split(',').map((x) => x.trim()).filter(Boolean);
   }
-  const envStr = flagVal(args, '--env');
-  if (envStr) {
-    def.env = {};
-    for (const pair of envStr.split(',')) {
-      const eq = pair.indexOf('=');
-      if (eq <= 0) continue;
-      def.env[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
-    }
-  }
+  const env = parseEnvFlags(args);
+  if (env.env) def.env = env.env;
   const desc = flagVal(args, '--description');
   if (desc) def.description = desc;
-  const result = c.mcp.add(def);
+  const serverName = flagVal(args, '--server-name');
+  const result = c.mcp.add(serverName ? { ...def, server_name: serverName } : def);
   if (result.status === 'duplicate') return duplicate();
-  return { data: result, render: () => log(`已注册 MCP 定义 ${name}（type=${type}）`) };
+  return {
+    data: result,
+    render: () => {
+      log(`已注册 MCP 定义 ${name}（type=${type}）`);
+      if (env.hint) err(env.hint);
+    },
+  };
+}
+
+// --env 可重复，每个按第一个 = 切分，值可含逗号（scene-model 任务 5.2）。只有一个 --env 时不再按逗号切分；
+// 值里出现 ,<标识符>= 时提示改用重复的 --env。
+function parseEnvFlags(args: string[]): { env?: Record<string, string>; hint?: string } {
+  const values = args.flatMap((a, i) => (a === '--env' && args[i + 1] !== undefined ? [args[i + 1]] : []));
+  if (!values.length) return {};
+  const env: Record<string, string> = {};
+  for (const v of values) {
+    const eq = v.indexOf('=');
+    if (eq <= 0) continue;
+    env[v.slice(0, eq).trim()] = v.slice(eq + 1);
+  }
+  const hint =
+    values.length === 1 && /,[A-Za-z_][A-Za-z0-9_]*=/.test(values[0])
+      ? `提示：--env ${values[0]} 按单个变量保存。如要多个变量，请重复 --env（例如 --env A=1 --env B=2）`
+      : undefined;
+  return { env, hint };
+}
+
+function mcpEdit(s: Session, name: string | undefined, args: string[]): Outcome {
+  if (!name) return usage('用法: skills mcp edit <name> [--type stdio|remote] [--command c] [--args a,b] [--env K=V ...] [--url u] [--description d] [--server-name n]');
+  const patch: Record<string, unknown> = {};
+  const type = flagVal(args, '--type');
+  if (type === 'stdio' || type === 'remote') patch.type = type;
+  for (const [flag, key] of [['--command', 'command'], ['--url', 'url'], ['--description', 'description'], ['--server-name', 'server_name']] as const) {
+    const v = flagVal(args, flag);
+    if (v !== undefined) patch[key] = v;
+  }
+  const argsStr = flagVal(args, '--args');
+  if (argsStr !== undefined) patch.args = argsStr.split(',').map((x) => x.trim()).filter(Boolean);
+  const env = parseEnvFlags(args);
+  if (env.env) patch.env = env.env;
+  const r = s.client().mcp.edit(name, patch);
+  return {
+    data: r,
+    render: () => {
+      if (r.status === 'migration-required') err('配置尚未迁移到场景模型：先运行 skills migrate 预览，skills migrate --apply 执行。');
+      else if (r.status === 'missing') err(`MCP 定义 ${name} 不存在。`);
+      else {
+        log(`已修改 MCP 定义 ${name}（使用它的场景下次 skills use 生效）`);
+        if (env.hint) err(env.hint);
+      }
+    },
+  };
 }
 
 function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcome {
@@ -240,10 +285,12 @@ function mcpCommand(s: Session, sub: string | undefined, args: string[]): Outcom
     }
     case 'remove': {
       const name = args[0];
-      if (!name) return usage('用法: skills mcp remove <name>');
-      const r = s.client().mcp.remove(name);
-      return { data: r, render: () => renderMcpRemove(name, r.status) };
+      if (!name) return usage('用法: skills mcp remove <name> [--force]');
+      const r = s.client().mcp.remove(name, { force: args.includes('--force') });
+      return { data: r, render: () => renderMcpRemove(name, r) };
     }
+    case 'edit':
+      return mcpEdit(s, args[0], args.slice(1));
     default:
       return { data: { status: 'help', topic: 'mcp' }, render: renderMcpHelp };
   }
@@ -410,6 +457,7 @@ function dispatch(s: Session, command: string, flags: string[], home: string | u
         const r = w.use(unpin ? undefined : scene, {
           keep: flags.includes('--keep'),
           dryRun: flags.includes('--dry-run'),
+          adopt: flags.includes('--adopt'),
           ...(scope ? { scope: scope as 'global' | 'project' } : {}),
           unpin,
         });

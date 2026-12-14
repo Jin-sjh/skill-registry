@@ -38,7 +38,7 @@ describe('内置适配描述', () => {
     expect(a.skills.link.auto.win32).toEqual(['symlink', 'copy']);
     expect(a.skills.user).toBe('~/.codex/skills');
     expect(a.skills.alternatives).toEqual(['~/.agents/skills']);
-    expect(a.mcp?.writer).toBe('none'); // 本变更不写 TOML
+    expect(a.mcp?.writer).toBe('toml'); // scene-model 任务 5.4：由 TOML 区段编辑器写入（原为 none）
     expect(a.env && a.evidence.env?.level).toBeFalsy(); // codex 没有 env 声明
     expect(a.evidence.env?.level).toBe('absent');
   });

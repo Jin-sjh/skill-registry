@@ -87,9 +87,9 @@ describe('profiles', () => {
   });
 
   it('未配置 MCP/模型的 agent 元数据为 undefined', () => {
-    const codex = resolveProfile('codex');
-    expect(codex.mcpConfigPaths).toBeUndefined();
-    expect(codex.modelConfig).toBeUndefined();
+    const gemini = resolveProfile('gemini'); // codex 自 scene-model 5.4 起有 TOML 投影，改用 gemini
+    expect(gemini.mcpConfigPaths).toBeUndefined();
+    expect(gemini.modelConfig).toBeUndefined();
   });
 
   it('builtinOrder 返回内置名单且顺序固定，修改返回值不影响内部', () => {

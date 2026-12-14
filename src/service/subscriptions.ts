@@ -5,15 +5,15 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pruneBackups } from '../backups/retention.js';
 import { loadProjectConfig, saveProjectConfig } from '../config.js';
-import { projectMcp, projectModel } from '../harness.js';
-import type { ProjectResult } from '../harness.js';
-import { readProjectionLock } from '../lock.js';
+import { planTargets, projectFiles } from '../projection/target.js';
+import type { FileResult } from '../projection/target.js';
 import { legacyViewFrom } from '../scenes/agent-config.js';
 import { parseDep, satisfies } from '../version.js';
 import type { AgentContext } from '../sdk/context.js';
 import { agentEffective } from '../scenes/model.js';
 import type { SceneModelState } from '../scenes/model.js';
 import { mutateSceneModel } from '../scenes/model-write.js';
+import { resolveModel } from '../scenes/tiers.js';
 import { workbenchPath } from '../scenes/workbench.js';
 import type { MCPDefinition } from '../types.js';
 import { hasProjectConfig, readConfig, registrySkills, writeConfig } from './context.js';
@@ -110,6 +110,7 @@ export function removeScene(ctx: AgentContext, name: string): void {
 export interface SceneUseOptions {
   keep?: boolean; // 不收窄
   dryRun?: boolean;
+  adopt?: boolean; // 接管目标文件里同名的手写 server
   scope?: 'global' | 'project';
   unpin?: boolean;
 }
@@ -118,9 +119,9 @@ export type SceneUseAgent = {
   status: 'ok';
   scene: string;
   sync: SyncResult;
-  mcp?: ProjectResult;
-  model?: ProjectResult;
+  projection: FileResult[]; // 每个目标文件一条
   warnings: string[];
+  modelStatus?: 'tier-unmapped'; // 档位在预设中没有对应模型，未投影模型
 };
 
 export type SceneUseResult =
@@ -168,45 +169,48 @@ function mcpDefinitions(m: SceneModelState): Record<string, MCPDefinition> {
   );
 }
 
-// root：项目范围时投影到项目级文件，否则用户级
+// root：项目范围时投影到项目级文件，否则用户级。MCP 与模型按目标文件一次读改写（projection/target.ts）。
 function projectScene(
   ctx: AgentContext,
   m: SceneModelState,
   scene: string,
-  dryRun: boolean,
-  root?: string,
-): Pick<SceneUseAgent, 'mcp' | 'model' | 'warnings'> {
-  const out: Pick<SceneUseAgent, 'mcp' | 'model' | 'warnings'> = { warnings: [] };
+  opts: { dryRun: boolean; adopt?: boolean; root?: string },
+): Pick<SceneUseAgent, 'projection' | 'warnings' | 'modelStatus'> {
+  const out: Pick<SceneUseAgent, 'projection' | 'warnings' | 'modelStatus'> = { projection: [], warnings: [] };
   const eff = agentEffective(m, ctx.adapter.name, scene);
   if (!eff) return out;
   const profile = ctx.profile;
-  const lockPath = ctx.paths.harnessLockFile;
-  const paths = profile.mcpConfigPaths;
-  const mcpTarget = paths ? (root ? join(root, paths.project) : paths.user) : undefined;
-  if (mcpTarget) {
-    let managed = 0;
-    try {
-      managed = readProjectionLock(lockPath)?.targets.find((t) => t.file === mcpTarget)?.managed.length ?? 0;
-    } catch {
-      managed = 1; // 记录损坏：交给 projectMcp 报告
-    }
-    // 场景没有 MCP、目标上也没有受管条目时什么都不做（不建投影记录）
-    if (eff.mcp.length || managed) {
-      out.mcp = projectMcp({ name: scene, definitions: mcpDefinitions(m), enabled: eff.mcp, profile, target: mcpTarget, lockPath, dryRun });
-    }
-  } else if (eff.mcp.length) {
-    out.warnings.push(`agent ${profile.name} 未配置 MCP 投影路径，跳过 MCP 投影`);
+  const defs = mcpDefinitions(m);
+  const enabled: MCPDefinition[] = [];
+  for (const n of eff.mcp) {
+    if (defs[n]) enabled.push(defs[n]);
+    else out.warnings.push(`跳过缺失的 MCP 定义 ${n}`);
   }
-  // 场景没有模型时不改模型字段。档位到具体模型的换算在 C4（任务 5.5）接入。
-  if (eff.model?.name) {
-    const mc = profile.modelConfig;
-    const file = mc && mc.kind === 'file' ? mc : undefined;
-    const target = file ? (root ? (file.path ? join(root, file.path) : undefined) : file.filePath) : undefined;
-    if (file && !target) out.warnings.push(`agent ${profile.name} 没有项目级模型文件，跳过模型投影`);
-    else out.model = projectModel({ name: scene, model: eff.model.name, profile, target, lockPath, dryRun });
-  } else if (eff.model?.tier) {
-    out.warnings.push(`场景 ${scene} 的模型档位 ${eff.model.tier} 暂未投影：档位换算尚未提供，模型字段不变`);
+  if (!profile.mcpConfigPaths && eff.mcp.length) out.warnings.push(`agent ${profile.name} 未配置 MCP 投影路径，跳过 MCP 投影`);
+  // 场景没有模型时不改模型字段；档位按预设换算，未映射时跳过并标 tier-unmapped（design D7）
+  let model: string | undefined;
+  const res = resolveModel({
+    model: eff.model,
+    agent: profile.name,
+    tierPreset: m.agents[ctx.adapter.name]?.config.tier_preset,
+    userPresets: m.workbench.tierPresets,
+  });
+  if (res.kind === 'name') model = res.name;
+  else if (res.kind === 'tier-unmapped') {
+    out.modelStatus = 'tier-unmapped';
+    out.warnings.push(
+      `tier-unmapped：预设 ${res.preset} 没有档位 ${res.tier} 对应的模型，跳过模型投影（在 workbench.toml 的 [tiers.presets.${res.preset}] 中设置 ${res.tier} = "<模型名>"）`,
+    );
   }
+  const mc = profile.modelConfig;
+  if (model && mc?.kind === 'ui-only') out.warnings.push(`请在 ${profile.name} 的界面中选择模型 ${model}（本工具不写入模型配置）`);
+  const scope = opts.root ? 'project' : 'global';
+  const requests = planTargets({ profile, scope, root: opts.root, mcp: enabled, model });
+  if (model && mc?.kind === 'file' && !requests.some((r) => r.model)) out.warnings.push(`agent ${profile.name} 没有${scope === 'project' ? '项目级' : '用户级'}模型文件，跳过模型投影`);
+  if (scope === 'project' && profile.modelConfig?.shape === 'codex-toml' && requests.length) {
+    out.warnings.push('项目级 .codex/config.toml 只在 Codex 信任该项目时生效（Codex 的受信任项目设置）');
+  }
+  out.projection = projectFiles({ requests, owner: scene, lockPath: ctx.paths.harnessLockFile, dryRun: opts.dryRun, adopt: opts.adopt });
   return out;
 }
 
@@ -261,7 +265,10 @@ export function useSceneModel(t: TargetOptions, scene: string | undefined, opts:
           ? syncScene(ctx, { prune: false, dryRun, narrow: !opts.keep, projectOnly: true, pin: unpin ? null : scene })
           : syncScene(ctx, { prune: false, dryRun, narrow: !opts.keep, scene });
       // 取消固定只重新同步项目视图，不投影
-      const projection = sync.blocked || unpin ? { warnings: [] } : projectScene(ctx, model, scene!, dryRun, scope === 'project' ? root : undefined);
+      const projection =
+        sync.blocked || unpin
+          ? { projection: [], warnings: [] }
+          : projectScene(ctx, model, scene!, { dryRun, adopt: opts.adopt, root: scope === 'project' ? root : undefined });
       if (!dryRun) pruneBackups(ctx);
       return { status: 'ok', scene: scene ?? '', sync, ...projection };
     },

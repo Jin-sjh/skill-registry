@@ -82,6 +82,17 @@ exports[`profile 字段快照 > 内置 Agent（无 agents.toml） 1`] = `
       "aliases": [],
       "configDir": "<HOME>/.config/skills-codex",
       "linkStyle": "contents",
+      "mcpConfigPaths": {
+        "project": ".codex/config.toml",
+        "user": "<HOME>/.codex/config.toml",
+      },
+      "modelConfig": {
+        "field": "model",
+        "filePath": "<HOME>/.codex/config.toml",
+        "kind": "file",
+        "path": ".codex/config.toml",
+        "shape": "codex-toml",
+      },
       "name": "codex",
       "projectViewName": ".codex",
       "registryDir": "<HOME>/.codex/skills-registry",
