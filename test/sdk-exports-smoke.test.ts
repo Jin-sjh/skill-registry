@@ -36,6 +36,18 @@ describe('package.json 的对外入口', () => {
     };
     for (const g of ['scene', 'registry', 'harness', 'mcp', 'backups', 'doctor']) expect(tagOf(g)).toContain('@experimental');
     for (const g of ['agent', 'sync', 'links', 'settings']) expect(tagOf(g)).not.toContain('@experimental');
+    // scene-model 任务 7.5：新分组为实验性；harness 另标过期
+    for (const g of ['projects', 'config', 'migrate']) expect(tagOf(g), g).toContain('@experimental');
+    expect(tagOf('harness')).toContain('@deprecated');
+    for (const g of ['agent', 'sync', 'links', 'settings']) expect(tagOf(g)).not.toContain('@deprecated');
+  });
+
+  it('多 Agent 入口 createWorkbench 标为实验性（scene-model 任务 7.5）', () => {
+    const text = readFileSync(join(ROOT, 'src', 'sdk', 'workbench.ts'), 'utf8');
+    const at = text.indexOf('export function createWorkbench');
+    const before = text.slice(0, at);
+    expect(before.slice(before.lastIndexOf('/**'))).toContain('@experimental');
+    expect(typeof (sdk as Record<string, unknown>).createWorkbench).toBe('function');
   });
 });
 

@@ -9,6 +9,10 @@ export type SdkErrorCode =
   | 'LOCK_CORRUPT' // harness.lock 无法读取或解析
   | 'REGISTRY_INDEX_CORRUPT' // 注册表的来源索引无法解析（registry-foundation）
   | 'REGISTRY_INDEX_LOCKED' // 来源索引的写锁被占用，等待超时
+  | 'WORKBENCH_PARSE' // 共享场景文件 workbench.toml 无法解析或结构不对（scene-model）
+  | 'WORKBENCH_LOCKED' // 共享场景文件的写锁被占用，等待超时
+  | 'MIGRATION_BLOCKED' // 迁移无法进行（配置无法解析、场景名不合法、核对不一致），未写任何文件
+  | 'MIGRATION_FAILED' // 迁移写入中途失败，已按日志复原
   | 'PATH_UNSAFE' // 目标路径不安全（C5 的链接与复制使用）
   | 'INTERNAL'; // 其他未归类的异常
 

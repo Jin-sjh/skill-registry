@@ -1,0 +1,3 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+已恢复 C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json <- C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json.bak.<ts>
+exit=0

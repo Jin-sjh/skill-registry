@@ -1,0 +1,9 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+已切换到统一场景 dev（harness dev）
+已备份全局视图 -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills.bak.<ts>
+(未 prune，保留) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-alpha
+(未 prune，保留) C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\skills\demo-beta
+✓ 已同步场景 dev：全局 0 个
+已写入 server demo-search -> C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json
+提示：CodeBuddy models.json 变更约 1 秒后热重载；.mcp.json 变更后建议重启会话确认生效。
+exit=0

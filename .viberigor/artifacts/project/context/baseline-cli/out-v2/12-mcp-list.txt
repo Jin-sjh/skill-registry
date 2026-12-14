@@ -1,0 +1,2 @@
+demo-search  [stdio]  npx -y mcp-search
+exit=0

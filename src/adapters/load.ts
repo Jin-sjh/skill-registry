@@ -120,7 +120,7 @@ export function templateAdapter(name: string): AgentAdapter {
 export function toLegacyProfile(a: AgentAdapter, home: string): AgentProfile {
   const p = (s: string): string => expandHome(s, home);
   const mcpConfigPaths =
-    a.mcp && a.mcp.writer === 'json' ? { project: p(a.mcp.project), user: p(a.mcp.user) } : undefined;
+    a.mcp && (a.mcp.writer === 'json' || a.mcp.writer === 'toml') ? { project: p(a.mcp.project), user: p(a.mcp.user) } : undefined;
   let modelConfig: ModelConfig | undefined;
   if (a.model && (a.model.kind === 'file' || a.model.kind === 'ui-only')) {
     modelConfig = {
@@ -146,13 +146,58 @@ export function toLegacyProfile(a: AgentAdapter, home: string): AgentProfile {
   };
 }
 
-// 用户 > 内置 > 模板。同名（含别名、不区分大小写）时用户描述覆盖内置。
+// ---- 用户声明的路径（scene-model 任务 7.2：agent set-path）----
+// agents.toml 的 [overrides.<agent>] 表只覆盖技能目录、MCP 文件、模型文件三个路径，其余取值仍来自
+// 用户描述或内置描述（[[agents]] 条目会整体替换内置描述，set-path 不用它，以免丢掉别名、检测规则等）。
+export const PATH_FACETS = ['skills', 'mcp', 'model'] as const;
+export type PathFacet = (typeof PATH_FACETS)[number];
+const DECLARED: Evidence = { level: 'unverified', source: 'agents.toml 的 [overrides]', note: '用户声明' };
+
+export function loadPathOverrides(home: string): Record<string, Partial<Record<PathFacet, string>>> {
+  const file = agentsTomlPath(home);
+  if (!existsSync(file)) return {};
+  try {
+    const o = (parse(readFileSync(file, 'utf8')) as Record<string, unknown>).overrides;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    const out: Record<string, Partial<Record<PathFacet, string>>> = {};
+    for (const [agent, v] of Object.entries(o as Record<string, unknown>)) {
+      if (!v || typeof v !== 'object') continue;
+      const e: Partial<Record<PathFacet, string>> = {};
+      for (const f of PATH_FACETS) if (typeof (v as Record<string, unknown>)[f] === 'string') e[f] = (v as Record<string, string>)[f];
+      out[agent.toLowerCase()] = e;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function withPaths(a: AgentAdapter, o: Partial<Record<PathFacet, string>> | undefined): AgentAdapter {
+  if (!o || !Object.keys(o).length) return a;
+  const c = structuredClone(a);
+  if (o.skills) {
+    c.skills.user = o.skills;
+    c.evidence.skills = DECLARED;
+  }
+  if (o.mcp) {
+    c.mcp = c.mcp ? { ...c.mcp, user: o.mcp } : { project: '.mcp.json', user: o.mcp, format: 'json', writer: 'json' };
+    c.evidence.mcp = DECLARED;
+  }
+  if (o.model && c.model?.kind === 'file') {
+    c.model = { ...c.model, user: o.model };
+    c.evidence.model = DECLARED;
+  }
+  return c;
+}
+
+// 用户 > 内置 > 模板。同名（含别名、不区分大小写）时用户描述覆盖内置。再套上用户声明的路径。
 export function resolveAdapter(name: string, home: string): AgentAdapter {
   const lower = name.toLowerCase();
   const hit = [...loadUserAdapters(home), ...BUILTIN_ADAPTERS].find(
     (x) => x.name.toLowerCase() === lower || x.aliases.some((al) => al.toLowerCase() === lower),
   );
-  return hit ?? templateAdapter(lower);
+  const a = hit ?? templateAdapter(lower);
+  return withPaths(a, loadPathOverrides(home)[a.name.toLowerCase()]);
 }
 
 // 按名字解析旧的 AgentProfile 形态（用户 > 内置 > 模板），home 由调用方给出。
@@ -164,5 +209,6 @@ export function profileFor(name: string, home: string): AgentProfile {
 export function allAdapters(home: string): AgentAdapter[] {
   const user = loadUserAdapters(home);
   const userNames = new Set(user.map((x) => x.name));
-  return [...user, ...BUILTIN_ADAPTERS.filter((x) => !userNames.has(x.name))];
+  const paths = loadPathOverrides(home);
+  return [...user, ...BUILTIN_ADAPTERS.filter((x) => !userNames.has(x.name))].map((a) => withPaths(a, paths[a.name.toLowerCase()]));
 }

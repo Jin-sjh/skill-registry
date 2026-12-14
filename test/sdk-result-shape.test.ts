@@ -53,6 +53,12 @@ describe('动作条目', () => {
     ['copied a@1.0.0', 'migrate.copied'],
     ['[dry-run] 并入 /old/a -> /r/a/1.0.0', 'migrate.legacy-dry-run'],
     ['并入 a@1.0.0 (来自 /old)', 'migrate.legacy'],
+    // scene-model 按目标文件投影（projection/target.ts）的句式（C6 打开自动迁移后经 harness use 暴露，补归类）
+    ['[dry-run] 将移除受管的 server old -> /h/.mcp.json', 'mcp.remove.dry-run'],
+    ['已移除受管的 server old -> /h/.mcp.json', 'mcp.removed'],
+    ['已写入 server search -> /h/.mcp.json', 'mcp.written'],
+    ['[dry-run] 将设置模型 sonnet -> /h/settings.json', 'model.write.dry-run'],
+    ['已设置模型 sonnet -> /h/settings.json', 'model.written'],
     ['完全没见过的句子', 'other'],
   ])('%s → %s', (message, code) => {
     expect(actionCode(message)).toBe(code);
@@ -125,5 +131,30 @@ describe('SdkError', () => {
     expect(toSdkError(new Error('boom'))).toMatchObject({ code: 'INTERNAL', message: 'boom' });
     const original = new SdkError('PATH_UNSAFE', 'x');
     expect(toSdkError(original)).toBe(original);
+  });
+});
+
+// scene-model 任务 7.5：稳定分组 settings 的语义不变——不触发迁移、只改当前 Agent 的配置
+describe('scene-model：settings.set 不触发迁移', () => {
+  it('旧配置未迁移时 settings.set 只改该 Agent 的 mode，不创建共享场景文件', async () => {
+    const { mkdtempSync: mk, rmSync: rm, existsSync: ex, readFileSync: rf } = await import('node:fs');
+    const { tmpdir: td } = await import('node:os');
+    const { join: j } = await import('node:path');
+    const { buildFixture, sandboxEnv } = await import('./fixtures/scene-legacy/build.js');
+    const { workbenchPath } = await import('../src/scenes/workbench.js');
+    const { createClient: cc } = await import('../src/sdk/index.js');
+    const home = mk(j(td(), 'sm-set-'));
+    try {
+      buildFixture('multi-diff', home);
+      const c = cc({ agent: 'claude-code', home, env: sandboxEnv(home) });
+      const other = cc({ agent: 'codex', home, env: sandboxEnv(home) });
+      const otherBefore = rf(other.context.paths.configFile, 'utf8');
+      c.settings.set({ mode: 'strict' });
+      expect(c.settings.get().mode).toBe('strict');
+      expect(ex(workbenchPath(home))).toBe(false);
+      expect(rf(other.context.paths.configFile, 'utf8')).toBe(otherBefore);
+    } finally {
+      rm(home, { recursive: true, force: true });
+    }
   });
 });

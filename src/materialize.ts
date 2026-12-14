@@ -23,6 +23,9 @@ export interface MaterializeOptions {
   autoOrder?: LinkKind[];
   // 测试注入
   ops?: FsOps;
+  // 按锁收窄（scene-model 任务 4.3）：prune 为假时，只移除这里列出的（.skills.lock 记录过的）解析集外条目；
+  // 用户手放的条目保留。prune 为真时不起作用。
+  narrowTo?: Set<string>;
 }
 
 function isSymlink(p: string): boolean {
@@ -73,7 +76,7 @@ export function materialize(
   for (const e of current) {
     if (wanted.has(e)) continue;
     const target = join(viewDir, e);
-    if (prune) {
+    if (prune || opts.narrowTo?.has(e)) {
       if (dryRun) actions.push(`[dry-run] 将移除 ${target}`);
       else {
         rmSync(target, { recursive: true, force: true });

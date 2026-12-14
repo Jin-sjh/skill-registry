@@ -4,7 +4,7 @@
 // 从 C3 起接收 AgentContext：路径来自 ctx.paths，项目根来自 ctx.projectRoot。
 import { pruneBackups } from '../backups/retention.js';
 import { projectLockPath } from '../config.js';
-import { writeLock } from '../lock.js';
+import { readLockedNames, writeLock } from '../lock.js';
 import { autoOrderFor } from '../linking/strategy.js';
 import { backupView, materialize, restoreView } from '../materialize.js';
 import type { LinkKind } from '../adapters/schema.js';
@@ -19,6 +19,14 @@ export interface SyncOptions {
   globalOnly?: boolean;
   projectOnly?: boolean;
   restore?: string;
+  // scene-model（任务 4.4）：按锁收窄——只移除视图 .skills.lock 记录过、且不在解析结果里的条目（use 的缺省）
+  narrow?: boolean;
+  // 项目锁只有一份（各 Agent 共用）：多 Agent 逐个同步时，由调用方在循环前读一次，避免后面的 Agent 看到前面已改写的锁而收窄失效
+  projectLockedNames?: Set<string>;
+  // 按这个场景计算（use --dry-run 时配置里的当前场景尚未改写）
+  scene?: string;
+  // 按这个项目固定计算（见 computeContext）；设置时即使 .skills.toml 尚不存在也同步项目视图
+  pin?: string | null;
 }
 
 // 日志条目：普通文字，或 [标签, 值]。后者对应 console.log(标签, 值) 的两参数形式，
@@ -43,6 +51,7 @@ function viewLogs(
   prune: boolean,
   dryRun: boolean,
   label: string,
+  narrowTo?: Set<string>,
 ): LogEntry[] {
   const logs: LogEntry[] = [];
   if (!dryRun) {
@@ -52,6 +61,7 @@ function viewLogs(
   const autoOrder = autoOrderFor(ctx.adapter, ctx.platform);
   for (const action of materialize(skills, link, prune, dryRun, viewDir, ctx.paths.skillMarker, ctx.profile.linkStyle, {
     autoOrder,
+    narrowTo,
   })) {
     logs.push(action);
   }
@@ -84,15 +94,18 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
   }
 
   const cfg = readConfig(ctx);
+  if (opts.scene) cfg.active_scene = opts.scene;
+  const narrowOf = (lockPath: string): Set<string> | undefined => (opts.narrow ? (readLockedNames(lockPath) ?? new Set()) : undefined);
   const shouldGlobal = !opts.projectOnly;
-  const shouldProject = !opts.globalOnly && hasProjectConfig(root);
+  const projectKnown = hasProjectConfig(root) || (opts.pin !== undefined && Boolean(root));
+  const shouldProject = !opts.globalOnly && projectKnown;
 
-  if (opts.projectOnly && !hasProjectConfig(root)) {
+  if (opts.projectOnly && !projectKnown) {
     result.missingProjectConfig = true;
     return result;
   }
 
-  const context = computeContext(ctx, cfg);
+  const context = computeContext(ctx, cfg, { pin: opts.pin });
   result.warnings.push(...context.warnings);
   if (context.errors.length) {
     result.errors.push(...context.errors);
@@ -101,14 +114,14 @@ export function syncScene(ctx: AgentContext, opts: SyncOptions): SyncResult {
   }
 
   if (shouldGlobal) {
-    result.logs.push(...viewLogs(ctx, context.globalSkills, ctx.paths.viewDir, cfg.link, opts.prune, opts.dryRun, '全局'));
+    result.logs.push(...viewLogs(ctx, context.globalSkills, ctx.paths.viewDir, cfg.link, opts.prune, opts.dryRun, '全局', narrowOf(ctx.paths.lockFile)));
     if (!opts.dryRun) {
       writeLock(lockEntries(context.globalSkills, cfg.active_scene), cfg.active_scene, cfg.mode, ctx.paths.lockFile, 'global');
     }
   }
 
   if (shouldProject && root) {
-    result.logs.push(...viewLogs(ctx, context.projectSkills, projectViewOf(ctx, root), cfg.link, opts.prune, opts.dryRun, '项目'));
+    result.logs.push(...viewLogs(ctx, context.projectSkills, projectViewOf(ctx, root), cfg.link, opts.prune, opts.dryRun, '项目', (opts.projectLockedNames && opts.narrow ? opts.projectLockedNames : narrowOf(projectLockPath(root)))));
     if (!opts.dryRun) {
       writeLock(
         lockEntries(context.projectSkills, cfg.active_scene),

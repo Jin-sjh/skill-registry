@@ -1,0 +1,4 @@
+配置已存在，跳过: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-agents\claude-code\.config\skills-claude-code\config.toml
+检测到的 Agent: claude-code
+导入已有技能: skills import（预览），确认后加 --apply；项目视图用 skills import --project
+exit=0

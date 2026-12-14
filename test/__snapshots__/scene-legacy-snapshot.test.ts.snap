@@ -1,0 +1,1077 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`scene-legacy 旧行为快照 > active-missing 1`] = `
+{
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "deleted",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "workbuddy|global|general",
+      ],
+      "demo-beta@1.0.0": [],
+      "demo-gamma@1.0.0": [],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-beta": [],
+      "demo-gamma": [],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > baseline-final 1`] = `
+{
+  "workbuddy": {
+    "activeHarness": "dev",
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.2.0",
+    ],
+    "harnesses": {
+      "dev": {
+        "mcp": [
+          {
+            "args": [
+              "-y",
+              "mcp-search",
+            ],
+            "command": "npx",
+            "name": "demo-search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "work",
+      },
+      "orphan": {
+        "mcp": [],
+        "model": null,
+        "scene": "no-such-scene",
+      },
+    },
+    "orphans": [
+      "demo-alpha@1.0.0",
+    ],
+    "project": [],
+    "projected": {
+      "harness": "dev",
+      "mcp": {
+        "demo-search": {
+          "args": [
+            "-y",
+            "mcp-search",
+          ],
+          "command": "npx",
+          "type": "stdio",
+        },
+      },
+      "mcpDigest": "sha256:b150d2f31bd50d2bce39d2626c1820390e458c8e5e839302f0d5446daf836345",
+      "mcpFile": "<HOME>/.workbuddy/.mcp.json",
+      "model": null,
+      "modelDigest": null,
+      "modelFile": null,
+    },
+    "uninstall": {
+      "demo-alpha@1.0.0": [],
+      "demo-alpha@1.2.0": [
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@0.1.0": [
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|general|1.2.0",
+        "workbuddy|global|work|1.2.0",
+      ],
+      "demo-beta": [
+        "workbuddy|global|general|0.1.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > basic 1`] = `
+{
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "workbuddy|global|general",
+      ],
+      "demo-beta@1.0.0": [
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-beta": [
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > harness 1`] = `
+{
+  "claude-code": {
+    "activeHarness": "dev",
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {
+      "dev": {
+        "mcp": [
+          {
+            "args": [
+              "-y",
+              "mcp-search",
+            ],
+            "command": "npx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": "opus",
+        "scene": "work",
+      },
+      "review": {
+        "mcp": [
+          {
+            "args": [
+              "-y",
+              "mcp-search",
+            ],
+            "command": "npx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "work",
+      },
+    },
+    "orphans": [],
+    "project": [],
+    "projected": {
+      "harness": "dev",
+      "mcp": {
+        "search": {
+          "args": [
+            "-y",
+            "mcp-search",
+          ],
+          "command": "npx",
+          "type": "stdio",
+        },
+      },
+      "mcpDigest": "sha256:eca99f121bf964d9b9ae27dfcd408e9f5884fae19b1198f274180985acc02064",
+      "mcpFile": "<HOME>/.claude.json",
+      "model": "opus",
+      "modelDigest": "sha256:2a086de0418ed1f3a85c53ecb48e85f6cd7a47c6322ce53e28806e795c9407b7",
+      "modelFile": "<HOME>/.claude/settings.json",
+    },
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|dev",
+        "claude-code|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|dev|1.0.0",
+        "claude-code|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > harness-dangling 1`] = `
+{
+  "claude-code": {
+    "activeHarness": "gone",
+    "activeScene": "work",
+    "global": [
+      "demo-beta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": "orphan",
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {
+      "dev": {
+        "mcp": [
+          {
+            "command": "npx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "work",
+      },
+      "orphan": {
+        "mcp": [
+          {
+            "command": "npx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "no-such-scene",
+      },
+    },
+    "orphans": [],
+    "project": [],
+    "projected": {
+      "harness": "orphan",
+      "mcp": {
+        "search": {
+          "command": "npx",
+          "type": "stdio",
+        },
+      },
+      "mcpDigest": "sha256:2555df1bf7e4f51a62b2de8e800278355f3c4c94ac9aeb9e51ecfc7a786fa571",
+      "mcpFile": "<HOME>/.workbuddy/.mcp.json",
+      "model": null,
+      "modelDigest": null,
+      "modelFile": null,
+    },
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > mcp-conflict 1`] = `
+{
+  "claude-code": {
+    "activeHarness": "h",
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {
+      "h": {
+        "mcp": [
+          {
+            "command": "uvx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "general",
+      },
+    },
+    "orphans": [],
+    "project": [],
+    "projected": {
+      "harness": "h",
+      "mcp": {
+        "search": {
+          "command": "uvx",
+          "type": "stdio",
+        },
+      },
+      "mcpDigest": "sha256:d3a2fb338ca74981aca4f969bdf96c50130c81e225870018648d1526ebfe9243",
+      "mcpFile": "<HOME>/.claude.json",
+      "model": null,
+      "modelDigest": null,
+      "modelFile": null,
+    },
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": "h",
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {
+      "h": {
+        "mcp": [
+          {
+            "command": "npx",
+            "name": "search",
+            "type": "stdio",
+          },
+        ],
+        "model": null,
+        "scene": "general",
+      },
+    },
+    "orphans": [],
+    "project": [],
+    "projected": {
+      "harness": "h",
+      "mcp": {
+        "search": {
+          "command": "npx",
+          "type": "stdio",
+        },
+      },
+      "mcpDigest": "sha256:2555df1bf7e4f51a62b2de8e800278355f3c4c94ac9aeb9e51ecfc7a786fa571",
+      "mcpFile": "<HOME>/.workbuddy/.mcp.json",
+      "model": null,
+      "modelDigest": null,
+      "modelFile": null,
+    },
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > multi-diff 1`] = `
+{
+  "claude-code": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "codex": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > multi-same 1`] = `
+{
+  "claude-code": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "codex": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|work",
+        "codex|global|general",
+        "codex|global|work",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "codex|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|work|1.0.0",
+        "codex|global|general|1.0.0",
+        "codex|global|work|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "codex|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > no-share 1`] = `
+{
+  "codex": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [
+      "demo-delta@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-delta@1.0.0": [
+        "codex|global|general",
+      ],
+    },
+    "why": {
+      "demo-delta": [
+        "codex|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "workbuddy|global|general",
+      ],
+      "demo-beta@1.0.0": [],
+      "demo-gamma@1.0.0": [],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-beta": [],
+      "demo-gamma": [],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > project 1`] = `
+{
+  "claude-code": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [
+      "demo-beta@1.0.0",
+    ],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "claude-code|global|other",
+        "claude-code|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "-|project|work",
+        "claude-code|global|general",
+        "claude-code|global|other",
+      ],
+      "demo-gamma@1.0.0": [
+        "-|project|other",
+        "claude-code|global|general",
+        "claude-code|global|other",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|other|1.0.0",
+        "claude-code|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "<HOME>/proj|project|work|1.0.0",
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|other|1.0.0",
+      ],
+      "demo-gamma": [
+        "<HOME>/proj|project|other|1.0.0",
+        "claude-code|global|general|1.0.0",
+        "claude-code|global|other|1.0.0",
+      ],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > strict 1`] = `
+{
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [],
+    "harnesses": {},
+    "orphans": [
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [],
+      "demo-gamma@1.0.0": [],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [],
+      "demo-gamma": [],
+    },
+  },
+}
+`;
+
+exports[`scene-legacy 旧行为快照 > unconfigured 1`] = `
+{
+  "claude-code": {
+    "activeHarness": null,
+    "activeScene": "general",
+    "global": [
+      "demo-alpha@1.0.0",
+      "demo-beta@1.0.0",
+      "demo-gamma@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "claude-code|global|general",
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "claude-code|global|general|1.0.0",
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+  "workbuddy": {
+    "activeHarness": null,
+    "activeScene": "work",
+    "global": [
+      "demo-alpha@1.0.0",
+    ],
+    "harnesses": {},
+    "orphans": [],
+    "project": [],
+    "projected": null,
+    "uninstall": {
+      "demo-alpha@1.0.0": [
+        "workbuddy|global|general",
+        "workbuddy|global|work",
+      ],
+      "demo-beta@1.0.0": [
+        "workbuddy|global|general",
+      ],
+      "demo-gamma@1.0.0": [
+        "workbuddy|global|general",
+      ],
+    },
+    "why": {
+      "demo-alpha": [
+        "workbuddy|global|general|1.0.0",
+        "workbuddy|global|work|1.0.0",
+      ],
+      "demo-beta": [
+        "workbuddy|global|general|1.0.0",
+      ],
+      "demo-gamma": [
+        "workbuddy|global|general|1.0.0",
+      ],
+    },
+  },
+}
+`;

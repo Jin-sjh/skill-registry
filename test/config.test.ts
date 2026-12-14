@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -87,6 +87,83 @@ describe('global config with harness and mcp', () => {
       expect(loaded.mcp).toEqual({});
       expect(loaded.harnesses).toEqual({});
       expect(loaded.active_harness).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// scene-model 任务 2.2：I-002 复现。名字与值含反斜杠、双引号时写入后能读回同样的值；
+// 只含普通字符的配置输出与改动前逐字节相同。
+describe('I-002：配置写入统一转义', () => {
+  const odd = ['back\\slash', 'dq"name', '写作'];
+
+  it('全局配置：场景名、技能名、harness 名、active_scene、MCP 名含特殊字符时可读回', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skill-registry-i002-'));
+    try {
+      const file = join(dir, 'config.toml');
+      const cfg = defaultConfig();
+      for (const n of odd) cfg.scenes[n] = { global: [n, `${n}@^1`] };
+      cfg.active_scene = odd[1];
+      cfg.active_harness = odd[0];
+      cfg.mcp = { [odd[1]]: { name: odd[1], type: 'stdio', command: 'C:\\bin\\x.exe', env: { 'K"1': 'v\\1' } } };
+      cfg.harnesses = { [odd[0]]: { scene: odd[1], mcp: [odd[1]], model: 'm"x' } };
+      saveConfig(cfg, file);
+      expect(loadConfig(file)).toEqual(cfg);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('项目配置：项目名、场景名与项目订阅含特殊字符时可读回', () => {
+    const root = mkdtempSync(join(tmpdir(), 'skill-registry-i002-'));
+    try {
+      const cfg = { name: 'p\\"q', inherit_global: true, scenes: Object.fromEntries(odd.map((n) => [n, { project: [n] }])) };
+      saveProjectConfig(root, cfg);
+      expect(loadProjectConfig(root)).toEqual(cfg);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('普通配置的输出与改动前逐字节相同', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'skill-registry-i002-'));
+    try {
+      const file = join(dir, 'config.toml');
+      const cfg = defaultConfig();
+      cfg.scenes.work = { global: ['demo-alpha', 'demo-beta@^1'] };
+      cfg.active_harness = 'dev';
+      cfg.mcp = { s: { name: 's', type: 'stdio', command: 'npx', args: ['-y', 'x'], env: { A: 'b' } } };
+      cfg.harnesses = { dev: { scene: 'work', mcp: ['s'], model: 'opus' } };
+      saveConfig(cfg, file);
+      expect(readFileSync(file, 'utf8')).toBe(
+        [
+          'active_scene = "general"',
+          'mode = "lenient"',
+          'link = "symlink"',
+          'share_registry = true',
+          'active_harness = "dev"',
+          '',
+          '[scenes.general]',
+          'global = []',
+          '',
+          '[scenes.work]',
+          'global = ["demo-alpha", "demo-beta@^1"]',
+          '',
+          '[[mcp]]',
+          'name = "s"',
+          'type = "stdio"',
+          'command = "npx"',
+          'args = ["-y", "x"]',
+          'env = { A = "b" }',
+          '',
+          '[harness.dev]',
+          'scene = "work"',
+          'mcp = ["s"]',
+          'model = "opus"',
+          '',
+        ].join('\n'),
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

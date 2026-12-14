@@ -20,6 +20,7 @@ function setup() {
     HOME: home,
     APPDATA: join(home, 'AppData', 'Roaming'),
     LOCALAPPDATA: join(home, 'AppData', 'Local'),
+    SKILLS_LEGACY_WRITES: '1', // scene-model 任务 7.8：固定旧 harness 投影引擎的行为，打开自动迁移后只在内部旧写入模式下可达
   };
   const c = createClient({ agent: 'workbuddy', home, env });
   c.mcp.add({ name: 'demo-search', type: 'stdio', command: 'npx', args: ['-y', 'mcp-search'] });

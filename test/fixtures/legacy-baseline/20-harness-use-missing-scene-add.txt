@@ -1,0 +1,2 @@
+已创建 harness orphan（scene=no-such-scene，MCP/模型待配置）
+exit=0

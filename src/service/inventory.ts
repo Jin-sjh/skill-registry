@@ -195,7 +195,7 @@ export function whyInventory(ctx: AgentContext, name: string): WhyResult {
   const collect = (owner: string, kind: 'global' | 'project', configFile: string, scenes: typeof shared.agents[number]['scenes']): void => {
     for (const scene of scenes) {
       for (const hit of scene.skills.filter((s) => s.name === name)) {
-        subscriptions.push({ owner, kind, scene: scene.scene, version: hit.version, configFile, implicit: scene.subscriptions.length === 0 });
+        subscriptions.push({ owner, kind, scene: scene.scene, version: hit.version, configFile: scene.configFile ?? configFile, implicit: scene.implicit });
       }
     }
   };

@@ -49,7 +49,8 @@ describe('createClient：分组与稳定性标注', () => {
     mkdirSync(home);
     const c = createClient({ agent: 'codex', home, env: {} });
     expect(Object.keys(c).sort()).toEqual(
-      ['agent', 'backups', 'context', 'doctor', 'harness', 'links', 'mcp', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
+      // scene-model 任务 3.5 新增 migrate 分组、任务 4.5 新增 projects 分组、任务 7.2 新增 config 分组（均 @experimental）
+      ['agent', 'backups', 'config', 'context', 'doctor', 'harness', 'links', 'mcp', 'migrate', 'projects', 'registry', 'scene', 'settings', 'sync', 'withProjectRoot'].sort(),
     );
   });
 
@@ -200,8 +201,16 @@ describe('两个 client 交错调用互不串扰', () => {
       fn();
       expect(tree(other)).toEqual(before);
     }
-    expect(a.scene.effective().context.globalSkills.map((s) => s.name)).toEqual(['alpha']);
-    expect(b.scene.effective().context.globalSkills.map((s) => s.name)).toEqual(['beta']);
+    // scene-model 任务 7.8：第一次 scene.add 触发迁移，宽松模式空 general（= 全部技能）先展开为 [alpha, beta]，
+    // 之后的 add 不再改变它；harness use dev 激活场景 dev 本身。互不串扰由上面每一步的 tree 比较保证。
+    const general = (c: Client) => {
+      const r = c.scene.show('general');
+      return r.status === 'ok' ? r.shared.skills : [];
+    };
+    expect(general(a)).toEqual(['alpha', 'beta']);
+    expect(general(b)).toEqual(['alpha', 'beta']);
+    expect(a.scene.list().active).toBe('dev');
+    expect(b.scene.list().active).toBe('dev');
     expect(JSON.parse(readFileSync(join(homeA, '.claude.json'), 'utf8')).mcpServers.s.command).toBe('npx');
   });
 });

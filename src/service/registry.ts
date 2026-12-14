@@ -17,6 +17,10 @@ import { resolveContext } from '../resolver.js';
 import type { ResolveContextResult } from '../resolver.js';
 import type { AgentContext } from '../sdk/context.js';
 import type { ResolvedSkill } from '../types.js';
+import { mutateSceneModel } from '../scenes/model-write.js';
+import { migrationGate } from './migration.js';
+import type { GateResult } from './migration.js';
+import { sceneModelExists } from './subscriptions.js';
 import {
   computeContext,
   hasProjectConfig,
@@ -34,6 +38,7 @@ export interface ImportApplied {
   migrated: string[]; // runMigrate 的逐条记录
   legacy: string[]; // 并表旧的专属 registry 的逐条记录
   createdProjectConfig: boolean;
+  addedToGeneral?: string[]; // scene-model：加入 general 的技能名（已在场景模型里时）
 }
 
 export type ImportResult =
@@ -69,8 +74,15 @@ export interface BootstrapResult {
   agents: string[]; // 检测到的 Agent
 }
 
+// 本次迁移是否新建了当前 Agent 的配置（迁移前不存在）
+function migratedNew(ctx: AgentContext, g: GateResult): boolean {
+  return Boolean(g.migration?.agents.some((a) => a.agent === ctx.adapter.name && a.created));
+}
+
 export function bootstrap(ctx: AgentContext): BootstrapResult {
-  const created = ensureGlobalConfig(ctx) !== undefined;
+  // scene-model（任务 7.1、7.8）：先经迁移入口（自动迁移、新检测到的 Agent 增量纳入）；本 Agent 的配置由迁移新建时同样算“新建”
+  const createdByMigration = migratedNew(ctx, migrationGate(ctx, 'init'));
+  const created = ensureGlobalConfig(ctx) !== undefined || createdByMigration;
   const agents = detectAdapters(allAdapters(ctx.home), { home: ctx.home, platform: ctx.platform, env: ctx.env })
     .filter((d) => d.installed)
     .map((d) => d.name);
@@ -90,10 +102,13 @@ export function importRegistry(
   const base = { status: 'ok' as const, projectOnly, source, registry, plans };
   if (!apply) return base;
 
+  // scene-model（任务 7.1）：先经迁移入口；已在场景模型里时，导入的技能加入 general（不再有“空订阅 = 全部”）
+  const gate = migrationGate(ctx, 'import', { apply: true });
+  const sceneModel = gate.status !== 'migration-required' && sceneModelExists(ctx.home);
   ensureRegistry(registryDirOf(ctx));
   const applied: ImportApplied = { migrated: [], legacy: [], createdProjectConfig: false };
   if (!projectOnly) {
-    const createdConfig = ensureGlobalConfig(ctx);
+    const createdConfig = ensureGlobalConfig(ctx) ?? (migratedNew(ctx, gate) ? ctx.paths.configFile : undefined);
     if (createdConfig) applied.createdConfig = createdConfig;
   }
   applied.migrated = runMigrate(plans, false, registryDirOf(ctx));
@@ -114,6 +129,16 @@ export function importRegistry(
   const cfg = readConfig(ctx);
   const profiles = allAdapters(ctx.home).map((a) => toLegacyProfile(a, ctx.home));
   applied.legacy = migrateLegacyRegistries(false, cfg, registryDirOf(ctx, cfg), profiles);
+  if (sceneModel && !projectOnly && plans.length) {
+    const names = [...new Set(plans.map((p) => p.name))];
+    mutateSceneModel({ home: ctx.home, env: ctx.env, platform: ctx.platform }, (m) => {
+      const general = m.workbench.scenes.general;
+      const have = new Set(general.skills.map((s) => s.split('@')[0]));
+      const add = names.filter((n) => !have.has(n));
+      if (add.length) general.skills = [...general.skills, ...add];
+      applied.addedToGeneral = add;
+    });
+  }
   if (projectOnly && root && !existsSync(projectConfigPath(root))) {
     saveProjectConfig(root, {
       name: root.split('/').pop(),

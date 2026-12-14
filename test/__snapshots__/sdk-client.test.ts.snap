@@ -12,7 +12,7 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
     },
   ],
   "harness.add": {
-    "scene": "work",
+    "scene": "dev",
     "status": "ok",
   },
   "harness.add.dup": {
@@ -26,31 +26,53 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
     "status": "undefined-mcp",
   },
   "harness.list": {
-    "active": null,
+    "active": "work",
     "harnesses": [
+      {
+        "mcp": [],
+        "model": null,
+        "name": "general",
+        "scene": "general",
+      },
+      {
+        "mcp": [],
+        "model": null,
+        "name": "work",
+        "scene": "work",
+      },
       {
         "mcp": [
           "search",
         ],
         "model": "sonnet",
         "name": "dev",
-        "scene": "work",
+        "scene": "dev",
       },
     ],
   },
   "harness.remove": {
-    "status": "ok",
+    "agents": [
+      "claude-code",
+    ],
+    "projects": [],
+    "scene": "dev",
+    "status": "in-use",
   },
   "harness.remove.missing": {
-    "status": "missing",
+    "agents": [
+      "claude-code",
+    ],
+    "projects": [],
+    "scene": "dev",
+    "status": "in-use",
   },
   "harness.removeMcp": {
     "status": "ok",
   },
   "harness.restore": {
     "projectionFiles": [
-      "<PROJ>/.mcp.json",
       "<PROJ>/.claude/settings.json",
+      "<PROJ>/.mcp.json",
     ],
     "restored": false,
     "restoredFiles": [],
@@ -60,7 +82,7 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
     "status": "ok",
   },
   "harness.setScene": {
-    "status": "ok",
+    "status": "deprecated",
   },
   "harness.use": {
     "status": "ok",
@@ -69,7 +91,7 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
         "dryRun": false,
         "harness": "dev",
         "kind": "scene",
-        "scene": "work",
+        "scene": "dev",
         "sceneMissing": false,
       },
       {
@@ -84,8 +106,8 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
               "path": "<HOME>/.claude/skills.bak.<ts>",
             },
             {
-              "code": "link.copy",
-              "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+              "code": "prune.kept",
+              "message": "(未 prune，保留) <HOME>/.claude/skills/alpha",
             },
             {
               "code": "backup.created",
@@ -94,8 +116,8 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
               "path": "<PROJ>/.claude/skills.bak.<ts>",
             },
             {
-              "code": "link.copy",
-              "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+              "code": "prune.kept",
+              "message": "(未 prune，保留) <PROJ>/.claude/skills/gamma",
             },
           ],
           "blocked": false,
@@ -105,50 +127,50 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
               "已备份全局视图 ->",
               "<HOME>/.claude/skills.bak.<ts>",
             ],
-            "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
+            "(未 prune，保留) <HOME>/.claude/skills/alpha",
             [
               "已备份项目视图 ->",
               "<PROJ>/.claude/skills.bak.<ts>",
             ],
-            "copy <HOME>/.skills-registry/gamma/2.0.0 -> <PROJ>/.claude/skills/gamma",
+            "(未 prune，保留) <PROJ>/.claude/skills/gamma",
           ],
           "missingProjectConfig": false,
           "summary": {
             "dryRun": false,
-            "globalCount": 1,
-            "projectCount": 1,
-            "scene": "work",
+            "globalCount": 0,
+            "projectCount": 0,
+            "scene": "dev",
           },
           "warnings": [],
         },
       },
       {
-        "kind": "mcp",
-        "result": {
-          "actions": [
-            {
-              "code": "mcp.written",
-              "message": "已写入 1 个 MCP server -> <PROJ>/.mcp.json",
-            },
-          ],
-          "errors": [],
-          "target": "<PROJ>/.mcp.json",
-          "warnings": [],
-        },
-      },
-      {
-        "kind": "model",
-        "result": {
-          "actions": [
-            {
-              "code": "model.field.set",
-              "message": "已设置 <PROJ>/.claude/settings.json 的 model = sonnet",
-            },
-          ],
-          "errors": [],
-          "target": "<PROJ>/.claude/settings.json",
-          "warnings": [],
-        },
+        "kind": "projection",
+        "results": [
+          {
+            "actions": [
+              {
+                "code": "mcp.written",
+                "message": "已写入 server search -> <PROJ>/.mcp.json",
+              },
+            ],
+            "errors": [],
+            "target": "<PROJ>/.mcp.json",
+            "warnings": [],
+          },
+          {
+            "actions": [
+              {
+                "code": "model.written",
+                "message": "已设置模型 sonnet -> <PROJ>/.claude/settings.json",
+              },
+            ],
+            "errors": [],
+            "target": "<PROJ>/.claude/settings.json",
+            "warnings": [],
+          },
+        ],
+        "warnings": [],
       },
     ],
   },
@@ -159,7 +181,7 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
         "dryRun": true,
         "harness": "dev",
         "kind": "scene",
-        "scene": "work",
+        "scene": "dev",
         "sceneMissing": false,
       },
       {
@@ -193,32 +215,32 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
         },
       },
       {
-        "kind": "mcp",
-        "result": {
-          "actions": [
-            {
-              "code": "mcp.write.dry-run",
-              "message": "[dry-run] 将写入 server search -> <PROJ>/.mcp.json",
-            },
-          ],
-          "errors": [],
-          "target": "<PROJ>/.mcp.json",
-          "warnings": [],
-        },
-      },
-      {
-        "kind": "model",
-        "result": {
-          "actions": [
-            {
-              "code": "model.field.dry-run",
-              "message": "[dry-run] 将设置 <PROJ>/.claude/settings.json 的 model = sonnet",
-            },
-          ],
-          "errors": [],
-          "target": "<PROJ>/.claude/settings.json",
-          "warnings": [],
-        },
+        "kind": "projection",
+        "results": [
+          {
+            "actions": [
+              {
+                "code": "mcp.write.dry-run",
+                "message": "[dry-run] 将写入 server search -> <PROJ>/.mcp.json",
+              },
+            ],
+            "errors": [],
+            "target": "<PROJ>/.mcp.json",
+            "warnings": [],
+          },
+          {
+            "actions": [
+              {
+                "code": "model.write.dry-run",
+                "message": "[dry-run] 将设置模型 sonnet -> <PROJ>/.claude/settings.json",
+              },
+            ],
+            "errors": [],
+            "target": "<PROJ>/.claude/settings.json",
+            "warnings": [],
+          },
+        ],
+        "warnings": [],
       },
     ],
   },
@@ -441,9 +463,9 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
     "warnings": [],
   },
   "scene.remove.global": {
-    "scene": "work",
+    "scene": "dev",
     "scope": "global",
-    "status": "ok",
+    "status": "not-subscribed",
     "sync": {
       "actions": [
         {
@@ -453,16 +475,8 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
           "path": "<HOME>/.claude/skills.bak.<ts>",
         },
         {
-          "code": "link.copy",
-          "message": "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
-        },
-        {
-          "code": "link.copy",
-          "message": "copy <HOME>/.skills-registry/beta/1.0.0 -> <HOME>/.claude/skills/beta",
-        },
-        {
-          "code": "link.copy",
-          "message": "copy <HOME>/.skills-registry/gamma/2.0.0 -> <HOME>/.claude/skills/gamma",
+          "code": "prune.kept",
+          "message": "(未 prune，保留) <HOME>/.claude/skills/alpha",
         },
       ],
       "blocked": false,
@@ -472,15 +486,13 @@ exports[`每个 client 方法的返回结构 > claude-code，在临时主目录�
           "已备份全局视图 ->",
           "<HOME>/.claude/skills.bak.<ts>",
         ],
-        "copy <HOME>/.skills-registry/alpha/1.0.0 -> <HOME>/.claude/skills/alpha",
-        "copy <HOME>/.skills-registry/beta/1.0.0 -> <HOME>/.claude/skills/beta",
-        "copy <HOME>/.skills-registry/gamma/2.0.0 -> <HOME>/.claude/skills/gamma",
+        "(未 prune，保留) <HOME>/.claude/skills/alpha",
       ],
       "missingProjectConfig": false,
       "summary": {
         "dryRun": false,
-        "globalCount": 3,
-        "scene": "work",
+        "globalCount": 0,
+        "scene": "dev",
       },
       "warnings": [],
     },

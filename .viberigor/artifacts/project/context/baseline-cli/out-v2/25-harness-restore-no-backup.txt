@@ -1,0 +1,4 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+harness dev 的投影无备份记录（投影时目标文件原本不存在，未产生备份）。
+如需清理，请手动处理: C:\Users\018720\AppData\Local\Temp\skill-registry-baseline-home\.workbuddy\.mcp.json
+exit=0

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { parseFrontmatter } from './yaml.js';
 import type { SkillsConfig } from './config.js';
 import type { AgentProfile } from './adapters/schema.js';
-import { satisfies } from './version.js';
+import { cmpVer, satisfies } from './version.js';
 import type { SkillMeta } from './types.js';
 
 // registryDir：当前生效的 registry 目录（由调用方按 share_registry 解析，见 config.resolveRegistryDir）。
@@ -46,7 +46,7 @@ export function listSkills(registryDir: string): SkillMeta[] {
   return out;
 }
 
-// 按 name + range 选满足的最高版本
+// 按 name + range 选满足的最高版本（按语义版本比较，与解析器的 pickBest 相同）
 export function getSkill(
   registryDir: string,
   name: string,
@@ -56,7 +56,7 @@ export function getSkill(
   if (all.length === 0) return undefined;
   const sat = all.filter((s) => satisfies(s.version, range));
   if (sat.length === 0) return undefined;
-  return sat.sort((a, b) => (a.version < b.version ? 1 : -1))[0];
+  return sat.sort((a, b) => cmpVer(b.version, a.version))[0]; // 语义版本（I-009）
 }
 
 // ---- 迁移：把现有 ~/.<agent>/skills/* 规划/复制进 registry ----

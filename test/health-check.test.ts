@@ -1,9 +1,15 @@
 // registry-foundation C5 任务 6.1、6.2：健康检查（规格 health-check，除 --fix 之外的全部要求）。
+import { cli as sceneCli } from './_cli.js';
+import { buildFixture as sceneFixture, sandboxEnv as sceneEnv } from './fixtures/scene-legacy/build.js';
+import { readWorkbench as sceneReadWb, updateWorkbench as sceneUpdateWb, workbenchPath as sceneWbPath } from '../src/scenes/store.js';
+import { existsSync as sceneExists, statSync as sceneStat } from 'node:fs';
+import { relative as sceneRel, dirname as sceneDirname } from 'node:path';
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { saveProjectConfig } from '../src/config.js';
+import { readHarnessLock } from '../src/lock.js';
 import { createClient } from '../src/sdk/index.js';
 import { cli, makeCwd } from './_cli.js';
 import { skillMd } from './_zip.js';
@@ -171,7 +177,11 @@ describe('检出投影被外部改动', () => {
     return c;
   }
   const lockFile = () => client().context.paths.harnessLockFile;
-  const lockField = (key: string): string => /"(.*)"/.exec(readFileSync(lockFile(), 'utf8').split('\n').find((l) => l.startsWith(`${key} =`))!)![1].replace(/\\\\/g, '\\');
+  // scene-model 任务 2.7：harness.lock 改为按目标文件分条（schema 2），不再有顶层 mcp_file / model_file 行，改用读取函数取路径。
+  const lockField = (key: 'mcp_file' | 'model_file'): string => {
+    const lock = readHarnessLock(lockFile())!;
+    return (key === 'mcp_file' ? lock.mcpFile : lock.modelFile)!;
+  };
 
   it('投影后未改动：通过', () => {
     const r = useHarness().doctor.check();
@@ -208,7 +218,8 @@ describe('检出投影被外部改动', () => {
     writeFileSync(lockFile(), kept.join('\n'));
     const r = c.doctor.check();
     expect(item(r, 'harness.mcp')).toMatchObject({ level: 'warn' });
-    expect(item(r, 'harness.mcp')!.message).toContain('无法判断，重新执行 harness use 后可检查');
+    // scene-model 任务 7.8：harness use 触发迁移，提示改为新命令
+    expect(item(r, 'harness.mcp')!.message).toContain('无法判断，重新执行 skills use 后可检查');
     expect(item(r, 'harness.model')!.message).toContain('无法判断');
   });
 });
@@ -249,5 +260,128 @@ describe('命令行 doctor：默认只报告', () => {
     const body = JSON.parse(cli([...AGENT, '--json', 'doctor'], { home, cwd }).out);
     expect(body.ok).toBe(true);
     expect(body.data).toEqual(JSON.parse(JSON.stringify(client('claude-code', cwd).doctor.check())));
+  });
+});
+
+// scene-model 任务 5.6：摘要按目标逐条检查（含 Codex 的 TOML）；迁移状态检查
+describe('scene-model：按目标的投影检查与迁移状态', () => {
+  function sm(agent: string, migrate = true) {
+    const home = mkdtempSync(join(tmpdir(), 'hc-sm-'));
+    const fx = sceneFixture('multi-diff', home);
+    const run = (cwd: string, ...args: string[]) => sceneCli(args, { home, cwd, env: sceneEnv(home, agent) });
+    if (migrate) expect(run(home, 'migrate', '--apply').code).toBe(0);
+    if (migrate) {
+      sceneUpdateWb(sceneWbPath(home), (w) => {
+        w.mcp.search = { name: 'search', type: 'stdio', command: 'npx' };
+        w.scenes.work.mcp = ['search'];
+        w.scenes.work.model = { name: 'o3' };
+      });
+    }
+    const doctor = (cwd = home) => JSON.parse(run(cwd, 'doctor', '--json').out).data.items as Array<{ id: string; level: string; message: string; path?: string }>;
+    const tree = (): Record<string, string> => {
+      const out: Record<string, string> = {};
+      const walk = (d: string): void => {
+        for (const n of readdirSync(d)) {
+          const p = join(d, n);
+          if (sceneStat(p).isDirectory()) walk(p);
+          else out[sceneRel(home, p)] = readFileSync(p, 'base64');
+        }
+      };
+      walk(home);
+      return out;
+    };
+    return { home, project: fx.project, run, doctor, tree, done: () => rmSync(home, { recursive: true, force: true }) };
+  }
+
+  it('Codex 的 TOML：手改受管表里的 command 被检出', () => {
+    const t = sm('codex');
+    try {
+      t.run(t.home, 'use', 'work');
+      expect(t.doctor().filter((i) => i.level === 'warn' && i.message.includes('被外部改动'))).toEqual([]);
+      const file = join(t.home, '.codex', 'config.toml');
+      writeFileSync(file, readFileSync(file, 'utf8').replace('command = "npx"', 'command = "hand"'));
+      const hits = t.doctor().filter((i) => i.message.includes('被外部改动'));
+      expect(hits).toHaveLength(1);
+      expect(hits[0].path).toBe(file);
+      expect(hits[0].message).toContain('skills use');
+    } finally {
+      t.done();
+    }
+  });
+
+  it('多个目标逐条检查：只报告被手改的那个文件', () => {
+    const t = sm('claude-code');
+    try {
+      t.run(t.home, 'use', 'work');
+      t.run(t.project, 'use', 'work', '--scope', 'project');
+      const projectFile = join(t.project, '.mcp.json');
+      const doc = JSON.parse(readFileSync(projectFile, 'utf8'));
+      doc.mcpServers.search.command = 'hand';
+      writeFileSync(projectFile, JSON.stringify(doc));
+      const hits = t.doctor().filter((i) => i.message.includes('被外部改动'));
+      expect(hits.map((h) => h.path)).toEqual([projectFile]);
+    } finally {
+      t.done();
+    }
+  });
+
+  it('只改了定义库、尚未重新投影：不报告外部改动', () => {
+    const t = sm('claude-code');
+    try {
+      t.run(t.home, 'use', 'work');
+      t.run(t.home, 'mcp', 'edit', 'search', '--command', 'uvx');
+      expect(t.doctor().some((i) => i.message.includes('被外部改动'))).toBe(false);
+    } finally {
+      t.done();
+    }
+  });
+
+  it('未完成迁移的残留：报错并提示下一条命令会自动复原；doctor 不改动文件', () => {
+    const t = sm('claude-code');
+    try {
+      writeFileSync(join(sceneDirname(sceneWbPath(t.home)), 'workbench.migration.json'), '{}');
+      const before = t.tree();
+      const hit = t.doctor().find((i) => i.id === 'migration.residue')!;
+      expect(hit.level).toBe('error');
+      expect(hit.message).toContain('自动复原');
+      expect(t.tree()).toEqual(before);
+    } finally {
+      t.done();
+    }
+  });
+
+  it('被 --skip-agent 排除的 Agent：警告', () => {
+    const t = sm('claude-code');
+    try {
+      sceneUpdateWb(sceneWbPath(t.home), (w) => void (w.skippedAgents = ['codex']));
+      const hit = t.doctor().find((i) => i.id === 'migration.skipped')!;
+      expect(hit.level).toBe('warn');
+      expect(hit.message).toContain('codex');
+    } finally {
+      t.done();
+    }
+  });
+
+  it('共享场景文件无法解析：报错', () => {
+    const t = sm('claude-code');
+    try {
+      writeFileSync(sceneWbPath(t.home), 'scenes = [');
+      expect(t.doctor().find((i) => i.id === 'workbench')!.level).toBe('error');
+    } finally {
+      t.done();
+    }
+  });
+
+  it('未迁移时 doctor 不触发迁移、不写文件', () => {
+    const t = sm('claude-code', false);
+    try {
+      const before = t.tree();
+      t.doctor();
+      expect(sceneExists(sceneWbPath(t.home))).toBe(false);
+      expect(t.tree()).toEqual(before);
+      void sceneReadWb;
+    } finally {
+      t.done();
+    }
   });
 });

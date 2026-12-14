@@ -1,4 +1,7 @@
 // registry-foundation C6 任务 7.3：每个目标保留最近 20 份备份（规格 backup-restore“每个目标保留最近 20 份备份”“保留上限不删除仍在使用的备份”）。
+import { buildFixture as sceneFixture, sandboxEnv as sceneEnv } from './fixtures/scene-legacy/build.js';
+import { buildContext as sceneContext } from '../src/sdk/context.js';
+import { readProjectionLock as sceneReadLock, writeProjectionLock as sceneWriteLock } from '../src/lock.js';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -152,5 +155,47 @@ describe('保留上限不删除仍在使用的备份', () => {
     expect(existsSync(planted[0])).toBe(true);
     expect(removed).not.toContain(planted[0]);
     expect(removed).toHaveLength(30 - 20 - 1);
+  });
+});
+
+// scene-model 任务 5.6：迁移备份不清理；投影记录中任一目标的备份不清理
+describe('scene-model：保留清理', () => {
+  const stamp = (i: number) => `2026-12-14T01-02-${String(i).padStart(2, '0')}-000Z`;
+
+  it('迁移备份被保留；投影记录中每个目标记录的备份都被保留', () => {
+    const home = mkdtempSync(join(tmpdir(), 'br-sm-'));
+    try {
+      sceneFixture('multi-diff', home);
+      const ctx = sceneContext({ agent: 'claude-code', home, env: sceneEnv(home) });
+      const userFile = ctx.profile.mcpConfigPaths!.user;
+      const modelFile = ctx.profile.modelConfig!.filePath!;
+      for (const f of [userFile, modelFile]) {
+        mkdirSync(dirname(f), { recursive: true });
+        writeFileSync(f, '{}');
+        for (let i = 10; i < 40; i++) writeFileSync(`${f}.bak.${stamp(i)}`, '{}');
+      }
+      const migration = `${ctx.paths.configFile}.pre-scene-model.${stamp(1)}`;
+      mkdirSync(dirname(migration), { recursive: true });
+      writeFileSync(migration, 'old');
+      // 两个目标各自记录最早的一份备份
+      sceneWriteLock(
+        {
+          harness: 'work',
+          targets: [
+            { file: userFile, mcp: true, modelSide: false, managed: ['s'], backup: `${userFile}.bak.${stamp(10)}`, scene: 'work' },
+            { file: modelFile, mcp: false, modelSide: true, managed: [], model: 'opus', backup: `${modelFile}.bak.${stamp(10)}`, scene: 'work' },
+          ],
+        },
+        ctx.paths.harnessLockFile,
+      );
+      expect(sceneReadLock(ctx.paths.harnessLockFile)!.targets).toHaveLength(2);
+      pruneBackups(ctx);
+      expect(existsSync(`${userFile}.bak.${stamp(10)}`)).toBe(true);
+      expect(existsSync(`${modelFile}.bak.${stamp(10)}`)).toBe(true);
+      expect(existsSync(`${userFile}.bak.${stamp(11)}`)).toBe(false); // 其余超出保留数的被清理
+      expect(existsSync(migration)).toBe(true);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

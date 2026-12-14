@@ -40,11 +40,15 @@
 - **THEN** 测试失败
 
 ### Requirement: 位置信息只声明、不写入
-系统 SHALL 把指令文件、环境变量的位置，以及 TOML 与 YAML 格式的 MCP 位置作为只读声明保存；本变更 MUST NOT 向这些位置写入任何内容。`codex` 的 MCP 在本变更内 SHALL 仍表现为“未配置，跳过”。
+系统 SHALL 把指令文件、环境变量的位置，以及 YAML 格式的 MCP 位置作为只读声明保存，MUST NOT 向这些位置写入任何内容（指令文件与环境变量由后续变更 `scene-facets` 接入）。TOML 格式的 MCP 位置（`codex`）SHALL 可被写入，规则见 `mcp-library`；`codex` 的模型位置为其 `config.toml` 顶层的 `model`，规则见 `model-tiers`。
 
-#### Scenario: Codex 的 MCP 投影保持跳过
-- **WHEN** 对 `codex` 执行带 MCP 的 harness 应用
-- **THEN** 输出与改动前相同，不创建或修改 `~/.codex/config.toml`
+#### Scenario: Codex 的 MCP 可写入
+- **WHEN** 对 `codex` 执行带 MCP 的 `use`
+- **THEN** `~/.codex/config.toml` 中出现对应的受管表，不再报告“未配置，跳过”
+
+#### Scenario: 指令文件仍不写入
+- **WHEN** 执行任意 `use`
+- **THEN** 各 Agent 的指令文件与环境变量位置都不被创建或修改
 
 ### Requirement: 检测规则不变并可附带可执行文件证据
 系统 SHALL 以现有规则判断“已检测到”（视图目录的上级存在，含主目录与磁盘根的特例），对全部内置与自定义 Agent 的结果 MUST 与改动前相同。系统 MAY 另外报告该 Agent 的可执行文件是否能在 `PATH` 中找到，该证据 MUST 只通过检查文件是否存在得到，MUST NOT 执行任何程序，也 MUST NOT 改变“已检测到”的结果。
@@ -63,3 +67,17 @@
 #### Scenario: 设置了 CODEX_HOME
 - **WHEN** 环境变量 `CODEX_HOME` 指向另一个目录，查询 `codex` 的信息
 - **THEN** 路径与未设置时相同，结果含一条告警说明不跟随
+
+### Requirement: 适配描述给出配置面支持与档位预设
+系统 SHALL 由每个 Agent 的适配描述推导出它对技能、MCP、模型各面的支持情况（支持写入、只声明、不具备），并给出它的缺省档位预设。`agent list` SHALL 对每个内置与自定义 Agent 显示：是否检测到、是否已配置、视图目录、MCP 文件与格式、模型写入方式、各面支持情况、档位预设、是否被迁移排除。
+
+#### Scenario: agent list
+- **WHEN** 检测到 claude-code，运行 `skills agent list`
+- **THEN** claude-code 一行显示已检测到、MCP 为 JSON、模型写入 `settings.json`、档位预设 `claude`
+
+### Requirement: 用户声明 Agent 的路径
+`agent set-path <agent> <面> <路径>` SHALL 把路径写入 `agents.toml` 中该 Agent 的条目（只支持技能目录、MCP、模型三个面），其他条目与键保持不变；该取值的证据等级记为“未验证”并注明“用户声明”。面不受支持时 SHALL 报错不写。
+
+#### Scenario: 设置 MCP 路径
+- **WHEN** 运行 `skills agent set-path trae mcp D:/x/mcp.json`
+- **THEN** `agents.toml` 中 trae 的 MCP 路径为该值，其他 Agent 条目不变

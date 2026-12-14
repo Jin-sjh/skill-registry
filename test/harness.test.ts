@@ -106,7 +106,7 @@ describe('projectMcp 合并重建', () => {
   it('未配置 MCP 路径的 agent 跳过投影并提示', () => {
     const { dir, mcpFile, lockPath } = tempDir();
     try {
-      const profile = resolveProfile('codex'); // codex 未配置 mcpConfigPaths
+      const profile = resolveProfile('gemini'); // gemini 未配置 mcpConfigPaths（codex 自 scene-model 5.4 起有 TOML 投影）
       const result = projectMcp({ name: 'code', definitions: DEFINITIONS, enabled: ['search'], profile, target: mcpFile, lockPath, dryRun: false });
       expect(result.warnings.some((w) => w.includes('未配置 MCP 投影路径'))).toBe(true);
       expect(existsSync(mcpFile)).toBe(false);

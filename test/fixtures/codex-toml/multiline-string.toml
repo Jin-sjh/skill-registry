@@ -1,0 +1,20 @@
+# 用户的 Codex 配置
+model = "gpt-5" # 主模型
+approval_policy = "on-request"
+
+[notes]
+text = """
+[mcp_servers.fake]
+这不是表头
+"""
+
+[mcp_servers.search]
+command = "npx"
+args = ["-y", "mcp-search"]
+
+[mcp_servers.search.env]
+TOKEN = "abc"
+
+# 用户的注释：属于下面的表
+[mcp_servers.mine]
+command = "mine"

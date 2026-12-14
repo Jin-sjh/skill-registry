@@ -16,7 +16,8 @@ afterEach(() => {
 function setup(agent = 'workbuddy') {
   const home = mkdtempSync(join(tmpdir(), 'sr-digest-'));
   homes.push(home);
-  const env = { USERPROFILE: home, HOME: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local') };
+  // scene-model 任务 7.8：本文件固定旧 harness 投影引擎（src/harness.ts）的行为；打开自动迁移后它只在内部旧写入模式下可达
+  const env = { USERPROFILE: home, HOME: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'), SKILLS_LEGACY_WRITES: '1' };
   const c = createClient({ agent, home, env });
   c.mcp.add({ name: 'search', type: 'stdio', command: 'npx', args: ['-y', 'mcp-search'], env: { B: '2', A: '1' } });
   c.mcp.add({ name: 'db', type: 'remote', url: 'https://mcp.example.com/db' });
@@ -31,7 +32,7 @@ function setup(agent = 'workbuddy') {
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 describe('投影时记录摘要', () => {
-  it('锁里有 mcp_digest 与 model_digest，与从目标文件重算的结果一致，schema 仍为 1', () => {
+  it('锁里有 mcp_digest 与 model_digest，与从目标文件重算的结果一致', () => {
     const { c, lockPath, modelConfig } = setup();
     c.harness.use('dev', { dryRun: false });
     const lock = readHarnessLock(lockPath)!;
@@ -40,9 +41,11 @@ describe('投影时记录摘要', () => {
     expect(currentMcpDigest(lock.mcpFile!, lock.managedMcp)).toBe(lock.mcpDigest);
     expect(currentModelDigest(lock.modelFile!, modelConfig, lock.model!)).toBe(lock.modelDigest);
     const raw = parse(readFileSync(lockPath, 'utf8')) as Record<string, unknown>;
-    expect(raw.schema).toBe('1');
-    expect(raw.mcp_digest).toBe(lock.mcpDigest);
-    expect(raw.model_digest).toBe(lock.modelDigest);
+    // scene-model 任务 2.7：投影记录改为 schema 2（按目标文件分条），摘要按条记录。原断言 schema 仍为 1 是 registry-foundation 的约束。
+    expect(raw.schema).toBe('2');
+    const targets = raw.targets as Record<string, unknown>[];
+    expect(targets.find((t) => t.file === lock.mcpFile)!.mcp_digest).toBe(lock.mcpDigest);
+    expect(targets.find((t) => t.file === lock.modelFile)!.model_digest).toBe(lock.modelDigest);
   });
 
   it('claude-settings 形状的模型投影同样记录摘要', () => {

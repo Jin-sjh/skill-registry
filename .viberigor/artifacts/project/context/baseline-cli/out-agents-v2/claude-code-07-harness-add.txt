@@ -1,0 +1,4 @@
+harness 已并入场景，harness 命令已过期：改用 skills use <场景>、skills scene …（本命令仍可用）
+--scene work 已被忽略：harness 已并入场景，新建的场景 dev 就是它本身
+已新建场景 dev（即 harness dev，MCP/模型待配置）
+exit=0

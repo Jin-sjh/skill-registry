@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { format } from 'node:util';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { runCli } from '../src/cli/entry.js';
+import { HARNESS_DEPRECATED } from '../src/sdk/index.js';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'legacy-baseline');
 const BASE_HOME = 'C:\\Users\\018720\\AppData\\Local\\Temp\\skill-registry-baseline-home';
@@ -44,6 +45,9 @@ function sandboxEnv(home: string, agent: string): Record<string, string> {
     APPDATA: join(home, 'AppData', 'Roaming'),
     LOCALAPPDATA: join(home, 'AppData', 'Local'),
     SKILLS_AGENT: agent,
+    // scene-model 任务 7.8：打开自动迁移后，旧实现只在内部旧写入模式下可达（构造迁移前配置用）；
+    // 本文件继续固定它的输出，新行为的基线见 capture-v2（任务 7.6）
+    SKILLS_LEGACY_WRITES: '1',
   };
 }
 
@@ -70,6 +74,9 @@ function normalize(s: string, root: string): string {
     .split(slash(root))
     .join('<HOME>')
     .replace(/\.bak\.[0-9T:.-]+Z/g, '.bak.<ts>')
+    .split('\n')
+    .filter((l) => l !== HARNESS_DEPRECATED) // scene-model 任务 7.3：harness 命令多一行过期提示，其余输出不变
+    .join('\n')
     .trimEnd();
 }
 
@@ -137,10 +144,26 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     }
   }
 
+  // scene-model C0（任务 1.3）补入的条目，注释写明由哪一组改变：
+  // C3：空订阅不再表示全部（01、02、05、26、29）、add/use 不隐式建场景（03、04、07）；
+  // C4：mcp remove 引用保护（28）；C6：harness 改为过期别名（12–16、18、20、21）。
   const cases: Array<[number, string]> = [
     [1, '01-list-empty.txt'],
+    [2, '02-store-prune-preview.txt'],
+    [3, '03-add-alpha-work.txt'],
+    [4, '04-add-beta-work.txt'],
     [5, '05-list.txt'],
+    [7, '07-use-work.txt'],
+    [12, '12-harness-add.txt'],
+    [13, '13-harness-add-mcp.txt'],
+    [14, '14-harness-use-dry.txt'],
+    [15, '15-harness-use.txt'],
+    [16, '16-harness-use-again.txt'],
+    [18, '18-harness-list.txt'],
+    [20, '20-harness-use-missing-scene-add.txt'],
+    [21, '21-harness-use-missing-scene.txt'],
     [26, '26-list-project.txt'],
+    [28, '28-mcp-remove.txt'],
     [29, '29-list-final.txt'],
   ];
   it.skipIf(!home).each(cases)('第 %i 条与旧基线 %s 一致', (n, file) => {
@@ -154,6 +177,13 @@ describe('capture.sh 序列中将被重新冻结的条目', () => {
     '  list                   显示 global/project/effective 三组',
     '  why <name>             解释技能来源与依赖',
     '  doctor                 扫描未声明的 depends_on',
+    // scene-model 任务 7.6：场景模型改写的几行（新帮助由 out-v2 基线固定）
+    '技能注册表 CLI (pnpm 范式 · 全局/项目/场景三维管理 + harness 环境预设)',
+    '  use <scene>            统一切换 active_scene 并 sync',
+    '  add <name> [--project] [--scene <scene>]',
+    '  remove <name> [--project] [--scene <scene>]',
+    '  harness ...            环境预设切换（harness list 查看子命令）',
+    '  mcp ...                MCP 定义库管理（mcp list 查看子命令）',
   ];
   it.skipIf(!home)('第 30 条：旧帮助的每一行仍按原顺序出现', () => {
     const now = normalize(outputs.get(30) ?? '', home!).split('\n');
@@ -196,12 +226,25 @@ describe('capture-agents.sh 序列中将被重新冻结的条目', () => {
       writeSkill(home, 'demo-beta', '1.0.0');
       writeSkill(home, 'legacy-one', '1.0.0', join(home, ...viewRel.split('/'), 'legacy-one'));
       const env = sandboxEnv(home, agent);
-      const steps = [['init'], ['init', '--apply'], ['add', 'demo-alpha', '--scene', 'work'], ['sync'], ['list']];
+      const steps = [
+        ['init'],
+        ['init', '--apply'],
+        ['add', 'demo-alpha', '--scene', 'work'],
+        ['sync'],
+        ['list'],
+        ['harness', 'add', 'dev', '--scene', 'work'],
+        ['harness', 'use', 'dev', '--dry-run'],
+      ];
       steps.forEach((step, i) => outputs.set(i + 1, run(legacy(step), home, proj, env)));
     }
+    // scene-model C0（任务 1.3）补入：02（import 把技能加入 general，C6）、03（add 不隐式建场景，C3）、06、07（harness 别名，C6）。
     const cases: Array<[number, string]> = [
       [1, `${agent}-01-init-preview.txt`],
+      [2, `${agent}-02-init-apply.txt`],
+      [3, `${agent}-03-add.txt`],
       [5, `${agent}-05-list.txt`],
+      [6, `${agent}-06-harness-add.txt`],
+      [7, `${agent}-07-harness-use-dry.txt`],
     ];
     it.skipIf(!home).each(cases)(`${agent} 第 %i 条与旧基线 %s 一致`, (n, file) => {
       expect(normalize(outputs.get(n) ?? '', home!)).toBe(normalize(fixture(join('agents', file)), baseHome));

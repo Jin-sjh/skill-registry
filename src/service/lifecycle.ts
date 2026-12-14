@@ -344,8 +344,8 @@ export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: 
         agent: agent.name,
         scope: 'global',
         scene: scene.scene,
-        configFile: agent.configFile,
-        implicit: scene.subscriptions.length === 0,
+        configFile: scene.configFile ?? agent.configFile,
+        implicit: scene.implicit,
       });
     }
     const views: Array<['global' | 'project', string | undefined]> = [
@@ -366,7 +366,7 @@ export function uninstallSkill(ctx: AgentContext, opts: UninstallOptions, deps: 
       scope: 'project',
       scene: scene.scene,
       configFile: shared.project!.configFile,
-      implicit: scene.subscriptions.length === 0,
+      implicit: scene.implicit,
     });
   }
 

@@ -1,9 +1,10 @@
 // 来源索引（registry-foundation design D2）：注册表根目录的 .skills-sources.toml，记录每个入库版本从哪来、内容哈希是多少。
 // 放在注册表根而不是版本目录里：版本目录的内容会被链接进视图并计入 lock 的哈希，记录不能成为技能内容的一部分。
 // 写入：O_EXCL 锁文件互斥，锁内重新读取、合并、临时文件加改名。损坏时抛错，不当作“没有记录”。
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
+import { withFileLock } from '../fslock.js';
 import { q } from '../lock.js';
 import { SdkError } from '../sdk/errors.js';
 
@@ -91,38 +92,6 @@ export interface UpdateSourcesOptions {
   staleMs?: number; // 锁文件多久没动视为残留，缺省 10 分钟
 }
 
-function sleepSync(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function acquire(lockPath: string, waitMs: number, staleMs: number): void {
-  const deadline = Date.now() + waitMs;
-  for (;;) {
-    try {
-      closeSync(openSync(lockPath, 'wx'));
-      return;
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      // Windows 上锁文件正被另一进程删除时，创建会短暂报 EPERM，按“被占用”处理
-      if (code !== 'EEXIST' && code !== 'EPERM') throw e;
-    }
-    try {
-      if (Date.now() - statSync(lockPath).mtimeMs > staleMs) {
-        rmSync(lockPath, { force: true }); // 残留锁：接管
-        continue;
-      }
-    } catch {
-      continue; // 锁刚被释放，立即重试
-    }
-    if (Date.now() >= deadline) {
-      throw new SdkError('REGISTRY_INDEX_LOCKED', `来源索引正被另一个进程写入（${lockPath}），等待超时，未写入。请稍后重试。`, {
-        path: lockPath,
-      });
-    }
-    sleepSync(25);
-  }
-}
-
 // 在写锁内读取当前记录，交给 mutate，结果写回。mutate 抛错或索引损坏时不写入，锁照常释放。
 export function updateSources(
   registryDir: string,
@@ -131,14 +100,18 @@ export function updateSources(
 ): void {
   mkdirSync(registryDir, { recursive: true });
   const lockPath = join(registryDir, SOURCES_LOCK);
-  acquire(lockPath, opts.waitMs ?? 5000, opts.staleMs ?? 10 * 60 * 1000);
-  try {
-    const next = mutate(readSources(registryDir));
-    const path = join(registryDir, SOURCES_FILE);
-    const tempPath = `${path}.tmp.${process.pid}`;
-    writeFileSync(tempPath, serialize(next));
-    renameSync(tempPath, path);
-  } finally {
-    rmSync(lockPath, { force: true });
-  }
+  const timeout = (): Error =>
+    new SdkError('REGISTRY_INDEX_LOCKED', `来源索引正被另一个进程写入（${lockPath}），等待超时，未写入。请稍后重试。`, { path: lockPath });
+  withFileLock(
+    lockPath,
+    () => {
+      const next = mutate(readSources(registryDir));
+      const path = join(registryDir, SOURCES_FILE);
+      const tempPath = `${path}.tmp.${process.pid}`;
+      writeFileSync(tempPath, serialize(next));
+      renameSync(tempPath, path);
+    },
+    timeout,
+    opts,
+  );
 }
