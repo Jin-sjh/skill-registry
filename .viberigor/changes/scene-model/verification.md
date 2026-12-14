@@ -118,6 +118,13 @@
 
 | 类别 | 命令 | 结果 | 新增失败 | 历史遗留 |
 |---|---|---|---|---|
+| 类型检查 | `npx tsc --noEmit` | 通过 | 无 | 无 |
+| 构建 | `npm run build` | 通过 | 无 | 无 |
+| 全量单元与集成 | `npx vitest run`（阶段 5 修复后） | 88 个文件，1082 passed、0 failed、2 skipped | 无 | 2 skipped 为改动前就存在的条件跳过。全量并发时偶发的 30 秒超时（`registry-sources`、`scenes-store`、`sdk-exports-smoke`、`scenes-migrate-apply` 的子进程用例）单独运行均通过，属负载导致，已多次复现并记录 |
+| 命令行基线（未受影响条目） | `capture-v2.sh`、`capture-agents-v2.sh` 后与 `out-v2`、`out-agents-v2` 做 `diff -r` | 两份均无差异 | 无 | 无 |
+| 命令行基线（受影响条目） | 见“7.6 基线差异”表 | 受影响条目已重新冻结，原因逐条写明 | 无 | 无 |
+| 沙箱走查（本变更） | `node .viberigor/changes/scene-model/evidence/walkthrough-scene.mjs` | 10/10 | 无 | 无 |
+| 沙箱走查（历史） | registry-foundation 的 `walkthrough.mjs` | 8/10：该脚本假定“空订阅 = 全部技能”，新模型下不成立；在临时副本里加两条 `add … --scene general` 后 10/10 | 属有意的行为变化（空订阅展开为显式列表） | 归档脚本未改；是否改写留给用户决定 |
 
 ## 审查
 
@@ -136,12 +143,48 @@
 
 ## QA
 
+本变更的用户界面是命令行与 SDK，QA 以沙箱里真实运行 CLI 的走查完成（`evidence/walkthrough-scene.mjs`，10 步，Windows，USERPROFILE、HOME、APPDATA、LOCALAPPDATA 全覆盖，清空三个 Agent 配置目录变量；走查前后真实 `~/.claude`、`~/.codex`、`~/.codebuddy` 未变）：
+
+| 路径 | 步骤 | 结果 |
+|---|---|---|
+| 只读命令不写盘 | 1 | 通过：未迁移时 list/show 等只读命令零写入，提示走 stderr |
+| 校验失败不迁移 | 2 | 通过：`use` 目标场景不存在时不迁移、不写 |
+| 迁移预览与应用 | 3 | 通过：预览零写入；应用后生成 `workbench.toml` 与 schema 2 配置，备份齐全 |
+| 多 Agent 切换与投影 | 4 | 通过：JSON（claude-code、codebuddy）与 TOML（codex）投影，三种模型字段形态 |
+| 项目固定与取消 | 5 | 通过：固定后项目视图不随全局变，取消后跟随 |
+| 抓取 | 6 | 通过 |
+| 导出导入往返 | 7 | 通过：导出不含密钥，导入提示补填 |
+| Codex 投影复原 | 8 | 通过：`restore` 后手写条目保留 |
+| 崩溃恢复 | 9 | 通过：迁移中途被终止后下次命令自动复原 |
+| 迁移回滚 | 10 | 通过：`migrate --rollback --apply` 逐字节复原 |
+
+未做的人工项：桌面端界面未在真实 Electron 里点过（桌面端只做了 IPC 与特征测试层面的适配，见未覆盖）。
+
 ## 验收条件
 
 | 验收条件 | 证据（测试名、命令输出或可观察结果） | 结论 |
 |---|---|---|
+| 1 旧配置自动迁移 | `scenes-migrate-plan`（场景生成、空订阅展开、同名合并与覆盖）、`scenes-migrate-verify`（迁移前后生效集合、MCP、模型投影相同，含未配置的 Agent）、`scenes-migrate-apply`（备份、二次不重复、逐次抛错后逐字节复原、提交前被杀自动复原、并发锁、拿锁后输入变化、半截备份）、走查第 3、9、10 步 | 通过 |
+| 2 `use` 行为 | `scene-use`（场景不存在零写入、默认收窄只删本工具物化条目、`--keep`、全部 Agent、一个失败不影响其余、多 Agent 项目锁）；`scene-scope` | 通过 |
+| 3 不带 `--prune` 不删 | `api-characterization`、`legacy-output`、`scene-use` 中 sync/add/remove 用例；基线 `diff -r` 无差异 | 通过 |
+| 4 `add`/`remove` 校验 | `scene-add-remove`（不存在的技能、不可解析版本、不存在的场景，配置逐字节不变；`remove` 未订阅提示） | 通过 |
+| 5 项目固定 | `scene-scope`、`scene-use`、走查第 5 步 | 通过 |
+| 6 四种创建方式 | `scene-commands`（空白、复制）、`scene-capture`（含档位确认路径）、`scene-portable`（往返、不含密钥、缺失技能提示；阶段 5 补强脱敏） | 通过 |
+| 7 模型档位 | `model-tiers`、`scenes-effective`、`projection-codex*`；三个 Agent 字段形态与无映射跳过 | 通过 |
+| 8 MCP | `mcp-library`（被引用拒绝、`--force`、多个 `--env` 与含逗号的值）、`projection-codex-toml`（含阶段 5 对用户内容的保护）、JSON 投影手写条目逐字节保留 | 通过 |
+| 9 I-002、I-009 | `scenes-toml`（反斜杠与双引号名字）、`resolver`（选出 `1.10.0`） | 通过 |
+| 10 `uninstall`、`why`、`list`、`store orphans`、`doctor` | `lifecycle-uninstall`、`inventory-why`、`inventory-orphans`、`inventory-scene-model`、`health-check`、`health-fix`；结论与迁移前一致 | 通过 |
+| 11 命令行基线 | `out-v2`、`out-agents-v2` 两份基线 `diff -r` 无差异；7.6 差异表逐条写明原因；`api-characterization` 未改动通过；`api-harness-characterization` 的修改逐条写明 | 通过（偏离见规格一致性 W5） |
+| 12 沙箱走查 | `walkthrough-scene.mjs` 10/10；走查前后真实 Agent 目录未变 | 通过 |
 
 ## 未覆盖的范围
+
+- 桌面端（Electron）没有在真实界面里点过，只覆盖 IPC 与特征测试。
+- 审查 nit 7–14 未处理（收窄只按名字判定、Codex 投影多空行、导出带出本机路径与凭据 URL、盘符大小写、`SKILLS_LEGACY_WRITES` 无环境守卫、`--rollback` 中途失败半回退、`__proto__` 场景名、capture 丢未建模字段）。
+- 规格一致性已知偏离 W2（SDK `scene.pin/unpin`）、W4（旧写入开关与 `autoMigrate`）、W5（`legacy-output` 未改断言）、W7（密钥参数形态），阶段 6 同步规格时处理。
+- 脱敏是启发式，可能漏掉不含常见关键词与前缀的凭据，也会多遮一些；使用者仍应在分享导出文件前自行查看。
+- 只在 Windows 沙箱里走查；macOS 与 Linux 靠单元与集成测试，没有走查。
+- 归档的 registry-foundation 走查脚本在新模型下 8/10（见回归验证），未改。
 
 ## 交付
 
