@@ -53,6 +53,9 @@ describe('状态接口持久缓存', () => {
     expect(b).not.toBe(a);
     expect(JSON.stringify(b.data)).toContain('skill-b');
 
+    await api.dispatch('health.check', {}); // 只读检查不应使缓存失效
+    expect(await api.dispatch('library.list', {})).toBe(b);
+
     expect((await api.dispatch('scene.add', { name: 'work' })).ok).toBe(true); // 应用内写操作：立即失效
     expect(await api.dispatch('library.list', {})).not.toBe(b);
   });

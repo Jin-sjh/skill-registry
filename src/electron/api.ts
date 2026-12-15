@@ -301,7 +301,7 @@ const handlers: Record<string, Handler> = {
 // 只读方法：不改变任何状态，调用后不使缓存失效。未列出的方法一律视为写操作（保守）。
 const READ_ONLY = new Set([
   'workbench.state', 'projects.list', 'scene.list', 'scene.show', 'library.list', 'library.why', 'library.orphans',
-  'mcp.list', 'agents.list', 'settings.get', 'backups.list',
+  'mcp.list', 'agents.list', 'settings.get', 'backups.list', 'health.check',
 ]);
 // 慢的状态接口做持久缓存（到应用重启为止）：切换页面时立即返回缓存，再在后台用文件状态快速检查是否有外部改动。
 const CACHED = new Set(['workbench.state', 'library.list']);
