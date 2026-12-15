@@ -14,6 +14,8 @@ function linkSummary(links) {
   const counts = {};
   for (const e of links.entries || []) counts[e.state] = (counts[e.state] || 0) + 1;
   const parts = Object.entries(counts).map(([k, n]) => `${esc(LINK_LABEL[k] || k)} ${n}`);
+  // 视图里有、但不在当前场景里的真实技能：单独提示，避免只显示“无技能”造成误解
+  if ((links.unmanaged || []).length) parts.push(`未纳管 ${links.unmanaged.length} 个（需导入）`);
   return parts.length ? parts.join('、') : '无技能';
 }
 

@@ -83,6 +83,6 @@ describe('client.links.status', () => {
     expect(g.scope).toBe('global');
     expect(g.entries).toEqual([]);
     expect(g.errors).toEqual([]);
-    expect(c.links.status('project')).toEqual({ scope: 'project', entries: [], errors: [] });
+    expect(c.links.status('project')).toEqual({ scope: 'project', entries: [], errors: [], unmanaged: [] });
   });
 });
