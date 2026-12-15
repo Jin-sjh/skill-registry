@@ -14,7 +14,7 @@ import {
   orderedProfiles,
 } from '../agents/resolve.js';
 import type { AgentProfile, AgentSource } from '../agents/resolve.js';
-import { createClient, createWorkbench } from '../sdk/index.js';
+import { createClient, createWorkbench, stateSignature } from '../sdk/index.js';
 import type { Client, Workbench } from '../sdk/index.js';
 
 export interface ApiResult {
@@ -303,30 +303,65 @@ const READ_ONLY = new Set([
   'workbench.state', 'projects.list', 'scene.list', 'scene.show', 'library.list', 'library.why', 'library.orphans',
   'mcp.list', 'agents.list', 'settings.get', 'backups.list',
 ]);
-// 慢的状态接口做 5 秒短缓存：界面每次切换页面都会重新请求它们，计算一次要 0.5–0.8 秒。
+// 慢的状态接口做持久缓存（到应用重启为止）：切换页面时立即返回缓存，再在后台用文件状态快速检查是否有外部改动。
 const CACHED = new Set(['workbench.state', 'library.list']);
-const CACHE_TTL_MS = 5000;
-// 任何写操作都会递增 generation；缓存只在 generation 未变时有效，所以应用内的改动立即生效。
+// 任何写操作都会递增 generation：应用内的改动让缓存立即失效，下一次读取重新计算。
 let generation = 0;
-const stateCache = new Map<string, { gen: number; at: number; value: ApiResult }>();
+type CacheEntry = { gen: number; sig: string; value: ApiResult };
+const stateCache = new Map<string, CacheEntry>();
+const revalidating = new Set<string>();
+let onStateChanged: (() => void) | undefined;
+
+// 主进程注册：后台检查到变化并刷新缓存后通知界面。
+export function setStateChangedListener(fn: () => void): void {
+  onStateChanged = fn;
+}
+
+// 后台检查：签名没变直接结束；变了才重新计算、更新缓存并通知界面。
+function revalidate(key: string, method: string, params: Params, root: string | undefined): void {
+  if (revalidating.has(key)) return;
+  revalidating.add(key);
+  setImmediate(async () => {
+    try {
+      const entry = stateCache.get(key);
+      if (!entry || entry.gen !== generation) return;
+      const sig = stateSignature(profiles().map((p) => p.name), root);
+      if (sig === entry.sig) return;
+      const gen = generation;
+      const value = result(await handlers[method](params, root));
+      if (gen === generation && value.ok) {
+        stateCache.set(key, { gen, sig, value });
+        onStateChanged?.();
+      }
+    } catch {
+      /* 后台检查失败不影响界面；下一次读取会照常计算 */
+    } finally {
+      revalidating.delete(key);
+    }
+  });
+}
 
 export async function dispatch(method: string, params: Params = {}): Promise<ApiResult> {
   const handler = Object.hasOwn(handlers, method) ? handlers[method] : undefined;
   if (!handler) return { ok: false, error: `未知方法: ${method}` };
+  const root = typeof params.projectRoot === 'string' && params.projectRoot ? params.projectRoot : undefined;
   const cacheable = CACHED.has(method);
   const key = cacheable ? `${method}|${JSON.stringify(params)}` : '';
   if (cacheable) {
     const hit = stateCache.get(key);
-    if (hit && hit.gen === generation && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+    if (hit && hit.gen === generation) {
+      revalidate(key, method, params, root);
+      return hit.value;
+    }
   }
   const readOnly = READ_ONLY.has(method);
   const gen = generation;
   if (!readOnly) generation++; // 写操作开始前失效
   try {
-    const root = typeof params.projectRoot === 'string' && params.projectRoot ? params.projectRoot : undefined;
+    const sigBefore = cacheable ? stateSignature(profiles().map((p) => p.name), root) : '';
     const r = result(await handler(params, root));
     if (!readOnly) generation++; // 写操作结束后再失效，防止并发读取把旧结果存进缓存
-    if (cacheable && r.ok && gen === generation) stateCache.set(key, { gen, at: Date.now(), value: r });
+    if (cacheable && r.ok && gen === generation) stateCache.set(key, { gen, sig: sigBefore, value: r });
     return r;
   } catch (e) {
     if (!readOnly) generation++;

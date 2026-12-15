@@ -5,4 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   call: (method: string, params: Record<string, unknown> = {}): Promise<any> =>
     ipcRenderer.invoke('api', method, params),
   pickDirectory: (): Promise<any> => ipcRenderer.invoke('pickDirectory'),
+  onStateChanged: (cb: () => void): void => {
+    ipcRenderer.on('state-changed', () => cb());
+  },
 });

@@ -120,6 +120,13 @@ function init() {
       refresh();
     }
   });
+  // 后台检查发现外部改动时重新渲染；正在输入或有对话框打开时不打断，留给用户下次切换
+  window.api.onStateChanged?.(() => {
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (document.querySelector('dialog[open]')) return;
+    render();
+  });
   refresh();
 }
 

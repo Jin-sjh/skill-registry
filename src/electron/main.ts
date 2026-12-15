@@ -12,7 +12,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const choiceFile = join(app.getPath('userData'), 'agent-choice.json');
 setChoiceFile(choiceFile);
 setStartupResolution(resolveDefaultAgent({ argv: process.argv, env: process.env, choiceFile }));
-const { dispatch } = await import('./api.js');
+const { dispatch, setStateChangedListener } = await import('./api.js');
+// 后台检查发现外部改动并刷新缓存时，通知所有窗口重新渲染当前页面
+setStateChangedListener(() => {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('state-changed');
+});
 
 function createWindow(): void {
   const win = new BrowserWindow({

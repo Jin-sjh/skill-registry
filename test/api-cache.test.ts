@@ -1,4 +1,4 @@
-// 状态接口的短缓存：5 秒内重复读取复用结果；任何写操作之后立即失效。
+// 状态接口持久缓存：切换时立即返回缓存；后台用文件状态检查外部改动，有变化才重算并通知；应用内写操作立即失效。
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 let home: string;
 const KEYS = ['USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CODEBUDDY_CONFIG_DIR', 'SKILLS_AGENT'];
 const saved: Record<string, string | undefined> = {};
+const tick = () => new Promise((r) => setTimeout(r, 30));
 
 beforeEach(() => {
   for (const k of KEYS) saved[k] = process.env[k];
@@ -18,31 +19,41 @@ afterEach(() => {
     else process.env[k] = saved[k];
   }
   rmSync(home, { recursive: true, force: true });
-  vi.useRealTimers();
   vi.resetModules();
 });
 
-describe('状态接口缓存', () => {
-  it('5 秒内复用结果；写操作后失效；超过 5 秒重新计算', async () => {
+function skill(name: string): void {
+  const dir = join(home, '.skills-registry', name, '1.0.0');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\nversion: 1.0.0\n---\n# ${name}\n`);
+}
+
+describe('状态接口持久缓存', () => {
+  it('命中缓存立即返回；应用外改动后台检查并通知；应用内写操作立即失效', async () => {
     Object.assign(process.env, { USERPROFILE: home, HOME: home, APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local') });
     for (const k of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CODEBUDDY_CONFIG_DIR', 'SKILLS_AGENT']) delete process.env[k];
-    mkdirSync(join(home, '.skills-registry', 'skill-a', '1.0.0'), { recursive: true });
-    writeFileSync(join(home, '.skills-registry', 'skill-a', '1.0.0', 'SKILL.md'), '---\nname: skill-a\nversion: 1.0.0\n---\n# a\n');
-    const { dispatch } = await import('../src/electron/api.js');
-    expect((await dispatch('workbench.init', {})).ok).toBe(true);
-    expect((await dispatch('migrate.run', { apply: true })).ok).toBe(true);
+    skill('skill-a');
+    const api = await import('../src/electron/api.js');
+    expect((await api.dispatch('workbench.init', {})).ok).toBe(true);
+    expect((await api.dispatch('migrate.run', { apply: true })).ok).toBe(true);
+    const notify = vi.fn();
+    api.setStateChangedListener(notify);
 
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
-    const a = await dispatch('workbench.state', {});
-    expect(await dispatch('workbench.state', {})).toBe(a); // 命中缓存，同一对象
-    expect((await dispatch('library.list', {})).ok).toBe(true);
+    const a = await api.dispatch('library.list', {});
+    expect(a.ok).toBe(true);
+    expect(await api.dispatch('library.list', {})).toBe(a); // 命中缓存，同一对象
+    await tick();
+    expect(notify).not.toHaveBeenCalled(); // 没有改动，后台检查不通知
 
-    expect((await dispatch('scene.add', { name: 'work' })).ok).toBe(true); // 写操作：失效
-    expect(await dispatch('workbench.state', {})).not.toBe(a);
+    skill('skill-b'); // 应用外改动（直接写注册表目录）
+    expect(await api.dispatch('library.list', {})).toBe(a); // 立即返回旧缓存，不阻塞
+    await tick();
+    expect(notify).toHaveBeenCalled(); // 后台检查发现变化，重算并通知
+    const b = await api.dispatch('library.list', {});
+    expect(b).not.toBe(a);
+    expect(JSON.stringify(b.data)).toContain('skill-b');
 
-    const b = await dispatch('workbench.state', {});
-    vi.setSystemTime(new Date('2030-01-01T00:00:06Z')); // 超过 5 秒
-    expect(await dispatch('workbench.state', {})).not.toBe(b);
+    expect((await api.dispatch('scene.add', { name: 'work' })).ok).toBe(true); // 应用内写操作：立即失效
+    expect(await api.dispatch('library.list', {})).not.toBe(b);
   });
 });

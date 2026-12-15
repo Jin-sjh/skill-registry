@@ -30,6 +30,8 @@ export type { Action, ActionCode } from './result.js';
 export { resolveDefaultAgent } from '../agents/resolve.js';
 export type { AgentSource, StartupResolution } from '../agents/resolve.js';
 export { findProjectRoot } from '../config.js';
+// 桌面端后台检查用的状态签名（只读文件元数据）
+export { stateSignature } from '../service/state-signature.js';
 export type { Settings, StateOverview } from '../service/settings.js';
 export type { BootstrapResult, ImportResult } from '../service/registry.js';
 export type { Orphan } from '../service/orphans.js';
