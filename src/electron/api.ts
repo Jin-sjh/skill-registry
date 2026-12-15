@@ -298,13 +298,38 @@ const handlers: Record<string, Handler> = {
 };
 
 // 安装与更新要下载，所以统一用异步调度；调用方（main.ts）直接 await。
+// 只读方法：不改变任何状态，调用后不使缓存失效。未列出的方法一律视为写操作（保守）。
+const READ_ONLY = new Set([
+  'workbench.state', 'projects.list', 'scene.list', 'scene.show', 'library.list', 'library.why', 'library.orphans',
+  'mcp.list', 'agents.list', 'settings.get', 'backups.list',
+]);
+// 慢的状态接口做 5 秒短缓存：界面每次切换页面都会重新请求它们，计算一次要 0.5–0.8 秒。
+const CACHED = new Set(['workbench.state', 'library.list']);
+const CACHE_TTL_MS = 5000;
+// 任何写操作都会递增 generation；缓存只在 generation 未变时有效，所以应用内的改动立即生效。
+let generation = 0;
+const stateCache = new Map<string, { gen: number; at: number; value: ApiResult }>();
+
 export async function dispatch(method: string, params: Params = {}): Promise<ApiResult> {
   const handler = Object.hasOwn(handlers, method) ? handlers[method] : undefined;
   if (!handler) return { ok: false, error: `未知方法: ${method}` };
+  const cacheable = CACHED.has(method);
+  const key = cacheable ? `${method}|${JSON.stringify(params)}` : '';
+  if (cacheable) {
+    const hit = stateCache.get(key);
+    if (hit && hit.gen === generation && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+  }
+  const readOnly = READ_ONLY.has(method);
+  const gen = generation;
+  if (!readOnly) generation++; // 写操作开始前失效
   try {
     const root = typeof params.projectRoot === 'string' && params.projectRoot ? params.projectRoot : undefined;
-    return result(await handler(params, root));
+    const r = result(await handler(params, root));
+    if (!readOnly) generation++; // 写操作结束后再失效，防止并发读取把旧结果存进缓存
+    if (cacheable && r.ok && gen === generation) stateCache.set(key, { gen, at: Date.now(), value: r });
+    return r;
   } catch (e) {
+    if (!readOnly) generation++;
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
