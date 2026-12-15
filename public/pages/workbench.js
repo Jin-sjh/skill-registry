@@ -1,5 +1,6 @@
 // 工作台页（desktop-ui-v2 design D3、D7）：当前场景、每个 Agent 一行、场景切换的预览与确认、首次使用引导、迁移提示。
 import { call, confirmDialog, esc, listHtml, state } from '../core.js';
+import { importFlow } from './library.js';
 
 let guideStage = null; // null | 'init' | 'import'：首次使用引导所处的步骤
 let lastResultHtml = ''; // 上一次切换的逐 Agent 结果，渲染一次后清空
@@ -79,6 +80,13 @@ function guideImportHtml(d) {
     <div id="import-preview"></div></div>`;
 }
 
+// 有未纳管技能时给出导入入口（与库页、首次引导共用同一个导入流程：先预览，确认后才写入）
+function unmanagedHtml(d) {
+  const n = (d.agents || []).reduce((sum, a) => sum + ((a.links && a.links.unmanaged) || []).length, 0);
+  if (!n) return '';
+  return `<div class="row"><p class="muted">视图里有 ${n} 个未纳管的技能，导入后才能由场景统一管理。</p><button type="button" class="btn" data-action="import-unmanaged">导入未纳管技能…</button></div>`;
+}
+
 export async function render() {
   const r = await call('workbench.state');
   if (!r.ok) throw new Error(r.error);
@@ -104,7 +112,7 @@ export async function render() {
   return `${migrationBannerHtml(d)}
     <div class="cards"><div class="card"><div class="k">当前场景（${esc(cur.note)}）</div><div class="v" id="cur-scene">${esc(cur.name)}</div></div>
     <div class="card"><div class="k">已检测到的 Agent</div><div class="v">${d.agents.filter((a) => a.detected).length}</div></div></div>
-    ${switcher}${result}<h3 class="sec-h">Agent</h3>${agentRowsHtml(d)}`;
+    ${switcher}${result}<h3 class="sec-h">Agent</h3>${agentRowsHtml(d)}${unmanagedHtml(d)}`;
 }
 
 async function switchFlow(refresh) {
@@ -177,6 +185,7 @@ export function mount(panel, { refresh }) {
     const a = t.dataset.action;
     if (a === 'switch-preview') await switchFlow(refresh);
     else if (a === 'migrate-preview') await migrateFlow(refresh);
+    else if (a === 'import-unmanaged') await importFlow(refresh);
     else if (a === 'guide-init') {
       const r = await call('workbench.init');
       if (r.ok) {

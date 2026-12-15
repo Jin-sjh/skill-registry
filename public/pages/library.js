@@ -1,5 +1,5 @@
 // 技能库页（desktop-ui-v2 C3）：技能表、来源与订阅、安装/导入/检查更新/卸载（均先预览后确认）、孤立版本（只读清单）。
-import { call, confirmDialog, esc, listHtml } from '../core.js';
+import { call, confirmDialog, esc, listHtml, showNotice } from '../core.js';
 
 let detail = null; // 展开的技能名
 let updateEntries = null; // 最近一次检查更新的结果
@@ -103,7 +103,7 @@ async function installFlow(refresh) {
 }
 
 // 导入各 Agent 技能目录里已有、但不在注册表里的技能：先预览，确认后写入
-async function importFlow(refresh) {
+export async function importFlow(refresh) {
   const st = await call('workbench.state');
   if (!st.ok) return;
   const agents = st.data.agents.filter((a) => a.detected).map((a) => a.name);
@@ -117,7 +117,7 @@ async function importFlow(refresh) {
     parts.push(`<p><b>${esc(agent)}</b></p>${todo.length ? listHtml(todo.map((p) => `${p.name}@${p.version}`)) : '<p class="muted">没有可导入的技能</p>'}`);
   }
   if (!total) {
-    notice = '<p>没有可导入的技能。</p>';
+    showNotice('没有可导入的技能。');
     await refresh();
     return;
   }
@@ -126,7 +126,7 @@ async function importFlow(refresh) {
     const done = await call('library.import', { agent, apply: true });
     if (!done.ok) return;
   }
-  notice = `<p>已导入 ${total} 个技能。</p>`;
+  showNotice(`已导入 ${total} 个技能。`);
   await refresh();
 }
 
