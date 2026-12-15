@@ -152,7 +152,8 @@
 | 步骤 | 状态 | 链接或说明 |
 |---|---|---|
 | 正式规格已同步 | 已完成 | 新增 `desktop-workbench`、`desktop-scene-editor`、`desktop-library-health`；`desktop-agent-selection` 移除“在界面中选择并记住 Agent”“概览页的 Agent 区块”，Purpose 已改 |
-| 推送 | 已完成 | 远端新分支 `feat/desktop-ui-v2`，指向 `fd4a42b`（未动 `main`） |
-| PR | 待开 | 比较链接：https://github.com/Jin-sjh/skill-registry/compare/main...feat/desktop-ui-v2（`gh` 未安装，由用户在网页开 PR） |
-| 合并 | 未做（等用户同意） | |
+| 推送 | 已完成 | 远端分支 `feat/desktop-ui-v2`，最终指向 `024efa5` |
+| PR | 已完成 | 用户在网页开，合并自 `feat/desktop-ui-v2`：https://github.com/Jin-sjh/skill-registry/pull/6 |
+| 合并 | 已完成 | 合并提交 `cb5981a`（Merge pull request #6），`origin/main` 包含 `024efa5` |
+| 发布 | 未做 | 本次未要求发布 |
 | 范围外问题 | 暂缓 | I-010（`smol-toml` 公告）、I-011（注册表根目录悬空链接导致 INTERNAL）。用户认为影响不大，都暂缓，留到下一个任务的阶段 6 再问 |
