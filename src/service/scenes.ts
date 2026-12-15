@@ -3,13 +3,14 @@
 // 场景定义在共享场景文件里，对任一 Agent 修改（不带 --override）后其他 Agent 一样看到；
 // --override 只改当前 Agent（client 的 Agent）的覆盖，覆盖按面整体替换。
 // 写入前先在（内存）迁移结果上校验，失败时不迁移、不写任何文件；C3–C5 没有共享场景文件时返回 migration-required。
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { readSources } from '../registry/sources.js';
 import { parsePortable, portableDef, refillItems, renderPortable, sameAsImported } from '../scenes/portable.js';
 import type { PortableSkill, Redaction } from '../scenes/portable.js';
 import { parse as parseToml } from 'smol-toml';
 import { getSkill } from '../registry.js';
+import { parseFrontmatter } from '../yaml.js';
 import { buildContext } from '../sdk/context.js';
 import { mergeIntoLibrary, modelOf, reverseTier, serversOf } from '../scenes/capture.js';
 import type { CapturedMcp } from '../scenes/capture.js';
@@ -343,13 +344,34 @@ function lockedSkills(file: string): Array<{ name: string; version: string }> {
   return (Array.isArray(doc.skills) ? doc.skills : []).map((s: any) => ({ name: String(s.name ?? ''), version: String(s.version ?? '') })).filter((s: { name: string }) => s.name);
 }
 
+// 视图里带 SKILL.md、却不在 lock 里的真实技能目录（未经同步，或别的工具放的）。版本取 SKILL.md，缺省 0.0.0，与导入规则一致。
+function unmanagedViewSkills(viewDir: string, marker: string, locked: Set<string>): Array<{ name: string; version: string }> {
+  if (!existsSync(viewDir)) return [];
+  const out: Array<{ name: string; version: string }> = [];
+  for (const name of readdirSync(viewDir).sort()) {
+    if (locked.has(name)) continue;
+    const dir = join(viewDir, name);
+    try {
+      if (!statSync(dir).isDirectory() || !existsSync(join(dir, marker))) continue;
+      const fm = parseFrontmatter(readFileSync(join(dir, marker), 'utf8'));
+      out.push({ name, version: String(fm.version ?? '0.0.0') });
+    } catch {
+      /* 读不了的条目不算 */
+    }
+  }
+  return out;
+}
+
 export function sceneCapture(ctx: AgentContext, name: string, opts: CaptureOptions): CaptureResult {
   const other = buildContext({ agent: opts.fromAgent, home: ctx.home, env: ctx.env, platform: ctx.platform, projectRoot: ctx.projectRoot });
   const agent = other.adapter.name;
   const registry = registryDirOf(other);
   const skills: string[] = [];
   const unregistered: Array<{ name: string; version: string }> = [];
-  for (const s of lockedSkills(other.paths.lockFile)) {
+  const locked = lockedSkills(other.paths.lockFile);
+  const lockedNames = new Set(locked.map((x) => x.name));
+  const found = [...locked, ...unmanagedViewSkills(other.paths.viewDir, other.paths.skillMarker, lockedNames)];
+  for (const s of found) {
     if (getSkill(registry, s.name, s.version)) skills.push(`${s.name}@${s.version}`);
     else unregistered.push(s);
   }
