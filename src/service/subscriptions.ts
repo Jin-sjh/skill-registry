@@ -20,6 +20,7 @@ import type { MCPDefinition } from '../types.js';
 import { hasProjectConfig, readConfig, registrySkills, writeConfig } from './context.js';
 import { migrationGate } from './migration.js';
 import { syncScene } from './sync.js';
+import { viewInSync } from './links.js';
 import type { SyncOptions, SyncResult } from './sync.js';
 import { contextFor, resolveTargets, runForAgents } from './workbench.js';
 import type { GroupResult, TargetOptions } from './workbench.js';
@@ -483,7 +484,14 @@ export function editSceneModel(t: TargetOptions, action: 'add' | 'remove', skill
               .map((a) => a.agent);
       return { scene, changed, overridden };
     });
-    const groups = runForAgents(t, (ctx) => ({ status: 'ok' as const, sync: syncScene(ctx, { prune: false, dryRun: false }) }), targets);
+    // 只同步确实不一致的 Agent：视图已一致时跳过（不备份、不复制）。项目范围与覆盖路径保持整体同步。
+    const idle: SyncResult = { missingProjectConfig: false, blocked: false, warnings: [], errors: [], logs: [] };
+    const skipClean = !opts.project && !override;
+    const groups = runForAgents(
+      t,
+      (ctx) => ({ status: 'ok' as const, sync: skipClean && viewInSync(ctx) ? idle : syncScene(ctx, { prune: false, dryRun: false }) }),
+      targets,
+    );
     return {
       status: 'ok',
       action,

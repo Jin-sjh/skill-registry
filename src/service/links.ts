@@ -34,6 +34,17 @@ export function linksStatus(ctx: AgentContext, scope: 'global' | 'project' = 'gl
   };
 }
 
+// 视图是否已与当前场景一致：每个期望条目都是链接或与注册表相同的副本，且 lock 里没有已不再选中的残留条目。
+// 一致时同步没有实际改动，调用方可以跳过同步与备份（同步要整份备份并复制，技能多时很慢）。
+export function viewInSync(ctx: AgentContext): boolean {
+  const st = linksStatus(ctx, 'global');
+  if (st.errors.length) return false;
+  if (!st.entries.every((e) => e.state === 'link' || e.state === 'copy')) return false;
+  const wanted = new Set(st.entries.map((e) => e.name));
+  for (const n of readLockedNames(ctx.paths.lockFile) ?? []) if (!wanted.has(n)) return false;
+  return true;
+}
+
 // 视图目录里带技能标记文件、却不在期望集合里的目录名（按名字排序）。视图不存在或读不了时为空。
 function unmanagedIn(viewDir: string, marker: string, wanted: Set<string>): string[] {
   if (!existsSync(viewDir)) return [];
