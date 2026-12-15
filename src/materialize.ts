@@ -109,7 +109,7 @@ export function materialize(
       rmSync(target, { recursive: true, force: true });
     }
     if (link === 'copy') {
-      cpSync(src, target, { recursive: true });
+      cpSync(src, target, { recursive: true, dereference: true });
       actions.push(`copy ${src} -> ${target}`);
     } else if (linkStyle === 'contents') {
       // 真实目录 + 内部分文件/目录 symlink：消费方扫描到一个真实目录，
@@ -126,7 +126,7 @@ export function materialize(
           symlinkSync(entrySrc, linkPath);
         } catch {
           // Windows 无创建 symlink 权限等：与 dir 模式一致，退化为复制，避免同步中途留下半成品
-          cpSync(entrySrc, linkPath, { recursive: true });
+          cpSync(entrySrc, linkPath, { recursive: true, dereference: true });
           copied = true;
         }
       }

@@ -68,7 +68,7 @@ export function backupView(viewDir: string): string {
   const bak = `${viewDir}.bak.${ts}`;
   const links = collectLinks(viewDir);
   if (links.length === 0) {
-    cpSync(viewDir, bak, { recursive: true });
+    cpSync(viewDir, bak, { recursive: true, dereference: true });
     return bak;
   }
   copyReal(viewDir, bak);
@@ -86,7 +86,7 @@ function relink(rec: LinkRecord, viewDir: string, order: readonly LinkKind[]): s
   const failed: LinkKind[] = [];
   for (const kind of order) {
     if (kind === 'copy') {
-      cpSync(rec.target, at, { recursive: true });
+      cpSync(rec.target, at, { recursive: true, dereference: true });
       return failed.length
         ? `链接无法重建，已复制 ${at} <- ${rec.target}`
         : `已按复制策略恢复 ${at} <- ${rec.target}`;
@@ -116,7 +116,7 @@ export function restoreView(
   if (existsSync(viewDir)) rmSync(viewDir, { recursive: true, force: true });
   const manifest = join(bakPath, LINKS_MANIFEST);
   if (!existsSync(manifest)) {
-    cpSync(bakPath, viewDir, { recursive: true });
+    cpSync(bakPath, viewDir, { recursive: true, dereference: true });
     actions.push(`已恢复视图 <- ${bakPath}`);
     return actions;
   }

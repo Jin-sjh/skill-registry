@@ -13,7 +13,7 @@ export interface FsOps {
 
 export const realFs: FsOps = {
   symlink: (src, dst, type) => symlinkSync(src, dst, type),
-  copyDir: (src, dst) => cpSync(src, dst, { recursive: true }),
+  copyDir: (src, dst) => cpSync(src, dst, { recursive: true, dereference: true }),
   rename: (from, to) => renameSync(from, to),
   // 对符号链接与 junction 只删链接本身（Node 24 实测；Electron 运行时见 real-links 测试）
   rm: (p) => rmSync(p, { recursive: true, force: true }),

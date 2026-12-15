@@ -102,7 +102,7 @@ export function runMigrate(plans: MigratePlan[], dryRun: boolean, registryDir: s
       continue;
     }
     mkdirSync(join(registryDir, p.name), { recursive: true });
-    cpSync(p.from, p.to, { recursive: true });
+    cpSync(p.from, p.to, { recursive: true, dereference: true });
     log.push(`copied ${p.name}@${p.version}`);
   }
   return log;
@@ -138,7 +138,7 @@ export function migrateLegacyRegistries(
         continue;
       }
       mkdirSync(join(shared, name), { recursive: true });
-      cpSync(nd, target, { recursive: true });
+      cpSync(nd, target, { recursive: true, dereference: true });
       log.push(`并入 ${name}@${ver} (来自 ${legacy})`);
     }
   }
